@@ -1,8 +1,10 @@
 # ERP — yerel çalışma ortamı
-#   docker compose up -d --build      → http://localhost:3000 (web), http://localhost:8080/swagger-ui (API)
+#   docker compose up -d --build
+#     http://localhost:3000              web (Keycloak girişine yönlendirir)
+#     http://localhost:8080/swagger-ui   API
+#     http://localhost:8180              Keycloak (yönetim: admin / admin)
 #
 # Sonraki sprintlerde eklenecek servisler (profillerle, ihtiyaç olunca açılır):
-#   S2  keycloak, openldap                         (profil: yok, çekirdeğe girer)
 #   S6  jbpm                                       (profil: workflow)
 #   S8  kafka, opensearch, opensearch-dashboards,
 #       otel-collector                             (profil: observability)
@@ -27,6 +29,49 @@ services:
       timeout: 3s
       retries: 20
 
+  openldap:
+    # Kullanıcı dizini. Deneme kullanıcıları infra/openldap/ldif/01-erp.ldif içinde (yalnızca geliştirme).
+    image: osixia/openldap:1.5.0
+    command: --copy-service
+    environment:
+      LDAP_ORGANISATION: SAU ERP
+      LDAP_DOMAIN: sau.local
+      LDAP_ADMIN_PASSWORD: admin          # Keycloak realm dosyasındaki bindCredential ile aynı
+      LDAP_TLS: "false"
+    volumes:
+      - ./infra/openldap/ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro
+      - ldapdata:/var/lib/ldap
+      - ldapconfig:/etc/ldap/slapd.d
+    healthcheck:
+      test: ["CMD-SHELL", "ldapsearch -x -H ldap://localhost -b dc=sau,dc=local -D cn=admin,dc=sau,dc=local -w admin uid=satis | grep -q 'numEntries: 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  keycloak:
+    # Kimlik sağlayıcı: OIDC, 2FA (TOTP), roller. Realm ilk açılışta infra/keycloak/import'tan yüklenir.
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://localhost:8180  # Token'lardaki "iss"; backend bunu doğrular
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak/import:/opt/keycloak/data/import:ro
+      - keycloakdata:/opt/keycloak/data      # Kullanıcıların TOTP kayıtları kalıcı olsun (dev H2)
+    depends_on:
+      openldap:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
   backend:
     build: ./backend
     environment:
@@ -34,11 +79,15 @@ services:
       DB_USER: ${DB_USER:-erp}
       DB_PASSWORD: ${DB_PASSWORD:-erp}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/erp
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/erp/protocol/openid-connect/certs
       TZ: Europe/Istanbul
     ports:
       - "8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
   frontend:
@@ -50,3 +99,6 @@ services:
 
 volumes:
   pgdata:
+  ldapdata:
+  ldapconfig:
+  keycloakdata:

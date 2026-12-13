@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ApiError, unwrap } from './client.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError, configureAuth, unwrap } from './client.js';
 
 describe('unwrap', () => {
   it('başarılı yanıtta data alanını döner', () => {
@@ -26,5 +26,39 @@ describe('unwrap', () => {
     } catch (e) {
       expect(e.code).toBe('HTTP_502');
     }
+  });
+});
+
+describe('api istemcisi ve kimlik', () => {
+  afterEach(() => {
+    configureAuth();
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(status, body) {
+    const fetchMock = vi.fn().mockResolvedValue({ status, json: async () => body });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('token sağlayıcı varsa Authorization: Bearer başlığı ekler', async () => {
+    const fetchMock = stubFetch(200, { success: true, data: { username: 'satis' } });
+    configureAuth({ getToken: async () => 'abc.def.ghi' });
+
+    const me = await api.get('/me');
+
+    expect(me.username).toBe('satis');
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/me');
+    expect(options.headers.Authorization).toBe('Bearer abc.def.ghi');
+  });
+
+  it('401 yanıtında onUnauthorized çağrılır ve UNAUTHORIZED hatası fırlar', async () => {
+    stubFetch(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Oturum açmanız gerekiyor' } });
+    const onUnauthorized = vi.fn();
+    configureAuth({ getToken: async () => 't', onUnauthorized });
+
+    await expect(api.get('/definitions/units')).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 });

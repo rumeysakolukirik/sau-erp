@@ -14,7 +14,7 @@ const MENU = [
 ];
 
 export default function Layout() {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, logout } = useAuth();
   const visible = MENU.filter((m) => !m.roles || m.roles.some(hasRole));
 
   return (
@@ -37,7 +37,17 @@ export default function Layout() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <span>{user.fullName}</span>
+          <span className="user">
+            {user.fullName}
+            {user.roles.map((r) => (
+              <span key={r} className="badge">
+                {r}
+              </span>
+            ))}
+          </span>
+          <button type="button" className="link-button" onClick={logout}>
+            Çıkış
+          </button>
         </header>
         <main className="content">
           <Outlet />

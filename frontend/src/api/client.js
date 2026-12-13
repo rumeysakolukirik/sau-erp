@@ -23,17 +23,30 @@ export function unwrap(status, body) {
   throw new ApiError({ ...error, status, requestId: body?.requestId });
 }
 
+let auth = { getToken: null, onUnauthorized: null };
+
+/** AuthContext tarafından çağrılır: token sağlayıcı ve 401 durumunda yapılacak iş. */
+export function configureAuth({ getToken = null, onUnauthorized = null } = {}) {
+  auth = { getToken, onUnauthorized };
+}
+
 async function request(method, path, { params, body } = {}) {
   const query = params ? `?${new URLSearchParams(params)}` : '';
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  // S2: Keycloak token'ı burada Authorization başlığına eklenecek.
+  if (auth.getToken) {
+    headers.Authorization = `Bearer ${await auth.getToken()}`;
+  }
 
   const res = await fetch(`/api/v1${path}${query}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+  if (res.status === 401 && auth.onUnauthorized) {
+    auth.onUnauthorized();
+  }
 
   let json = null;
   try {

@@ -54,7 +54,7 @@ flowchart LR
 | Backend API | Java 21, Spring Boot 3.5, Spring Data JPA (Hibernate), Flyway | S1 | ✅ iskelet |
 | Web | React 18, React Router 6, Vite, Context API | S1 | ✅ iskelet |
 | Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
-| Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ⏳ |
+| Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ✅ |
 | İş akışı | jBPM (gelen fatura onay süreci) | S6 | ⏳ |
 | Loglama | Log4j2 (ECS JSON) → Kafka → OpenSearch | S1 (format) / S8 (aktarım) | 🟡 format hazır |
 | İzleme | OpenTelemetry Java agent → OTel Collector → OpenSearch | S8 | ⏳ |
@@ -93,7 +93,9 @@ com.sau.erp
 │   ├── api          ApiResponse, ApiError, PageResponse
 │   ├── exception    ErrorCode, BusinessException, NotFoundException, GlobalExceptionHandler
 │   ├── logging      RequestLoggingFilter, RequestContext
-│   └── security     (S2) Keycloak JWT → rol eşlemesi
+│   ├── config       OpenAPI (Swagger) ayarları
+│   └── security     SecurityConfig, Keycloak rol dönüştürücü, 401/403 yanıtları
+├── user             Oturumdaki kullanıcı (/me), app_user eşitlemesi (S2)
 ├── definition       Birim, KDV, para birimi        ← S1 örnek modül
 │   ├── domain  ├── repository  ├── service  ├── dto  └── web
 ├── party            Cari (S3)
@@ -227,6 +229,21 @@ sequenceDiagram
 | Backend | `spring-boot-starter-oauth2-resource-server`; stateless, oturum yok |
 | Yetki | URL seviyesinde `SecurityFilterChain` + metot seviyesinde `@PreAuthorize` |
 | Denetim | Kritik işlemler `audit_log`'a, JWT'deki kullanıcı ile |
+| Kullanıcı kaydı | İlk API çağrısında (`GET /api/v1/me`) token'daki kullanıcı `app_user` tablosuna yazılır/güncellenir |
+
+### 5.1 Uygulama (S2)
+
+| Parça | Dosya | Açıklama |
+|---|---|---|
+| LDAP verisi | `infra/openldap/ldif/01-erp.ldif` | `ou=people` kullanıcılar, `ou=groups` rol grupları (`groupOfNames`) |
+| Realm | `infra/keycloak/import/erp-realm.json` | Roller, istemciler, LDAP federasyonu, 2FA akışı; Keycloak ilk açılışta içe aktarır |
+| İstemciler | `erp-web` (public, PKCE), `erp-mobile` (public, PKCE), `erp-ci` (yalnızca geliştirme/CI, şifre ile token) | Üretimde `erp-ci` silinir |
+| 2FA kuralı | `MFA_REQUIRED` rolü; `YONETICI` ve `MUHASEBE` bu rolü bileşik olarak içerir | `browser-2fa` akışı: kullanıcı adı/şifre → rol varsa TOTP. Kayıtlı TOTP yoksa ilk girişte kurulum ekranı açılır |
+| Rol eşleme | `KeycloakJwtAuthenticationConverter` | `realm_access.roles` → `ROLE_*` |
+| Issuer / JWKS | `erp.security.issuer-uri`, `erp.security.jwk-set-uri` | Container'da imza anahtarı `http://keycloak:8080` üzerinden çekilir, `iss` ise `http://localhost:8180/realms/erp` olarak doğrulanır |
+| Hata yanıtları | `RestAuthHandlers`, `GlobalExceptionHandler` | 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, standart `ApiResponse` formatında |
+| Web | `frontend/src/auth/keycloak.js`, `context/AuthContext.jsx` | `keycloak-js`; token 30 sn kala yenilenir, her istekte `Authorization: Bearer` |
+| CI | `infra/ci/verify-identity.sh` | Gerçek Keycloak + OpenLDAP ile her kullanıcının giriş yapıp doğru rolleri aldığını ve 2FA akışının etkin olduğunu doğrular |
 
 ## 6. Loglama ve Gözlemlenebilirlik
 

@@ -1,23 +1,56 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, configureAuth } from '../api/client.js';
+import { freshToken, initKeycloak, keycloak } from '../auth/keycloak.js';
 
-// S1: geçici kullanıcı. S2'de Keycloak (OIDC) girişi ve gerçek roller ile değiştirilecek.
 const AuthContext = createContext(null);
 
-const DEV_USER = {
-  username: 'gelistirici',
-  fullName: 'Geliştirici Kullanıcı',
-  roles: ['YONETICI', 'MUHASEBE', 'SATIS', 'DEPO'],
-};
-
+/**
+ * Uygulama açılırken Keycloak oturumunu başlatır, API istemcisine token sağlayıcıyı bağlar
+ * ve kullanıcı/rol bilgisini backend'deki /api/v1/me uç noktasından alır.
+ */
 export function AuthProvider({ children }) {
+  const [state, setState] = useState({ status: 'loading', user: null, error: null });
+
+  const load = useCallback(async () => {
+    setState({ status: 'loading', user: null, error: null });
+    try {
+      await initKeycloak();
+      configureAuth({ getToken: freshToken, onUnauthorized: () => keycloak.login() });
+      const user = await api.get('/me');
+      setState({ status: 'ready', user, error: null });
+    } catch (error) {
+      setState({ status: 'error', user: null, error });
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
   const value = useMemo(
     () => ({
-      user: DEV_USER,
-      hasRole: (role) => DEV_USER.roles.includes(role),
-      logout: () => {},
+      user: state.user,
+      hasRole: (role) => Boolean(state.user?.roles?.includes(role)),
+      logout: () => keycloak.logout({ redirectUri: window.location.origin }),
     }),
-    [],
+    [state.user],
   );
+
+  if (state.status === 'loading') {
+    return <div className="center muted">Oturum açılıyor…</div>;
+  }
+  if (state.status === 'error') {
+    return (
+      <div className="center">
+        <div className="alert">
+          Oturum başlatılamadı: {state.error?.message ?? 'bilinmeyen hata'}
+        </div>
+        <button type="button" onClick={load}>
+          Tekrar dene
+        </button>
+      </div>
+    );
+  }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
