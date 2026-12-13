@@ -47,5 +47,9 @@ erp:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/erp}
     # Backend'in imza anahtarlarını çektiği adres (container içinde http://keycloak:8080/...)
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/erp/protocol/openid-connect/certs}
+  einvoice:
+    mock:
+      # Sahte GİB kayıtlı kullanıcı listesi: bu VKN'ler e-Fatura mükellefi kabul edilir (CAR-04)
+      registered-tax-ids: 1234567890,9876543217,4567890128
   logging:
     slow-request-ms: 2000          # Bu süreyi aşan istekler WARN seviyesinde loglanır

@@ -73,4 +73,5 @@ docker-compose.yml
 | S0 — Analiz ve tasarım | ✅ |
 | S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
 | S2 — Keycloak, 2FA, roller | ✅ |
-| S3 — Tanımlar + Cari | ⏳ sıradaki |
+| S3 — Cari kartlar, hareketler, ekstre | ✅ |
+| S4 — Stok ve irsaliye | ⏳ sıradaki |

@@ -98,7 +98,8 @@ com.sau.erp
 ├── user             Oturumdaki kullanıcı (/me), app_user eşitlemesi (S2)
 ├── definition       Birim, KDV, para birimi        ← S1 örnek modül
 │   ├── domain  ├── repository  ├── service  ├── dto  └── web
-├── party            Cari (S3)
+├── party            Cari kart, hareket, ekstre, risk, e-Fatura sorgusu (S3)
+├── audit            Denetim kaydı (audit_log)
 ├── stock            Stok, irsaliye (S4)
 ├── invoice          Satış faturası, e-Fatura (S5)
 ├── inbox            Fatura kabul (S6)
@@ -309,7 +310,7 @@ docker compose --profile observability up -d
 |---|---|---|---|
 | Unit | JUnit 5, Mockito, AssertJ | Service iş kuralları (DB yok) | `DefinitionServiceTest` |
 | Web katmanı | `@WebMvcTest`, MockMvc | Yanıt formatı, hata eşlemesi, doğrulama | `DefinitionControllerTest` |
-| Entegrasyon | `@SpringBootTest`, Testcontainers (PostgreSQL 16) | Flyway migration + Hibernate doğrulama + uçtan uca API | `DefinitionIntegrationTest` |
+| Entegrasyon | `@SpringBootTest`, Testcontainers (PostgreSQL 16) | Flyway migration + Hibernate doğrulama + uçtan uca API. Tüm sınıflar tek container ve tek Spring context'i paylaşır (`IntegrationTestBase`) | `PartyIntegrationTest` |
 | Frontend | Vitest | API istemcisi, yardımcı fonksiyonlar | `client.test.js` |
 | Performans (S11) | k6 veya JMeter | Liste/detay < 2 sn hedefi | — |
 

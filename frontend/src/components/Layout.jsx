@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 // Menü öğeleri rol bazlı gösterilir. Henüz yapılmamış modüller pasif görünür.
 const MENU = [
   { to: '/', label: 'Ana Sayfa', end: true },
-  { to: '/cari', label: 'Cari Hesaplar', roles: ['MUHASEBE', 'SATIS', 'YONETICI'], disabled: true },
+  { to: '/cari', label: 'Cari Hesaplar' },
   { to: '/stok', label: 'Stok', roles: ['DEPO', 'SATIS', 'YONETICI'], disabled: true },
   { to: '/fatura', label: 'Faturalar', roles: ['MUHASEBE', 'SATIS', 'YONETICI'], disabled: true },
   { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI'], disabled: true },

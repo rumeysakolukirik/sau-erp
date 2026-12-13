@@ -6,7 +6,9 @@ import com.sau.erp.user.dto.CurrentUserDto;
 import com.sau.erp.user.repository.AppUserRepository;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,27 @@ public class CurrentUserService {
         repository.save(user);
 
         return new CurrentUserDto(user.getId(), username, fullName, email, appRoles(authentication));
+    }
+
+    /**
+     * Oturumdaki kullanıcının app_user kimliği (created_by / updated_by için).
+     * Kayıt yoksa oluşturur. Kimlik doğrulanmamışsa null döner.
+     */
+    @Transactional
+    public Long currentUserId() {
+        if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt)) {
+            return null;
+        }
+        return repository.findByKeycloakId(toUuid(jwt.getToken().getSubject()))
+                .map(AppUser::getId)
+                .orElseGet(() -> syncAndGet(jwt).id());
+    }
+
+    /** Oturumdaki kullanıcının verilen uygulama rolüne sahip olup olmadığı. */
+    public boolean hasRole(String role) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_" + role));
     }
 
     static List<String> appRoles(JwtAuthenticationToken authentication) {
