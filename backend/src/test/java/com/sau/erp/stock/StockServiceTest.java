@@ -27,6 +27,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -48,6 +49,7 @@ class StockServiceTest {
 
     @InjectMocks StockService service;
 
+    /** Kaydedilmemiş ürün: kimliği (id) null olduğundan eşleştiricilerde any() kullanılır. */
     private static Product product(ProductType type) {
         Product p = new Product("P1", 1L);
         p.apply("P1", "Vida", type, new UnitOfMeasure("ADET", "Adet", "C62"),
@@ -59,7 +61,7 @@ class StockServiceTest {
     void depodaki_miktardan_fazla_cikis_engellenir() {
         when(parameters.getBoolean(eq(ParameterService.STOCK_ALLOW_NEGATIVE), eq(false))).thenReturn(false);
         when(productRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(product(ProductType.GOODS)));
-        when(movementRepository.balance(anyLong(), eq(9L))).thenReturn(new BigDecimal("3"));
+        when(movementRepository.balance(any(), eq(9L))).thenReturn(new BigDecimal("3"));
 
         assertThatThrownBy(() -> service.ensureAvailable(Map.of(5L, new BigDecimal("4")), 9L))
                 .isInstanceOf(BusinessException.class)
@@ -70,7 +72,7 @@ class StockServiceTest {
     @Test
     void yeterli_stokta_hata_vermez() {
         when(productRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(product(ProductType.GOODS)));
-        when(movementRepository.balance(anyLong(), eq(9L))).thenReturn(new BigDecimal("4.0000"));
+        when(movementRepository.balance(any(), eq(9L))).thenReturn(new BigDecimal("4.0000"));
 
         assertThatCode(() -> service.ensureAvailable(Map.of(5L, new BigDecimal("4")), 9L)).doesNotThrowAnyException();
     }
@@ -88,6 +90,6 @@ class StockServiceTest {
         when(productRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(product(ProductType.SERVICE)));
 
         assertThatCode(() -> service.ensureAvailable(Map.of(7L, new BigDecimal("10")), 9L)).doesNotThrowAnyException();
-        verify(movementRepository, never()).balance(anyLong(), anyLong());
+        verify(movementRepository, never()).balance(any(), any());
     }
 }
