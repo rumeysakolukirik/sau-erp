@@ -1,0 +1,76 @@
+# ERP geliştirme dizini — YALNIZCA geliştirme/test içindir.
+# Base DN: dc=sau,dc=local (docker-compose LDAP_DOMAIN=sau.local)
+# Tüm deneme kullanıcılarının şifresi: Sifre123!
+# Gruplar Keycloak'ta aynı adlı realm rollerine eşlenir.
+
+dn: ou=people,dc=sau,dc=local
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=sau,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=yonetici,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: yonetici
+cn: Ayse Kaya
+givenName: Ayse
+sn: Kaya
+mail: yonetici@erp.local
+userPassword: Sifre123!
+
+dn: uid=muhasebe,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: muhasebe
+cn: Mehmet Demir
+givenName: Mehmet
+sn: Demir
+mail: muhasebe@erp.local
+userPassword: Sifre123!
+
+dn: uid=satis,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: satis
+cn: Zeynep Arslan
+givenName: Zeynep
+sn: Arslan
+mail: satis@erp.local
+userPassword: Sifre123!
+
+dn: uid=depo,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: depo
+cn: Can Yildiz
+givenName: Can
+sn: Yildiz
+mail: depo@erp.local
+userPassword: Sifre123!
+
+dn: cn=YONETICI,ou=groups,dc=sau,dc=local
+objectClass: groupOfNames
+cn: YONETICI
+member: uid=yonetici,ou=people,dc=sau,dc=local
+
+dn: cn=MUHASEBE,ou=groups,dc=sau,dc=local
+objectClass: groupOfNames
+cn: MUHASEBE
+member: uid=muhasebe,ou=people,dc=sau,dc=local
+
+dn: cn=SATIS,ou=groups,dc=sau,dc=local
+objectClass: groupOfNames
+cn: SATIS
+member: uid=satis,ou=people,dc=sau,dc=local
+
+dn: cn=DEPO,ou=groups,dc=sau,dc=local
+objectClass: groupOfNames
+cn: DEPO
+member: uid=depo,ou=people,dc=sau,dc=local

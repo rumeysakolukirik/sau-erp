@@ -36,9 +36,23 @@ docker compose up -d --build
 
 | Adres | Ne |
 |---|---|
-| http://localhost:3000 | Web uygulaması |
+| http://localhost:3000 | Web uygulaması (Keycloak girişine yönlendirir) |
 | http://localhost:8080/swagger-ui | API belgesi |
 | http://localhost:8080/actuator/health | Sağlık kontrolü |
+| http://localhost:8180 | Keycloak yönetim konsolu (`admin` / `admin`) |
+
+### Deneme kullanıcıları (yalnızca geliştirme)
+
+Kullanıcılar OpenLDAP'ta (`infra/openldap/ldif/01-erp.ldif`), roller LDAP gruplarından gelir. Hepsinin şifresi `Sifre123!`.
+
+| Kullanıcı | Rol | 2FA |
+|---|---|---|
+| `yonetici` | YONETICI | Zorunlu — ilk girişte Google/Microsoft Authenticator ile QR kodu okutulur |
+| `muhasebe` | MUHASEBE | Zorunlu |
+| `satis` | SATIS | Yok |
+| `depo` | DEPO | Yok |
+
+> Apple Silicon (M1/M2/M3) Mac'lerde OpenLDAP imajı yalnızca amd64 olduğu için emülasyonla çalışır; ilk açılış birkaç dakika sürebilir.
 
 Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-teknik-analiz-dokumani.md#11-geliştirme-ortamı).
 
@@ -58,4 +72,5 @@ docker-compose.yml
 |---|---|
 | S0 — Analiz ve tasarım | ✅ |
 | S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
-| S2 — Keycloak, 2FA, roller | ⏳ sıradaki |
+| S2 — Keycloak, 2FA, roller | ✅ |
+| S3 — Tanımlar + Cari | ⏳ sıradaki |

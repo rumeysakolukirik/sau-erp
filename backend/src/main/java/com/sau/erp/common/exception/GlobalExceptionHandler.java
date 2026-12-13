@@ -9,6 +9,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -78,6 +80,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleIntegrity(DataIntegrityViolationException ex) {
         log.warn("Veri bütünlüğü hatası: {}", ex.getMostSpecificCause().getMessage());
         return build(ErrorCode.CONFLICT, "Kayıt veritabanı kurallarıyla çelişiyor (tekrarlı veya bağlı kayıt)", List.of());
+    }
+
+    /** @PreAuthorize reddi controller'dan fırlar; filtre seviyesindekiler RestAuthHandlers'ta. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("Yetkisiz erişim: {}", ex.getMessage());
+        return build(ErrorCode.FORBIDDEN, "Bu işlem için yetkiniz yok", List.of());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException ex) {
+        return build(ErrorCode.UNAUTHORIZED, "Oturum açmanız gerekiyor", List.of());
     }
 
     @ExceptionHandler(Exception.class)

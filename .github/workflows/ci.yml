@@ -48,10 +48,21 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  identity:
+    name: Kimlik (Keycloak + OpenLDAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d openldap keycloak
+      - run: infra/ci/verify-identity.sh
+      - name: Hata olursa container loglarını göster
+        if: failure()
+        run: docker compose logs openldap keycloak
+
   docker:
     name: Docker imajları
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, frontend, identity]
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet

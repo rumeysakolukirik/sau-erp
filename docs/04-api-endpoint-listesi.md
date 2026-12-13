@@ -3,14 +3,53 @@
 > Her sprintte güncellenir. Canlı ve tam liste: çalışan uygulamada `http://localhost:8080/swagger-ui`.
 > Yanıt formatı ve hata kodları: [Teknik Analiz §3](03-teknik-analiz-dokumani.md#3-api-standartları).
 
+## Kimlik doğrulama
+
+Tüm `/api/**` uç noktaları `Authorization: Bearer <Keycloak access token>` başlığı ister.
+Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döner.
+
+## Oturum — `/api/v1/me` (S2)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/me` | — | Oturumdaki kullanıcı ve uygulama rolleri; kullanıcıyı `app_user` tablosuna eşitler | Giriş yapmış herkes |
+
+**Örnek:** `GET /api/v1/me`
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 3,
+    "username": "muhasebe",
+    "fullName": "Mehmet Demir",
+    "email": "muhasebe@erp.local",
+    "roles": ["MUHASEBE"]
+  },
+  "requestId": "…",
+  "timestamp": "…"
+}
+```
+
+**Örnek:** token olmadan
+
+```json
+{
+  "success": false,
+  "error": { "code": "UNAUTHORIZED", "message": "Oturum açmanız gerekiyor veya oturumunuzun süresi doldu" },
+  "requestId": "…",
+  "timestamp": "…"
+}
+```
+
 ## Tanımlar — `/api/v1/definitions` (S1)
 
-| Metot | Endpoint | Parametreler | Açıklama | Yetki (S2'den sonra) |
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
 |---|---|---|---|---|
-| GET | `/api/v1/definitions/units` | — | Birimleri koda göre sıralı listeler | Tüm roller |
-| GET | `/api/v1/definitions/units/{id}` | `id` (path, sayı) | Birim detayı; yoksa `404 NOT_FOUND` | Tüm roller |
-| GET | `/api/v1/definitions/vat-rates` | `activeOnly` (query, boolean, varsayılan `false`) | KDV oranlarını orana göre sıralı listeler | Tüm roller |
-| GET | `/api/v1/definitions/currencies` | — | Para birimlerini listeler | Tüm roller |
+| GET | `/api/v1/definitions/units` | — | Birimleri koda göre sıralı listeler | YONETICI, MUHASEBE, SATIS, DEPO |
+| GET | `/api/v1/definitions/units/{id}` | `id` (path, sayı) | Birim detayı; yoksa `404 NOT_FOUND` | YONETICI, MUHASEBE, SATIS, DEPO |
+| GET | `/api/v1/definitions/vat-rates` | `activeOnly` (query, boolean, varsayılan `false`) | KDV oranlarını orana göre sıralı listeler | YONETICI, MUHASEBE, SATIS, DEPO |
+| GET | `/api/v1/definitions/currencies` | — | Para birimlerini listeler | YONETICI, MUHASEBE, SATIS, DEPO |
 
 **Örnek:** `GET /api/v1/definitions/units/1`
 
@@ -56,7 +95,6 @@
 |---|---|---|
 | GET | `/actuator/health` | Uygulama ve veritabanı sağlık durumu (`{"status":"UP"}`) |
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
-| GET | `/actuator/metrics` | Metrik adları (S8'de OpenTelemetry'ye taşınır) |
 | GET | `/api-docs` | OpenAPI 3 JSON |
 | GET | `/swagger-ui` | Etkileşimli API belgesi |
 
