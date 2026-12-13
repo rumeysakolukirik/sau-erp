@@ -1,0 +1,11 @@
+# Yerel geliştirme: okunabilir loglar, SQL görünür
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+logging:
+  level:
+    com.sau.erp: DEBUG
+    org.hibernate.SQL: DEBUG

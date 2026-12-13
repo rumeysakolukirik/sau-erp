@@ -1,0 +1,52 @@
+// Backend'in standart yanıt zarfını ({success, data, error, requestId}) çözen ince REST istemcisi.
+
+export class ApiError extends Error {
+  constructor({ code, message, details = [], status, requestId }) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.details = details;
+    this.status = status;
+    this.requestId = requestId;
+  }
+}
+
+/** Yanıt gövdesinden veriyi çıkarır; hata ise ApiError fırlatır. */
+export function unwrap(status, body) {
+  if (body && body.success === true) {
+    return body.data;
+  }
+  const error = body?.error ?? {
+    code: `HTTP_${status}`,
+    message: 'Sunucuya ulaşılamadı veya beklenmeyen bir yanıt alındı',
+  };
+  throw new ApiError({ ...error, status, requestId: body?.requestId });
+}
+
+async function request(method, path, { params, body } = {}) {
+  const query = params ? `?${new URLSearchParams(params)}` : '';
+  const headers = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // S2: Keycloak token'ı burada Authorization başlığına eklenecek.
+
+  const res = await fetch(`/api/v1${path}${query}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    // gövde JSON değil (ör. proxy hatası) — unwrap genel hata üretir
+  }
+  return unwrap(res.status, json);
+}
+
+export const api = {
+  get: (path, params) => request('GET', path, { params }),
+  post: (path, body) => request('POST', path, { body }),
+  put: (path, body) => request('PUT', path, { body }),
+  delete: (path) => request('DELETE', path),
+};

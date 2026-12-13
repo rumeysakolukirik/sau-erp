@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  dev / test profilleri : okunabilir düz metin
+  diğer profiller       : ECS formatında JSON (OpenSearch'e aktarım için standart format)
+  MDC alanları (requestId, ileride trace_id/span_id) JSON'da "labels" altında yer alır.
+-->
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="JsonConsole" target="SYSTEM_OUT">
+            <JsonTemplateLayout eventTemplateUri="classpath:EcsLayout.json">
+                <EventTemplateAdditionalField key="service.name" value="erp-backend"/>
+            </JsonTemplateLayout>
+        </Console>
+        <Console name="PlainConsole" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%X{requestId}] %logger{36} - %msg%n%throwable"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Logger name="com.sau.erp" level="INFO"/>
+        <SpringProfile name="dev | test">
+            <Root level="INFO">
+                <AppenderRef ref="PlainConsole"/>
+            </Root>
+        </SpringProfile>
+        <SpringProfile name="!(dev | test)">
+            <Root level="INFO">
+                <AppenderRef ref="JsonConsole"/>
+            </Root>
+        </SpringProfile>
+    </Loggers>
+</Configuration>

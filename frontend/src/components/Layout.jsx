@@ -1,0 +1,48 @@
+import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+
+// Menü öğeleri rol bazlı gösterilir. Henüz yapılmamış modüller pasif görünür.
+const MENU = [
+  { to: '/', label: 'Ana Sayfa', end: true },
+  { to: '/cari', label: 'Cari Hesaplar', roles: ['MUHASEBE', 'SATIS', 'YONETICI'], disabled: true },
+  { to: '/stok', label: 'Stok', roles: ['DEPO', 'SATIS', 'YONETICI'], disabled: true },
+  { to: '/fatura', label: 'Faturalar', roles: ['MUHASEBE', 'SATIS', 'YONETICI'], disabled: true },
+  { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
+  { to: '/finans', label: 'Finans', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
+  { to: '/raporlar', label: 'Raporlar', disabled: true },
+  { to: '/tanimlar', label: 'Tanımlar' },
+];
+
+export default function Layout() {
+  const { user, hasRole } = useAuth();
+  const visible = MENU.filter((m) => !m.roles || m.roles.some(hasRole));
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">ERP</div>
+        <nav>
+          {visible.map((m) =>
+            m.disabled ? (
+              <span key={m.to} className="nav-link disabled" title="Sonraki sprintlerde">
+                {m.label}
+              </span>
+            ) : (
+              <NavLink key={m.to} to={m.to} end={m.end} className="nav-link">
+                {m.label}
+              </NavLink>
+            ),
+          )}
+        </nav>
+      </aside>
+      <div className="main">
+        <header className="topbar">
+          <span>{user.fullName}</span>
+        </header>
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
