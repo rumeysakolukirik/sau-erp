@@ -1,0 +1,459 @@
+# Veritabanı Şeması
+
+> Sürüm 0.1 · 13 Aralık 2026 · PostgreSQL 16 · Flyway
+>
+> Kaynak: [`backend/src/main/resources/db/migration/V1__init_schema.sql`](../backend/src/main/resources/db/migration/V1__init_schema.sql)
+
+## 1. Tasarım İlkeleri
+
+| İlke | Uygulama |
+|---|---|
+| Adlandırma | Tablo ve kolonlar İngilizce `snake_case`; JPA entity'leri `PascalCase` (örn. `party_transaction` → `PartyTransaction`) |
+| Anahtar | Tüm tablolarda `BIGINT GENERATED ALWAYS AS IDENTITY` birincil anahtar |
+| Enum | `VARCHAR` + `CHECK` kısıtı → JPA'da `@Enumerated(EnumType.STRING)` |
+| Sayısal hassasiyet | Tutar `NUMERIC(18,2)`, miktar ve birim fiyat `NUMERIC(18,4)`, kur `NUMERIC(18,6)`; Java'da `BigDecimal` |
+| Denetim | `created_at/by`, `updated_at/by`; kritik işlemler ayrıca `audit_log` (JSONB eski/yeni değer + trace ID) |
+| Eşzamanlılık | `version` kolonu → JPA `@Version` (optimistik kilit); numara serisi ve kapama için `SELECT … FOR UPDATE` |
+| Değişmez defterler | `party_transaction`, `stock_movement`, `treasury_movement` satırları silinmez/güncellenmez; düzeltme `reversal_of_id` ile ters kayıt |
+| Bakiyeler | Saklanmaz, hareketlerden hesaplanır (`v_party_balance`, `v_stock_balance`, `v_invoice_open_amount`). Performans gerekirse ileride özet tablo eklenir |
+| Belgede kopya | Fatura satırına KDV oranı, birim fiyat vb. belge anındaki değer kopyalanır; tanım tabloları değişse de geçmiş belge değişmez |
+| Normalizasyon | 3NF; bilinçli istisnalar: belge üzerindeki toplam alanları (`invoice.payable_amount` vb.) ve hareketlerdeki TL karşılıkları — yasal belge olarak dondurulmuş değerler oldukları için |
+
+## 2. Alan (Domain) Haritası
+
+| Alan | Tablolar |
+|---|---|
+| Ortak tanımlar | `app_user`, `company`, `currency`, `exchange_rate`, `unit`, `vat_rate`, `invoice_series`, `app_parameter`, `attachment` |
+| Cari | `party`, `party_address`, `party_contact`, `party_transaction`, `reconciliation` |
+| Stok | `product`, `warehouse`, `stock_movement`, `despatch`, `despatch_line` |
+| Fatura | `invoice`, `invoice_line`, `invoice_despatch`, `invoice_status_history`, `einvoice_submission` |
+| Fatura kabul | `inbox_document`, `inbox_document_line`, `inbox_check_result` |
+| Finans | `treasury_account`, `treasury_movement`, `payment`, `payment_allocation`, `cheque`, `cheque_movement` |
+| Geçiş ve denetim | `migration_batch`, `migration_error`, `audit_log` |
+
+Toplam **36 tablo, 3 view**.
+
+## 3. ER Diyagramları
+
+Okunabilirlik için diyagram alanlara bölünmüştür. Denetim kolonları (`created_*`, `updated_*`, `version`) diyagramlarda gösterilmemiştir.
+
+### 3.1 Genel Bakış
+
+```mermaid
+erDiagram
+    PARTY ||--o{ INVOICE : "fatura"
+    PARTY ||--o{ PARTY_TRANSACTION : "cari hareket"
+    PARTY ||--o{ PAYMENT : "tahsilat/ödeme"
+    PARTY ||--o{ DESPATCH : "irsaliye"
+    PARTY ||--o{ CHEQUE : "çek/senet"
+    PARTY ||--o{ INBOX_DOCUMENT : "gönderen"
+    INVOICE ||--|{ INVOICE_LINE : "satır"
+    INVOICE ||--o{ PAYMENT_ALLOCATION : "kapama"
+    PAYMENT ||--o{ PAYMENT_ALLOCATION : "kapama"
+    INVOICE ||--o{ PARTY_TRANSACTION : "üretir"
+    PAYMENT ||--o{ PARTY_TRANSACTION : "üretir"
+    PAYMENT ||--o{ TREASURY_MOVEMENT : "üretir"
+    INVOICE_LINE ||--o{ STOCK_MOVEMENT : "üretir"
+    DESPATCH ||--|{ DESPATCH_LINE : "satır"
+    DESPATCH_LINE ||--o{ STOCK_MOVEMENT : "üretir"
+    PRODUCT ||--o{ STOCK_MOVEMENT : ""
+    WAREHOUSE ||--o{ STOCK_MOVEMENT : ""
+    INBOX_DOCUMENT |o--o| INVOICE : "alış faturasına aktarılır"
+    TREASURY_ACCOUNT ||--o{ TREASURY_MOVEMENT : ""
+```
+
+### 3.2 Cari ve Ortak Tanımlar
+
+```mermaid
+erDiagram
+    PARTY {
+        bigint id PK
+        varchar code UK
+        varchar party_role "CUSTOMER|SUPPLIER|BOTH"
+        varchar legal_type "CORPORATE|INDIVIDUAL"
+        varchar title
+        varchar first_name
+        varchar last_name
+        varchar tax_id UK "VKN 10 / TCKN 11"
+        varchar tax_office
+        char currency_code FK
+        smallint payment_term_days
+        numeric risk_limit
+        boolean e_invoice_registered
+        varchar e_invoice_alias
+        boolean is_active
+    }
+    PARTY_ADDRESS {
+        bigint id PK
+        bigint party_id FK
+        varchar address_type "BILLING|SHIPPING"
+        varchar address_line
+        varchar city
+        boolean is_default
+    }
+    PARTY_CONTACT {
+        bigint id PK
+        bigint party_id FK
+        varchar full_name
+        varchar phone
+        varchar email
+    }
+    PARTY_TRANSACTION {
+        bigint id PK
+        bigint party_id FK
+        date txn_date
+        date due_date
+        varchar source_type
+        bigint invoice_id FK
+        bigint payment_id FK
+        bigint cheque_id FK
+        numeric debit
+        numeric credit
+        char currency_code FK
+        numeric exchange_rate
+        numeric debit_try
+        numeric credit_try
+        bigint reversal_of_id FK
+    }
+    RECONCILIATION {
+        bigint id PK
+        bigint party_id FK
+        date period_end
+        numeric balance
+        varchar status "DRAFT|SENT|CONFIRMED|DISPUTED"
+        numeric counterparty_balance
+    }
+    CURRENCY {
+        char code PK
+        varchar name
+    }
+    EXCHANGE_RATE {
+        bigint id PK
+        char currency_code FK
+        date rate_date
+        numeric buying_rate
+        numeric selling_rate
+    }
+    PARTY ||--o{ PARTY_ADDRESS : ""
+    PARTY ||--o{ PARTY_CONTACT : ""
+    PARTY ||--o{ PARTY_TRANSACTION : ""
+    PARTY ||--o{ RECONCILIATION : ""
+    CURRENCY ||--o{ PARTY : ""
+    CURRENCY ||--o{ EXCHANGE_RATE : ""
+    PARTY_TRANSACTION |o--o| PARTY_TRANSACTION : "ters kayıt"
+```
+
+### 3.3 Stok ve İrsaliye
+
+```mermaid
+erDiagram
+    PRODUCT {
+        bigint id PK
+        varchar code UK
+        varchar name
+        varchar product_type "GOODS|SERVICE"
+        bigint unit_id FK
+        bigint vat_rate_id FK
+        varchar barcode UK
+        numeric purchase_price
+        numeric sales_price
+        boolean track_stock
+        numeric min_stock
+    }
+    UNIT {
+        bigint id PK
+        varchar code UK
+        varchar ubl_code
+    }
+    VAT_RATE {
+        bigint id PK
+        numeric rate UK
+    }
+    WAREHOUSE {
+        bigint id PK
+        varchar code UK
+        varchar name
+    }
+    STOCK_MOVEMENT {
+        bigint id PK
+        bigint product_id FK
+        bigint warehouse_id FK
+        date movement_date
+        varchar movement_type
+        numeric quantity "giriş +, çıkış -"
+        numeric unit_cost
+        bigint despatch_line_id FK
+        bigint invoice_line_id FK
+        uuid transfer_group
+        bigint reversal_of_id FK
+    }
+    DESPATCH {
+        bigint id PK
+        varchar despatch_no
+        varchar direction "OUT|IN"
+        bigint party_id FK
+        bigint warehouse_id FK
+        date despatch_date
+        varchar status
+    }
+    DESPATCH_LINE {
+        bigint id PK
+        bigint despatch_id FK
+        bigint product_id FK
+        numeric quantity
+        numeric invoiced_quantity
+    }
+    UNIT ||--o{ PRODUCT : ""
+    VAT_RATE ||--o{ PRODUCT : ""
+    PRODUCT ||--o{ STOCK_MOVEMENT : ""
+    WAREHOUSE ||--o{ STOCK_MOVEMENT : ""
+    WAREHOUSE ||--o{ DESPATCH : ""
+    DESPATCH ||--|{ DESPATCH_LINE : ""
+    PRODUCT ||--o{ DESPATCH_LINE : ""
+    DESPATCH_LINE ||--o{ STOCK_MOVEMENT : ""
+```
+
+### 3.4 Fatura ve e-Fatura Gönderimi
+
+```mermaid
+erDiagram
+    INVOICE {
+        bigint id PK
+        varchar direction "SALES|PURCHASE"
+        varchar invoice_no "ABC2027000000001"
+        uuid ettn UK
+        bigint series_id FK
+        varchar document_kind "E_INVOICE|E_ARCHIVE|PAPER"
+        varchar profile "TEMELFATURA|TICARIFATURA|EARSIVFATURA"
+        varchar invoice_type "SATIS|IADE|TEVKIFAT|ISTISNA"
+        bigint party_id FK
+        bigint warehouse_id FK
+        date issue_date
+        date due_date
+        char currency_code FK
+        numeric exchange_rate
+        numeric line_extension_amount
+        numeric discount_total
+        numeric tax_exclusive_amount
+        numeric vat_total
+        numeric withholding_total
+        numeric payable_amount
+        varchar status
+        bigint original_invoice_id FK "iade için"
+        bigint inbox_document_id FK
+    }
+    INVOICE_LINE {
+        bigint id PK
+        bigint invoice_id FK
+        smallint line_no
+        bigint product_id FK
+        varchar description
+        numeric quantity
+        bigint unit_id FK
+        numeric unit_price
+        numeric discount_amount
+        numeric line_amount
+        numeric vat_rate
+        numeric vat_amount
+        varchar withholding_code
+        numeric withholding_amount
+        bigint despatch_line_id FK
+    }
+    INVOICE_SERIES {
+        bigint id PK
+        char prefix
+        varchar document_kind
+        smallint year
+        bigint last_number
+    }
+    INVOICE_STATUS_HISTORY {
+        bigint id PK
+        bigint invoice_id FK
+        varchar from_status
+        varchar to_status
+        timestamptz changed_at
+    }
+    EINVOICE_SUBMISSION {
+        bigint id PK
+        bigint invoice_id FK
+        smallint attempt_no
+        uuid envelope_id
+        text request_xml
+        varchar response_code
+        varchar status "PENDING|SUCCESS|FAILED"
+        varchar trace_id
+    }
+    INVOICE_DESPATCH {
+        bigint invoice_id PK,FK
+        bigint despatch_id PK,FK
+    }
+    INVOICE ||--|{ INVOICE_LINE : ""
+    INVOICE_SERIES ||--o{ INVOICE : "numara verir"
+    INVOICE ||--o{ INVOICE_STATUS_HISTORY : ""
+    INVOICE ||--o{ EINVOICE_SUBMISSION : ""
+    INVOICE ||--o{ INVOICE_DESPATCH : ""
+    INVOICE |o--o{ INVOICE : "iade"
+```
+
+### 3.5 Fatura Kabul (Gelen Kutusu)
+
+```mermaid
+erDiagram
+    INBOX_DOCUMENT {
+        bigint id PK
+        varchar source "E_INVOICE|EMAIL|PAPER"
+        timestamptz received_at
+        varchar sender_tax_id
+        bigint party_id FK
+        varchar invoice_no
+        uuid ettn UK
+        varchar profile
+        date issue_date
+        numeric payable_amount
+        text raw_xml
+        bigint attachment_id FK
+        varchar status
+        date response_deadline
+        varchar reject_reason
+        bigint assigned_to FK
+        bigint process_instance_id "jBPM"
+        bigint purchase_invoice_id FK
+    }
+    INBOX_DOCUMENT_LINE {
+        bigint id PK
+        bigint inbox_document_id FK
+        varchar description
+        numeric quantity
+        numeric unit_price
+        numeric vat_rate
+        bigint matched_product_id FK
+    }
+    INBOX_CHECK_RESULT {
+        bigint id PK
+        bigint inbox_document_id FK
+        varchar check_code
+        varchar result "PASS|WARN|FAIL"
+        varchar message
+    }
+    ATTACHMENT {
+        bigint id PK
+        varchar file_name
+        varchar content_type
+        char sha256
+        varchar storage_path
+    }
+    INBOX_DOCUMENT ||--|{ INBOX_DOCUMENT_LINE : ""
+    INBOX_DOCUMENT ||--o{ INBOX_CHECK_RESULT : ""
+    ATTACHMENT |o--o{ INBOX_DOCUMENT : ""
+```
+
+### 3.6 Finans
+
+```mermaid
+erDiagram
+    TREASURY_ACCOUNT {
+        bigint id PK
+        varchar code UK
+        varchar account_type "CASH|BANK"
+        char currency_code FK
+        varchar bank_name
+        varchar iban UK
+    }
+    TREASURY_MOVEMENT {
+        bigint id PK
+        bigint treasury_account_id FK
+        date movement_date
+        varchar movement_type
+        numeric amount_in
+        numeric amount_out
+        bigint payment_id FK
+        bigint cheque_id FK
+        uuid transfer_group
+    }
+    PAYMENT {
+        bigint id PK
+        varchar payment_no UK
+        varchar direction "COLLECTION|PAYMENT"
+        varchar method
+        bigint party_id FK
+        bigint treasury_account_id FK
+        bigint cheque_id FK
+        date payment_date
+        numeric amount
+        varchar status
+    }
+    PAYMENT_ALLOCATION {
+        bigint id PK
+        bigint payment_id FK
+        bigint invoice_id FK
+        numeric amount
+    }
+    CHEQUE {
+        bigint id PK
+        varchar kind "CHEQUE|PROMISSORY_NOTE"
+        varchar direction "RECEIVED|ISSUED"
+        varchar serial_no
+        bigint party_id FK
+        date due_date
+        numeric amount
+        varchar status
+        bigint current_holder_party_id FK
+    }
+    CHEQUE_MOVEMENT {
+        bigint id PK
+        bigint cheque_id FK
+        varchar from_status
+        varchar to_status
+        date movement_date
+    }
+    TREASURY_ACCOUNT ||--o{ TREASURY_MOVEMENT : ""
+    TREASURY_ACCOUNT ||--o{ PAYMENT : ""
+    PAYMENT ||--o{ PAYMENT_ALLOCATION : ""
+    PAYMENT ||--o{ TREASURY_MOVEMENT : ""
+    CHEQUE |o--o{ PAYMENT : ""
+    CHEQUE ||--o{ CHEQUE_MOVEMENT : ""
+    CHEQUE |o--o{ TREASURY_MOVEMENT : ""
+```
+
+## 4. Belge → Hareket Eşlemesi
+
+Her iş belgesi onaylandığında aynı veritabanı transaction'ı içinde aşağıdaki hareketler üretilir:
+
+| Belge / olay | `party_transaction` | `stock_movement` | `treasury_movement` |
+|---|---|---|---|
+| Satış faturası onayı | Borç (debit) = `payable_amount` | Satır başına çıkış (−), irsaliyesi olmayan ve stok takipli satırlar için | — |
+| Alış faturası kaydı (gelen kutusundan) | Alacak (credit) | Giriş (+) | — |
+| Satış iadesi | Alacak | Giriş (+) | — |
+| Satış irsaliyesi onayı | — | Çıkış (−) | — |
+| Tahsilat (nakit/havale/kart) | Alacak | — | Giriş (`amount_in`) |
+| Tahsilat (çek/senet) | Alacak | — | — (çek portföye girer, bankada tahsil edilince `CHEQUE_COLLECT`) |
+| Ödeme | Borç | — | Çıkış (`amount_out`) |
+| Fatura iptali / ticari fatura reddi | Ters kayıt (`REVERSAL`) | Ters kayıt | — |
+| Virman | — | — | İki satır, aynı `transfer_group` |
+| Depolar arası transfer | — | `TRANSFER_OUT` (−) + `TRANSFER_IN` (+), aynı `transfer_group` | — |
+
+## 5. Bütünlük Kısıtları (Özet)
+
+| Kısıt | Nerede | İlgili kural |
+|---|---|---|
+| VKN 10 / TCKN 11 hane, kişi türüne göre unvan veya ad-soyad zorunlu | `party.ck_party_tax_id` | BR-01 |
+| VKN/TCKN benzersiz (nihai tüketici `11111111111` hariç) | `ux_party_tax_id` (kısmi indeks) | BR-01 |
+| Satış fatura no ve ETTN benzersiz | `ux_invoice_sales_no`, `ux_invoice_ettn` | BR-03 |
+| Aynı tedarikçiden aynı fatura no tekrar kaydedilemez | `ux_invoice_purchase_no`, `ux_inbox_ettn` | BR-12 |
+| Taslak dışındaki faturanın numarası olmalı | `ck_invoice_numbered` | BR-03 |
+| Satış iadesi orijinal faturaya bağlı olmalı | `ck_invoice_return` | FKS-09 |
+| Hizmet ürünleri stok takip edilmez | `ck_product_service_no_stock` | STK-04 |
+| Hareket satırı ya borç ya alacak (ikisi birden değil) | `party_transaction`, `treasury_movement` CHECK | BR-09 |
+| Ret edilen gelen belgede gerekçe zorunlu | `ck_inbox_reject_reason` | FKB-07 |
+| Çek/senetle ödemede çek kaydı, diğerlerinde kasa/banka zorunlu | `ck_payment_source` | FIN-02 |
+| Faturalanan miktar irsaliye miktarını aşamaz | `despatch_line` CHECK | STK-06 |
+
+Uygulama katmanında kontrol edilenler: VKN/TCKN algoritması, kapama toplamının fatura tutarını aşmaması (BR-10, satır kilidiyle), negatif stok (BR-14), fatura tarih sırası (BR-04), risk limiti (BR-16).
+
+## 6. Sonraki Migration'lar (planlanan)
+
+| Sürüm | İçerik | Sprint |
+|---|---|---|
+| `V2__seed_demo_data.sql` | Demo cari, ürün, depo, kasa/banka (yalnızca `dev` profili) | S3 |
+| `V3__indexes_reporting.sql` | Rapor sorguları için ek indeksler (ölçümden sonra) | S9 |
+| `V4__balance_snapshots.sql` | Gerekirse dönem sonu bakiye özet tabloları | S9 |
