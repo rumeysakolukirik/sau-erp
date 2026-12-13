@@ -1,6 +1,6 @@
 package com.sau.erp.party.domain;
 
-/** Kişi türü */
+/** Kişi türü: CORPORATE = tüzel kişi (VKN), INDIVIDUAL = gerçek kişi (TCKN). */
 public enum LegalType {
-     CORPORATE=tüzel (VKN), INDIVIDUAL=gerçek kişi (TCKN):CORPORATE, INDIVIDUAL
+    CORPORATE, INDIVIDUAL
 }
