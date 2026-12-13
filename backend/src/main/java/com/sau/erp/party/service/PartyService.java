@@ -130,6 +130,29 @@ public class PartyService {
         return toBalance(party.getRiskLimit(), balance);
     }
 
+    /**
+     * Belge (irsaliye, fatura, tahsilat) düzenlenecek cariyi doğrular: aktif olmalı (BR-15)
+     * ve belge yönüne uygun türde olmalı (satış belgesi → müşteri, alış belgesi → tedarikçi).
+     */
+    public Party requireForDocument(Long id, boolean asCustomer) {
+        Party party = find(id);
+        if (!party.isActive()) {
+            throw new BusinessException("Pasif cari ile belge düzenlenemez: " + party.getCode() + " (BR-15)");
+        }
+        if (asCustomer ? !party.getPartyRole().isCustomer() : !party.getPartyRole().isSupplier()) {
+            throw new BusinessException("Cari " + party.getCode() + " bu belge için uygun türde değil ("
+                    + (asCustomer ? "müşteri" : "tedarikçi") + " olmalı)");
+        }
+        return party;
+    }
+
+    /** Liste ekranları için toplu cari okuma. */
+    public Map<Long, Party> findByIds(java.util.Collection<Long> ids) {
+        Map<Long, Party> map = new java.util.HashMap<>();
+        partyRepository.findAllById(ids).forEach(p -> map.put(p.getId(), p));
+        return map;
+    }
+
     // ------------------------------------------------------------------ komutlar
 
     @Transactional

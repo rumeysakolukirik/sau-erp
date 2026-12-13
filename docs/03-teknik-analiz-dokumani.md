@@ -100,7 +100,7 @@ com.sau.erp
 │   ├── domain  ├── repository  ├── service  ├── dto  └── web
 ├── party            Cari kart, hareket, ekstre, risk, e-Fatura sorgusu (S3)
 ├── audit            Denetim kaydı (audit_log)
-├── stock            Stok, irsaliye (S4)
+├── stock            Ürün, depo, stok hareketi, transfer, irsaliye, negatif stok kontrolü (S4)
 ├── invoice          Satış faturası, e-Fatura (S5)
 ├── inbox            Fatura kabul (S6)
 ├── finance          Kasa, banka, tahsilat, çek (S7)

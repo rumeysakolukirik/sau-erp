@@ -74,4 +74,5 @@ docker-compose.yml
 | S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
 | S2 — Keycloak, 2FA, roller | ✅ |
 | S3 — Cari kartlar, hareketler, ekstre | ✅ |
-| S4 — Stok ve irsaliye | ⏳ sıradaki |
+| S4 — Stok ve irsaliye | ✅ |
+| S5 — Satış faturası, e-Fatura/e-Arşiv | ⏳ sıradaki |

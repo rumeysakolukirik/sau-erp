@@ -78,3 +78,17 @@ tfoot th { border-top: 2px solid var(--border); }
 .info { background: #e7f3ea; color: #1a6b34; padding: .75rem; border-radius: 6px; margin-bottom: 1rem; }
 .alert { margin-bottom: 1rem; }
 .muted-badge { background: #eee; color: var(--muted); }
+
+.search-select { position: relative; }
+.search-select input { width: 100%; }
+.search-select .options { position: absolute; z-index: 10; left: 0; right: 0; margin: 2px 0 0; padding: 0; list-style: none;
+  background: #fff; border: 1px solid var(--border); border-radius: 6px; max-height: 260px; overflow: auto;
+  box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+.search-select .options button { width: 100%; text-align: left; border: none; border-radius: 0; background: none; }
+.search-select .options button:hover { background: #f0f4fa; }
+.selected { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .5rem;
+  border: 1px solid var(--border); border-radius: 6px; background: #f8fafc; }
+.status-draft { background: #fff4d6; color: #8a5a00; }
+.status-approved { background: #e7f3ea; color: #1a6b34; }
+.status-invoiced { background: #e7eefb; color: var(--accent); }
+.status-cancelled { background: #eee; color: var(--muted); }
