@@ -30,7 +30,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
         log.info("İş kuralı hatası: code={} message={}", ex.code(), ex.getMessage());
-        return build(ex.code(), ex.getMessage(), List.of());
+        List<ApiError.FieldViolation> details = ex instanceof ValidationFailedException v ? v.violations() : List.of();
+        return build(ex.code(), ex.getMessage(), details);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

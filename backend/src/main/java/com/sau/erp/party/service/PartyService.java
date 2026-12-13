@@ -1,0 +1,377 @@
+package com.sau.erp.party.service;
+
+import com.sau.erp.audit.AuditService;
+import com.sau.erp.common.api.ApiError.FieldViolation;
+import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.exception.BusinessException;
+import com.sau.erp.common.exception.ErrorCode;
+import com.sau.erp.common.exception.NotFoundException;
+import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.security.Roles;
+import com.sau.erp.definition.repository.CurrencyRepository;
+import com.sau.erp.party.domain.AddressType;
+import com.sau.erp.party.domain.LegalType;
+import com.sau.erp.party.domain.Party;
+import com.sau.erp.party.domain.PartyAddress;
+import com.sau.erp.party.domain.PartyContact;
+import com.sau.erp.party.domain.PartyRole;
+import com.sau.erp.party.domain.PartyTransaction;
+import com.sau.erp.party.dto.AddressRequest;
+import com.sau.erp.party.dto.BalanceDto;
+import com.sau.erp.party.dto.ContactRequest;
+import com.sau.erp.party.dto.EInvoiceStatusDto;
+import com.sau.erp.party.dto.PartyDetailDto;
+import com.sau.erp.party.dto.PartyRequest;
+import com.sau.erp.party.dto.PartySummaryDto;
+import com.sau.erp.party.dto.StatementDto;
+import com.sau.erp.party.dto.TransactionDto;
+import com.sau.erp.party.dto.TransactionRequest;
+import com.sau.erp.party.einvoice.EInvoiceRegistryClient;
+import com.sau.erp.party.repository.PartyRepository;
+import com.sau.erp.party.repository.PartyTransactionRepository;
+import com.sau.erp.user.service.CurrentUserService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/** Cari kart iş kuralları (İş Analiz §5.2 CAR-01..10, BR-01, BR-09, BR-15, BR-16). */
+@Service
+@Transactional(readOnly = true)
+public class PartyService {
+
+    private static final Logger log = LogManager.getLogger(PartyService.class);
+    private static final String AUDIT_ENTITY = "PARTY";
+
+    private final PartyRepository partyRepository;
+    private final PartyTransactionRepository transactionRepository;
+    private final CurrencyRepository currencyRepository;
+    private final EInvoiceRegistryClient eInvoiceRegistry;
+    private final CurrentUserService currentUser;
+    private final AuditService audit;
+
+    public PartyService(PartyRepository partyRepository, PartyTransactionRepository transactionRepository,
+                        CurrencyRepository currencyRepository, EInvoiceRegistryClient eInvoiceRegistry,
+                        CurrentUserService currentUser, AuditService audit) {
+        this.partyRepository = partyRepository;
+        this.transactionRepository = transactionRepository;
+        this.currencyRepository = currencyRepository;
+        this.eInvoiceRegistry = eInvoiceRegistry;
+        this.currentUser = currentUser;
+        this.audit = audit;
+    }
+
+    // ------------------------------------------------------------------ sorgular
+
+    public PageResponse<PartySummaryDto> search(String q, PartyRole role, Boolean active, int page, int size) {
+        Set<PartyRole> roles = role == null ? EnumSet.allOf(PartyRole.class)
+                : role == PartyRole.BOTH ? EnumSet.of(PartyRole.BOTH)
+                : EnumSet.of(role, PartyRole.BOTH);
+        List<Boolean> actives = active == null ? List.of(true, false) : List.of(active);
+        String pattern = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.forLanguageTag("tr")) + "%";
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("code"));
+        return PageResponse.of(partyRepository.search(roles, actives, pattern, pageable), PartySummaryDto::from);
+    }
+
+    public PartyDetailDto get(Long id) {
+        Party party = find(id);
+        return PartyDetailDto.from(party, balanceOf(party));
+    }
+
+    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+        Party party = find(id);
+        if (currentUser.hasRole(Roles.SATIS) && !currentUser.hasRole(Roles.MUHASEBE)
+                && !currentUser.hasRole(Roles.YONETICI) && !party.getPartyRole().isCustomer()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Satış rolü yalnızca müşteri ekstresi görebilir");
+        }
+        LocalDate start = from != null ? from : LocalDate.now().withDayOfYear(1);
+        LocalDate end = to != null ? to : LocalDate.now();
+        if (start.isAfter(end)) {
+            throw ValidationFailedException.of("from", "Başlangıç tarihi bitiş tarihinden sonra olamaz");
+        }
+
+        BigDecimal opening = transactionRepository.balanceTryBefore(id, start);
+        BigDecimal running = opening;
+        BigDecimal totalDebit = BigDecimal.ZERO;
+        BigDecimal totalCredit = BigDecimal.ZERO;
+        List<StatementDto.Line> lines = new ArrayList<>();
+        for (PartyTransaction t : transactionRepository.findByPartyIdAndTxnDateBetweenOrderByTxnDateAscIdAsc(id, start, end)) {
+            running = running.add(t.getDebitTry()).subtract(t.getCreditTry());
+            totalDebit = totalDebit.add(t.getDebitTry());
+            totalCredit = totalCredit.add(t.getCreditTry());
+            lines.add(new StatementDto.Line(t.getId(), t.getTxnDate(), t.getDueDate(), t.getSourceType(),
+                    t.getDescription(), t.getDebitTry(), t.getCreditTry(), running));
+        }
+        return new StatementDto(party.getId(), party.getCode(), party.displayName(), start, end,
+                opening, totalDebit, totalCredit, running, lines);
+    }
+
+    /**
+     * Risk kontrolü (BR-16, CAR-07). Satış faturası onayında (S5) çağrılır.
+     * Not: portföydeki vadesi gelmemiş müşteri çekleri S7'de hesaba katılacak.
+     */
+    public BalanceDto riskAfter(Long partyId, BigDecimal additionalAmountTry) {
+        Party party = find(partyId);
+        BigDecimal balance = transactionRepository.balanceTry(partyId).add(additionalAmountTry);
+        return toBalance(party.getRiskLimit(), balance);
+    }
+
+    // ------------------------------------------------------------------ komutlar
+
+    @Transactional
+    public PartyDetailDto create(PartyRequest req) {
+        checkSalesRoleRestriction(req.partyRole());
+        if (req.riskLimit() != null && !currentUser.hasRole(Roles.YONETICI)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Risk limitini yalnızca yönetici belirleyebilir");
+        }
+        String taxId = normalizeTaxId(req.taxId());
+        validate(req, taxId, null);
+
+        Long userId = currentUser.currentUserId();
+        Party party = new Party(req.code().trim(), userId);
+        apply(party, req, taxId);
+        party = partyRepository.save(party);
+
+        audit.record(AUDIT_ENTITY, party.getId(), "CREATE", null, snapshot(party), userId);
+        log.info("Cari oluşturuldu: id={} kod={} tür={}", party.getId(), party.getCode(), party.getPartyRole());
+        return PartyDetailDto.from(party, balanceOf(party));
+    }
+
+    @Transactional
+    public PartyDetailDto update(Long id, PartyRequest req) {
+        if (req.version() == null) {
+            throw ValidationFailedException.of("version", "Güncellemede kayıt sürümü (version) zorunludur");
+        }
+        Party party = find(id);
+        if (!party.getVersion().equals(req.version())) {
+            throw new BusinessException(ErrorCode.CONCURRENT_UPDATE,
+                    "Kayıt siz düzenlerken başka biri tarafından değiştirildi. Lütfen sayfayı yenileyin.");
+        }
+        checkSalesRoleRestriction(party.getPartyRole());
+        checkSalesRoleRestriction(req.partyRole());
+
+        BigDecimal oldRisk = party.getRiskLimit();
+        boolean riskChanged = !sameAmount(oldRisk, req.riskLimit());
+        if (riskChanged && !currentUser.hasRole(Roles.YONETICI)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Risk limitini yalnızca yönetici değiştirebilir");
+        }
+        String taxId = normalizeTaxId(req.taxId());
+        validate(req, taxId, id);
+
+        Map<String, Object> before = snapshot(party);
+        Long userId = currentUser.currentUserId();
+        party.setCode(req.code().trim());
+        // Varsayılan adres tekilliği (kısmi unique index) için eski alt kayıtlar önce silinir
+        party.clearChildren();
+        partyRepository.saveAndFlush(party);
+        apply(party, req, taxId);
+        party.touch(userId);
+        party = partyRepository.saveAndFlush(party);
+
+        if (riskChanged) {
+            audit.record(AUDIT_ENTITY, id, "RISK_LIMIT_CHANGE",
+                    mapOf("riskLimit", oldRisk), mapOf("riskLimit", req.riskLimit()), userId);
+        }
+        audit.record(AUDIT_ENTITY, id, "UPDATE", before, snapshot(party), userId);
+        return PartyDetailDto.from(party, balanceOf(party));
+    }
+
+    @Transactional
+    public PartyDetailDto setActive(Long id, boolean active) {
+        Party party = find(id);
+        if (party.isActive() == active) {
+            return PartyDetailDto.from(party, balanceOf(party));
+        }
+        Long userId = currentUser.currentUserId();
+        party.setActive(active);
+        party.touch(userId);
+        audit.record(AUDIT_ENTITY, id, active ? "ACTIVATE" : "DEACTIVATE",
+                mapOf("active", !active), mapOf("active", active), userId);
+        log.info("Cari {}: id={} kod={}", active ? "aktifleştirildi" : "pasife alındı", id, party.getCode());
+        return PartyDetailDto.from(party, balanceOf(party));
+    }
+
+    @Transactional
+    public TransactionDto addManualTransaction(Long id, TransactionRequest req) {
+        if (!req.sourceType().isManual()) {
+            throw ValidationFailedException.of("sourceType",
+                    "Elle yalnızca açılış (OPENING) veya düzeltme (ADJUSTMENT) hareketi girilebilir");
+        }
+        Party party = find(id);
+        if (!party.isActive()) {
+            throw new BusinessException("Pasif cariye hareket girilemez (BR-15)");
+        }
+        String currency = req.currencyCode() == null ? "TRY" : req.currencyCode();
+        if (!currencyRepository.existsById(currency)) {
+            throw ValidationFailedException.of("currencyCode", "Tanımlı olmayan para birimi: " + currency);
+        }
+        BigDecimal rate = "TRY".equals(currency) ? BigDecimal.ONE : req.exchangeRate();
+        if (rate == null) {
+            throw ValidationFailedException.of("exchangeRate", "Döviz cinsinden harekette kur zorunludur");
+        }
+        boolean debit = req.side() == TransactionRequest.Side.DEBIT;
+        Long userId = currentUser.currentUserId();
+        PartyTransaction txn = transactionRepository.save(PartyTransaction.of(
+                id, req.txnDate(), req.dueDate(), req.sourceType(), req.description(),
+                debit ? req.amount() : BigDecimal.ZERO, debit ? BigDecimal.ZERO : req.amount(),
+                currency, rate, userId));
+
+        audit.record(AUDIT_ENTITY, id, "MANUAL_TXN", null, mapOf(
+                "transactionId", txn.getId(), "sourceType", req.sourceType().name(), "side", req.side().name(),
+                "amount", req.amount(), "currency", currency), userId);
+        log.info("Elle cari hareket: cari={} tür={} {} {} {}", party.getCode(), req.sourceType(), req.side(),
+                req.amount(), currency);
+        return TransactionDto.from(txn);
+    }
+
+    @Transactional
+    public EInvoiceStatusDto checkEInvoice(Long id) {
+        Party party = find(id);
+        var alias = eInvoiceRegistry.findAlias(party.getTaxId());
+        Instant now = Instant.now();
+        party.recordEInvoiceStatus(alias.isPresent(), alias.orElse(null), now);
+        party.touch(currentUser.currentUserId());
+        log.info("e-Fatura mükellefiyet sorgusu: cari={} sonuç={}", party.getCode(), alias.isPresent());
+        return new EInvoiceStatusDto(alias.isPresent(), alias.orElse(null), now);
+    }
+
+    // ------------------------------------------------------------------ yardımcılar
+
+    private Party find(Long id) {
+        return partyRepository.findById(id).orElseThrow(() -> new NotFoundException("Cari", id));
+    }
+
+    private BalanceDto balanceOf(Party party) {
+        return party.getId() == null
+                ? toBalance(party.getRiskLimit(), BigDecimal.ZERO)
+                : toBalance(party.getRiskLimit(), transactionRepository.balanceTry(party.getId()));
+    }
+
+    /** Bakiye ve risk limitinden kullanılabilir riski hesaplar (BR-16). */
+    public static BalanceDto toBalance(BigDecimal riskLimit, BigDecimal balance) {
+        BigDecimal exposure = balance.max(BigDecimal.ZERO);
+        BigDecimal available = riskLimit == null ? null : riskLimit.subtract(exposure);
+        boolean exceeded = available != null && available.signum() < 0;
+        return new BalanceDto(balance, riskLimit, available, exceeded);
+    }
+
+    /** Satış rolü (yönetici/muhasebe değilse) yalnızca müşteri kartı yönetebilir. */
+    private void checkSalesRoleRestriction(PartyRole role) {
+        boolean salesOnly = currentUser.hasRole(Roles.SATIS)
+                && !currentUser.hasRole(Roles.MUHASEBE) && !currentUser.hasRole(Roles.YONETICI);
+        if (salesOnly && role != PartyRole.CUSTOMER) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Satış rolü yalnızca müşteri kartı oluşturup düzenleyebilir");
+        }
+    }
+
+    private void validate(PartyRequest req, String taxId, Long selfId) {
+        List<FieldViolation> errors = new ArrayList<>();
+        if (req.legalType() == LegalType.CORPORATE && isBlank(req.title())) {
+            errors.add(new FieldViolation("title", "Tüzel kişide unvan zorunludur"));
+        }
+        if (req.legalType() == LegalType.INDIVIDUAL) {
+            if (isBlank(req.firstName())) errors.add(new FieldViolation("firstName", "Ad zorunludur"));
+            if (isBlank(req.lastName())) errors.add(new FieldViolation("lastName", "Soyad zorunludur"));
+        }
+        String taxError = TaxIdValidator.validate(req.legalType(), taxId);
+        if (taxError != null) {
+            errors.add(new FieldViolation("taxId", taxError));
+        }
+        String currency = req.currencyCode() == null ? "TRY" : req.currencyCode();
+        if (!currencyRepository.existsById(currency)) {
+            errors.add(new FieldViolation("currencyCode", "Tanımlı olmayan para birimi: " + currency));
+        }
+        List<AddressRequest> addresses = Objects.requireNonNullElse(req.addresses(), List.of());
+        for (AddressType type : AddressType.values()) {
+            long defaults = addresses.stream().filter(a -> a.addressType() == type && a.isDefault()).count();
+            if (defaults > 1) {
+                errors.add(new FieldViolation("addresses", type + " türünde en fazla bir varsayılan adres olabilir"));
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new ValidationFailedException(errors);
+        }
+
+        String code = req.code().trim();
+        boolean codeTaken = selfId == null ? partyRepository.existsByCode(code)
+                : partyRepository.existsByCodeAndIdNot(code, selfId);
+        if (codeTaken) {
+            throw new BusinessException(ErrorCode.CONFLICT, "Bu kodla kayıtlı bir cari zaten var: " + code);
+        }
+        if (!Party.FINAL_CONSUMER_TAX_ID.equals(taxId)) {
+            var existing = selfId == null ? partyRepository.findFirstByTaxId(taxId)
+                    : partyRepository.findFirstByTaxIdAndIdNot(taxId, selfId);
+            existing.ifPresent(p -> {
+                throw new BusinessException(ErrorCode.CONFLICT,
+                        "Bu VKN/TCKN ile kayıtlı bir cari zaten var: " + p.getCode() + " - " + p.displayName());
+            });
+        }
+    }
+
+    private static void apply(Party party, PartyRequest req, String taxId) {
+        party.applyIdentity(req.partyRole(), req.legalType(), trim(req.title()), trim(req.firstName()),
+                trim(req.lastName()), taxId, trim(req.taxOffice()));
+        party.applyCommercial(req.currencyCode() == null ? "TRY" : req.currencyCode(),
+                req.paymentTermDays() == null ? 0 : req.paymentTermDays(), req.riskLimit());
+        party.applyContactInfo(trim(req.email()), trim(req.phone()), trim(req.notes()));
+        party.replaceAddresses(Objects.requireNonNullElse(req.addresses(), List.<AddressRequest>of()).stream()
+                .map(a -> new PartyAddress(a.addressType(), a.addressLine().trim(), trim(a.district()), a.city().trim(),
+                        trim(a.postalCode()), a.countryCode(), a.isDefault()))
+                .toList());
+        party.replaceContacts(Objects.requireNonNullElse(req.contacts(), List.<ContactRequest>of()).stream()
+                .map(c -> new PartyContact(c.fullName().trim(), trim(c.jobTitle()), trim(c.phone()), trim(c.email())))
+                .toList());
+    }
+
+    private static Map<String, Object> snapshot(Party p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", p.getCode());
+        m.put("partyRole", p.getPartyRole().name());
+        m.put("legalType", p.getLegalType().name());
+        m.put("name", p.displayName());
+        m.put("taxId", p.getTaxId());
+        m.put("currencyCode", p.getCurrencyCode());
+        m.put("paymentTermDays", p.getPaymentTermDays());
+        m.put("riskLimit", p.getRiskLimit());
+        m.put("active", p.isActive());
+        return m;
+    }
+
+    private static Map<String, Object> mapOf(Object... kv) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            m.put((String) kv[i], kv[i + 1]);
+        }
+        return m;
+    }
+
+    private static boolean sameAmount(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
+    private static String normalizeTaxId(String taxId) {
+        return taxId == null ? null : taxId.replaceAll("\\s", "");
+    }
+
+    private static String trim(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}

@@ -42,6 +42,74 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 }
 ```
 
+## Cari — `/api/v1/parties` (S3)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/parties` | `q` (kod/unvan/ad/VKN), `role` (`CUSTOMER`\|`SUPPLIER`\|`BOTH`), `active` (bool), `page`, `size` (≤100) | Sayfalı arama; `role=CUSTOMER` "her ikisi" olanları da getirir | Tüm roller |
+| GET | `/api/v1/parties/{id}` | — | Detay: adresler, iletişim kişileri, bakiye ve risk | Tüm roller |
+| POST | `/api/v1/parties` | gövde: `PartyRequest` | Cari oluşturur → `201` | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
+| PUT | `/api/v1/parties/{id}` | gövde: `PartyRequest` + `version` | Günceller; adres/kişi listeleri tamamen değiştirilir. Eski `version` → `409 CONCURRENT_UPDATE` | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
+| POST | `/api/v1/parties/{id}/deactivate` · `/activate` | — | Pasife alır / aktifleştirir (CAR-10) | YONETICI, MUHASEBE |
+| POST | `/api/v1/parties/{id}/e-invoice-check` | — | e-Fatura mükellefiyet sorgusu (mock GİB listesi) | YONETICI, MUHASEBE, SATIS |
+| GET | `/api/v1/parties/{id}/statement` | `from`, `to` (ISO tarih; varsayılan yıl başı → bugün) | Ekstre: devreden bakiye, hareketler, yürüyen bakiye (TL) | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
+| POST | `/api/v1/parties/{id}/transactions` | gövde: `TransactionRequest` | Elle hareket: yalnızca `OPENING` / `ADJUSTMENT` → `201` | YONETICI, MUHASEBE |
+
+**İş kuralları:** VKN/TCKN algoritmik kontrol (400, alan `taxId`), aynı VKN/TCKN veya kod ile ikinci kart (409 `CONFLICT`, nihai tüketici `11111111111` hariç), risk limitini yalnızca YONETICI belirler/değiştirir (403), pasif cariye hareket girilemez (422). Oluşturma, güncelleme, risk limiti değişikliği, aktif/pasif ve elle hareket `audit_log` tablosuna yazılır.
+
+**Örnek istek:** `POST /api/v1/parties`
+
+```json
+{
+  "code": "M0001",
+  "partyRole": "CUSTOMER",
+  "legalType": "CORPORATE",
+  "title": "Örnek Ticaret A.Ş.",
+  "taxId": "1234567890",
+  "taxOffice": "Sakarya",
+  "currencyCode": "TRY",
+  "paymentTermDays": 30,
+  "email": "muhasebe@ornek.com",
+  "addresses": [
+    { "addressType": "BILLING", "addressLine": "Esentepe Kampüsü", "district": "Serdivan", "city": "Sakarya", "isDefault": true }
+  ],
+  "contacts": [ { "fullName": "Ali Veli", "jobTitle": "Satın alma", "email": "ali@ornek.com" } ]
+}
+```
+
+**Örnek yanıt (kısaltılmış):** `GET /api/v1/parties/12`
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 12, "code": "M0001", "displayName": "Örnek Ticaret A.Ş.", "partyRole": "CUSTOMER",
+    "taxId": "1234567890", "eInvoiceRegistered": true, "eInvoiceAlias": "urn:mail:defaultpk@vkn1234567890.mock",
+    "version": 3,
+    "balance": { "balance": 1299.50, "riskLimit": 50000.00, "availableRisk": 48700.50, "riskExceeded": false },
+    "addresses": [ … ], "contacts": [ … ]
+  }
+}
+```
+
+**Örnek istek:** `POST /api/v1/parties/12/transactions`
+
+```json
+{ "sourceType": "OPENING", "side": "DEBIT", "txnDate": "2027-01-01", "amount": 1500.00, "description": "Açılış bakiyesi" }
+```
+
+**Örnek yanıt (kısaltılmış):** `GET /api/v1/parties/12/statement?from=2027-02-01&to=2027-12-31`
+
+```json
+{
+  "success": true,
+  "data": {
+    "openingBalance": 1500.00, "totalDebit": 0.00, "totalCredit": 200.50, "closingBalance": 1299.50,
+    "lines": [ { "txnDate": "2027-02-10", "sourceType": "ADJUSTMENT", "description": "Fiyat farkı", "debit": 0.00, "credit": 200.50, "balance": 1299.50 } ]
+  }
+}
+```
+
 ## Tanımlar — `/api/v1/definitions` (S1)
 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
@@ -102,7 +170,6 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 
 | Sprint | Kaynak | Ana uç noktalar |
 |---|---|---|
-| S3 | Cari | `GET/POST /parties`, `GET/PUT /parties/{id}`, `GET /parties/{id}/transactions`, `GET /parties/{id}/statement`, `POST /parties/{id}/e-invoice-check` |
 | S4 | Stok | `/products`, `/warehouses`, `/stock-movements`, `/despatches`, `GET /stock/balances` |
 | S5 | Fatura | `/invoices`, `POST /invoices/{id}/approve`, `/send`, `/cancel`, `GET /invoices/{id}/ubl` |
 | S6 | Gelen kutusu | `/inbox`, `POST /inbox/{id}/accept`, `/reject`, `/register` |
