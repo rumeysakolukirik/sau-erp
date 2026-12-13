@@ -1,0 +1,332 @@
+# Teknik Analiz Dokümanı
+
+> Sakarya Üniversitesi 2026-2027 · Sürüm 0.1 · 13 Aralık 2026
+>
+> İlgili dokümanlar: [İş Analiz](01-is-analiz-dokumani.md) · [Veritabanı Şeması](02-veritabani-semasi.md) · [API Endpoint Listesi](04-api-endpoint-listesi.md)
+
+## 1. Mimari Genel Bakış
+
+Uygulama, her bileşeni ayrı bir Docker container'ında çalışan, REST ile haberleşen katmanlı bir full-stack mimaridir.
+
+```mermaid
+flowchart LR
+    subgraph İstemciler
+        WEB[React Web<br/>nginx :3000]
+        MOB[React Native<br/>mobil]
+    end
+
+    subgraph Kimlik
+        KC[Keycloak :8180]
+        LDAP[(OpenLDAP)]
+        KC --> LDAP
+    end
+
+    subgraph Uygulama
+        API[Spring Boot API :8080]
+        BPM[jBPM]
+        MOCK[Mock e-Fatura<br/>entegratörü]
+    end
+
+    DB[(PostgreSQL :5432)]
+
+    subgraph Gözlemlenebilirlik
+        KAFKA[Kafka]
+        OTEL[OTel Collector]
+        OS[(OpenSearch)]
+        OSD[OpenSearch<br/>Dashboards]
+    end
+
+    WEB -- REST /api/v1 + JWT --> API
+    MOB -- REST /api/v1 + JWT --> API
+    WEB -. OIDC giriş .-> KC
+    MOB -. OIDC giriş .-> KC
+    API -. JWT doğrulama (JWKS) .-> KC
+    API --> DB
+    API --> BPM
+    API --> MOCK
+    API -- Log4j2 JSON --> KAFKA --> OS
+    API -- OTLP trace/metrik --> OTEL --> OS
+    OS --> OSD
+```
+
+| Bileşen | Teknoloji | Sprint | Durum |
+|---|---|---|---|
+| Backend API | Java 21, Spring Boot 3.5, Spring Data JPA (Hibernate), Flyway | S1 | ✅ iskelet |
+| Web | React 18, React Router 6, Vite, Context API | S1 | ✅ iskelet |
+| Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
+| Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ⏳ |
+| İş akışı | jBPM (gelen fatura onay süreci) | S6 | ⏳ |
+| Loglama | Log4j2 (ECS JSON) → Kafka → OpenSearch | S1 (format) / S8 (aktarım) | 🟡 format hazır |
+| İzleme | OpenTelemetry Java agent → OTel Collector → OpenSearch | S8 | ⏳ |
+| Mobil | React Native (Expo) | S10 | ⏳ |
+| CI | GitHub Actions | S1 | ✅ |
+
+## 2. Backend Mimarisi
+
+### 2.1 Katmanlar
+
+```mermaid
+flowchart TB
+    C["Controller (web)<br/>HTTP ↔ DTO, @Valid, ApiResponse zarfı"] --> S["Service<br/>iş kuralları, @Transactional, yetki kontrolü"]
+    S --> R["Repository<br/>Spring Data JPA"]
+    R --> E["Entity (domain)<br/>JPA eşlemesi"]
+    E --> DB[(PostgreSQL)]
+    X["GlobalExceptionHandler"] -.-> C
+    F["RequestLoggingFilter<br/>requestId + istek logu"] -.-> C
+```
+
+| Katman | Sorumluluk | Yapmaması gereken |
+|---|---|---|
+| **Controller** | URL eşleme, girdi doğrulama (`@Valid`), DTO dönüşümü, `ApiResponse` ile sarma | İş kuralı, repository çağrısı |
+| **Service** | İş kuralları (BR-xx), transaction sınırı, belge → hareket üretimi, domain log'ları | HTTP nesneleri (`HttpServletRequest` vb.) |
+| **Repository** | Veri erişimi, sorgular | İş kuralı |
+| **Entity** | Tablo eşlemesi, basit tutarlılık metotları | Controller'a doğrudan dönmek (her zaman DTO) |
+
+### 2.2 Paket Yapısı (modül bazlı)
+
+Her iş modülü kendi katmanlarını içerir; modüller arası erişim yalnızca **service** üzerinden yapılır.
+
+```
+com.sau.erp
+├── ErpApplication
+├── common
+│   ├── api          ApiResponse, ApiError, PageResponse
+│   ├── exception    ErrorCode, BusinessException, NotFoundException, GlobalExceptionHandler
+│   ├── logging      RequestLoggingFilter, RequestContext
+│   └── security     (S2) Keycloak JWT → rol eşlemesi
+├── definition       Birim, KDV, para birimi        ← S1 örnek modül
+│   ├── domain  ├── repository  ├── service  ├── dto  └── web
+├── party            Cari (S3)
+├── stock            Stok, irsaliye (S4)
+├── invoice          Satış faturası, e-Fatura (S5)
+├── inbox            Fatura kabul (S6)
+├── finance          Kasa, banka, tahsilat, çek (S7)
+├── report           Raporlar, aktarım (S9)
+└── migration        Veri geçişi (S9)
+```
+
+### 2.3 Yapılandırma ve Profiller
+
+| Dosya / profil | Kullanım |
+|---|---|
+| `application.yml` | Ortak ayarlar. Bağlantı bilgileri ortam değişkenlerinden (`DB_URL`, `DB_USER`, `DB_PASSWORD`) okunur |
+| `dev` | IDE'den yerel çalışma: okunabilir loglar, SQL DEBUG |
+| `test` | Testler: okunabilir loglar |
+| `docker` (ve profil yok) | Container: ECS JSON loglar |
+
+Gizli bilgiler repoya girmez; `.env` dosyası `.gitignore`'dadır, örnek değerler `.env.example`'dadır.
+
+### 2.4 Veritabanı Erişimi
+
+- Şemayı yalnızca **Flyway** yönetir (`db/migration/V{n}__aciklama.sql`). Hibernate `ddl-auto: validate` ile çalışır; entity ile tablo uyuşmazsa uygulama açılmaz. Bu, CI'da her derlemede kontrol edilir.
+- `open-in-view: false`: lazy ilişkiler controller'da yüklenemez, service katmanında DTO'ya çevrilir.
+- Eşzamanlılık: `@Version` (optimistik kilit) → çakışmada `409 CONCURRENT_UPDATE`. Numara serisi ve fatura kapama gibi sayaç/limit işlemlerinde `SELECT … FOR UPDATE`.
+- Tasarım ilkeleri için bkz. [Veritabanı Şeması](02-veritabani-semasi.md), "Tasarım İlkeleri" bölümü.
+
+## 3. API Standartları
+
+### 3.1 Genel Kurallar
+
+| Konu | Kural |
+|---|---|
+| Temel yol | `/api/v1/...` (sürüm URL'de) |
+| Kaynak adları | Çoğul, kebab-case, İngilizce: `/api/v1/parties`, `/api/v1/vat-rates` |
+| Metotlar | `GET` okuma, `POST` oluşturma, `PUT` tam güncelleme, `PATCH` kısmi, `DELETE` silme/pasifleştirme |
+| Durum geçişleri | Eylem alt yolu: `POST /api/v1/invoices/{id}/approve`, `.../send`, `.../cancel` |
+| Sayfalama | `?page=0&size=20&sort=issueDate,desc` → `PageResponse` |
+| Tarih / para | Tarih ISO-8601 (`2027-01-15`), tutarlar JSON number (backend'de `BigDecimal`) |
+| Belgeleme | OpenAPI 3 — `/swagger-ui` ve `/api-docs` |
+| İzlenebilirlik | Her yanıtta `X-Request-Id` başlığı; istemci gönderirse aynısı kullanılır |
+
+### 3.2 Yanıt Formatı
+
+Başarılı:
+
+```json
+{
+  "success": true,
+  "data": { "id": 1, "code": "ADET", "name": "Adet", "ublCode": "C62" },
+  "requestId": "3f1c9a2e-7b1d-4c55-9a0e-1f2b3c4d5e6f",
+  "timestamp": "2027-01-15T09:30:12.345Z"
+}
+```
+
+Hatalı:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Gönderilen bilgiler geçersiz",
+    "details": [ { "field": "taxId", "message": "VKN 10 haneli olmalıdır" } ]
+  },
+  "requestId": "3f1c9a2e-7b1d-4c55-9a0e-1f2b3c4d5e6f",
+  "timestamp": "2027-01-15T09:30:12.345Z"
+}
+```
+
+### 3.3 Hata Kodları
+
+| `error.code` | HTTP | Ne zaman |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | `@Valid` / Bean Validation hatası (alan bazlı `details` ile) |
+| `BAD_REQUEST` | 400 | Okunamayan JSON, yanlış tipte parametre, desteklenmeyen metot |
+| `UNAUTHORIZED` | 401 | Token yok / geçersiz (S2) |
+| `FORBIDDEN` | 403 | Rol yetkisi yok (S2) |
+| `NOT_FOUND` | 404 | Kayıt veya uç nokta yok |
+| `CONFLICT` | 409 | Benzersizlik / yabancı anahtar ihlali |
+| `CONCURRENT_UPDATE` | 409 | Optimistik kilit çakışması |
+| `BUSINESS_RULE_VIOLATION` | 422 | İş kuralı ihlali (ör. risk limiti aşımı, onaylı faturayı düzenleme) |
+| `INTERNAL_ERROR` | 500 | Beklenmeyen hata (detay yalnızca logda, istemciye stack trace gönderilmez) |
+
+## 4. Frontend Mimarisi
+
+```
+frontend/src
+├── main.jsx            Router + AuthProvider
+├── App.jsx             Rota tanımları
+├── api/client.js       fetch sarmalayıcı; ApiResponse zarfını çözer, ApiError fırlatır
+├── hooks/useApi.js     Yükleme/hata durumlu veri çekme
+├── context/            AuthContext (S2'de Keycloak)
+├── components/         Layout (rol bazlı menü), DataState, ortak tablo/form bileşenleri
+└── pages/<modül>/      Sayfalar
+```
+
+- **Routing:** React Router 6; modül başına üst rota (`/cari`, `/stok`, `/fatura`…).
+- **State:** Oturum ve kullanıcı bilgisi Context API'de; sayfa verisi bileşen içinde (`useApi`). Redux gerekmez.
+- **API:** Yalnızca `api/client.js` üzerinden. Geliştirmede Vite proxy, container'da nginx `/api` → `backend:8080` yönlendirmesi yapar; tarayıcı tek origin gördüğü için CORS gerekmez.
+- **Mobil (S10):** `api/client.js` mantığı ve ekran akışları React Native'e taşınır; aynı REST uç noktaları ve aynı Keycloak istemcisi (PKCE) kullanılır.
+
+## 5. Güvenlik (S2)
+
+```mermaid
+sequenceDiagram
+    participant U as Kullanıcı
+    participant W as React
+    participant K as Keycloak
+    participant L as OpenLDAP
+    participant A as Spring Boot API
+    U->>W: Uygulamayı aç
+    W->>K: Authorization Code + PKCE yönlendirmesi
+    K->>L: Kullanıcı adı/şifre doğrulama
+    K->>U: TOTP kodu iste (2FA)
+    U->>K: 6 haneli kod
+    K-->>W: access token (JWT, roller dahil) + refresh token
+    W->>A: GET /api/v1/... Authorization: Bearer JWT
+    A->>A: İmza (JWKS), süre, rol kontrolü
+    A-->>W: ApiResponse
+```
+
+| Konu | Karar |
+|---|---|
+| Protokol | OpenID Connect, Authorization Code + PKCE (web ve mobil public client) |
+| Kullanıcı deposu | OpenLDAP; Keycloak "User Federation" ile bağlanır |
+| Roller | Realm rolleri: `MUHASEBE`, `SATIS`, `DEPO`, `YONETICI` → Spring `ROLE_*` |
+| 2FA | Keycloak OTP politikası; `YONETICI` ve `MUHASEBE` için zorunlu |
+| Backend | `spring-boot-starter-oauth2-resource-server`; stateless, oturum yok |
+| Yetki | URL seviyesinde `SecurityFilterChain` + metot seviyesinde `@PreAuthorize` |
+| Denetim | Kritik işlemler `audit_log`'a, JWT'deki kullanıcı ile |
+
+## 6. Loglama ve Gözlemlenebilirlik
+
+### 6.1 Loglama (Log4j2)
+
+| Log türü | Nerede | Seviye |
+|---|---|---|
+| İstek/yanıt özeti: metot, yol, durum, süre | `RequestLoggingFilter` (logger: `http`) | INFO; 5xx → ERROR; > 2 sn → WARN |
+| İş akışı: "Fatura onaylandı no=… cari=…" | Service katmanı | INFO |
+| İş kuralı reddi | `GlobalExceptionHandler` | INFO |
+| Eşzamanlılık / bütünlük ihlali | `GlobalExceptionHandler` | WARN |
+| Beklenmeyen hata (stack trace ile) | `GlobalExceptionHandler` | ERROR |
+| Geliştirme ayrıntısı | Her yer | DEBUG (yalnızca `dev`) |
+
+- **Format:** Container'da [ECS](https://www.elastic.co/guide/en/ecs/current/index.html) (Elastic Common Schema) JSON — `@timestamp`, `log.level`, `message`, `service.name`, `labels.requestId`; S8'de `trace.id`, `span.id` eklenir. OpenSearch bu alanları doğrudan indeksler.
+- **Gizlilik:** İstek/yanıt gövdeleri loglanmaz (VKN/TCKN, IBAN, tutar içerebilir). Gerekirse alan maskelemeyle seçili iş logları yazılır.
+
+### 6.2 Aktarım (S8)
+
+```
+Spring Boot ──(Log4j2 KafkaAppender, JSON)──▶ Kafka topic: erp-logs ──▶ Data Prepper ──▶ OpenSearch index: erp-logs-YYYY.MM.DD
+```
+
+Kafka, OpenSearch kapalıyken logların kaybolmamasını ve uygulamanın yavaşlamamasını sağlar.
+
+### 6.3 OpenTelemetry (S8)
+
+- Backend'e **OTel Java agent** eklenir (kod değişikliği gerekmez): HTTP, JDBC, Kafka span'leri otomatik oluşur.
+- Agent → **OTel Collector** (OTLP) → OpenSearch (trace analytics) ve metrikler.
+- `trace_id` Log4j2 ThreadContext'e yazılır; bir istek logdan trace'e, trace'ten loga izlenebilir.
+- Temel metrikler: istek sayısı/süresi (p95), hata oranı, JVM bellek/GC, DB bağlantı havuzu.
+
+## 7. İş Akışı (jBPM, S6)
+
+İlk ve tek süreç: **Gelen fatura onayı** (bkz. İş Analiz §6.2). Süreç örneği kimliği `inbox_document.process_instance_id` alanında tutulur. jBPM ayrı container'da (KIE Server) çalışır, backend REST ile süreç başlatır ve görevleri tamamlar. jBPM kurulumunun sorun çıkarması durumunda yedek plan: aynı akışın `status` alanı üzerinden durum makinesiyle yürütülmesi.
+
+## 8. Dağıtım (Docker Compose)
+
+| Servis | İmaj | Port | Not |
+|---|---|---|---|
+| `postgres` | postgres:16-alpine | 5432 | Kalıcı volume `pgdata`, healthcheck |
+| `backend` | `./backend` (çok aşamalı: Maven → JRE 21) | 8080 | Root olmayan kullanıcı; postgres sağlıklı olunca başlar |
+| `frontend` | `./frontend` (Node build → nginx) | 3000 | `/api` → backend proxy |
+| `keycloak`, `openldap` | — | 8180, 389 | S2 |
+| `kafka`, `opensearch`, `opensearch-dashboards`, `otel-collector` | — | — | S8, profil `observability` |
+| `jbpm` | — | — | S6, profil `workflow` |
+
+Çalıştırma:
+
+```bash
+docker compose up -d --build
+```
+
+Bellek sınırlı bilgisayarlarda gözlemlenebilirlik bileşenleri yalnızca gerektiğinde açılır:
+
+```bash
+docker compose --profile observability up -d
+```
+
+## 9. Test Stratejisi
+
+| Tür | Araç | Kapsam | Örnek |
+|---|---|---|---|
+| Unit | JUnit 5, Mockito, AssertJ | Service iş kuralları (DB yok) | `DefinitionServiceTest` |
+| Web katmanı | `@WebMvcTest`, MockMvc | Yanıt formatı, hata eşlemesi, doğrulama | `DefinitionControllerTest` |
+| Entegrasyon | `@SpringBootTest`, Testcontainers (PostgreSQL 16) | Flyway migration + Hibernate doğrulama + uçtan uca API | `DefinitionIntegrationTest` |
+| Frontend | Vitest | API istemcisi, yardımcı fonksiyonlar | `client.test.js` |
+| Performans (S11) | k6 veya JMeter | Liste/detay < 2 sn hedefi | — |
+
+Kural: her yeni iş kuralı (BR-xx) en az bir unit testle, her yeni modül en az bir entegrasyon testiyle gelir.
+
+## 10. CI/CD
+
+```mermaid
+flowchart LR
+    PR[Pull request / main'e push] --> B[Backend<br/>mvn verify<br/>unit + entegrasyon]
+    PR --> F[Frontend<br/>npm test + build]
+    B --> D[Docker<br/>compose config + build]
+    F --> D
+    D -. "CD (planlanan)" .-> R[GHCR'a imaj push<br/>sunucuda compose pull + up]
+```
+
+- **CI (aktif):** `.github/workflows/ci.yml`. `main` dalı yalnızca PR ile ve CI yeşilken güncellenir.
+- **CD (tasarım):** `main`'e birleşince imajlar `ghcr.io/<kullanıcı>/erp-backend:<commit>` olarak yayımlanır; hedef sunucuda `docker compose pull && docker compose up -d`. Migration'lar uygulama açılışında Flyway ile otomatik çalışır.
+- **Dal stratejisi:** `main` + kısa ömürlü özellik dalları (`sprint-N/konu`).
+
+## 11. Geliştirme Ortamı
+
+| Araç | Sürüm |
+|---|---|
+| JDK | 21 (Temurin) |
+| Maven | 3.9+ |
+| Node.js | 22 LTS |
+| Docker Desktop | güncel |
+| IDE | IntelliJ IDEA / VS Code |
+
+Yerel çalışma (yalnızca veritabanı container'da):
+
+```bash
+docker compose up -d postgres
+cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
+cd frontend && npm install && npm run dev
+```

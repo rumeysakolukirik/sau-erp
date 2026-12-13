@@ -23,9 +23,39 @@ Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşi
 | [Yol Haritası](docs/00-yol-haritasi.md) | Sprint planı, önceliklendirme, riskler |
 | [İş Analiz Dokümanı](docs/01-is-analiz-dokumani.md) | Roller, gereksinimler, süreçler, iş kuralları, raporlar |
 | [Veritabanı Şeması](docs/02-veritabani-semasi.md) | ER diyagramları, tasarım ilkeleri, kısıtlar |
-| Teknik Analiz Dokümanı | *S1'de eklenecek* |
-| API Endpoint Listesi | *Geliştirmeyle birlikte güncellenecek* |
+| [Teknik Analiz Dokümanı](docs/03-teknik-analiz-dokumani.md) | Mimari, katmanlar, API standartları, güvenlik, loglama, test, CI/CD |
+| [API Endpoint Listesi](docs/04-api-endpoint-listesi.md) | Uç noktalar, parametreler, örnek yanıtlar |
+
+## Çalıştırma
+
+Gereken: Docker Desktop.
+
+```bash
+docker compose up -d --build
+```
+
+| Adres | Ne |
+|---|---|
+| http://localhost:3000 | Web uygulaması |
+| http://localhost:8080/swagger-ui | API belgesi |
+| http://localhost:8080/actuator/health | Sağlık kontrolü |
+
+Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-teknik-analiz-dokumani.md#11-geliştirme-ortamı).
+
+## Proje Yapısı
+
+```
+backend/    Spring Boot API (Java 21, Maven)
+frontend/   React (Vite)
+docs/       Analiz dokümanları
+docker-compose.yml
+.github/workflows/ci.yml
+```
 
 ## Durum
 
-Sprint 0 — analiz ve tasarım. Kod iskeleti Sprint 1'de eklenecek.
+| Sprint | Durum |
+|---|---|
+| S0 — Analiz ve tasarım | ✅ |
+| S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
+| S2 — Keycloak, 2FA, roller | ⏳ sıradaki |
