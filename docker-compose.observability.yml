@@ -61,6 +61,9 @@ services:
       OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
       DISABLE_SECURITY_PLUGIN: "true"
       DISABLE_INSTALL_DEMO_CONFIG: "true"
+      # Geliştirme/CI: disk doluluk eşiği aşılınca OpenSearch indeks oluşturmayı kilitler
+      # (cluster create-index blocked). Tek düğümlü yerel ortamda bu koruma kapatılır.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
     ports:
       - "9200:9200"
     volumes:

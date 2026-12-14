@@ -69,9 +69,13 @@ jobs:
       - name: Tüm sistemi gözlemlenebilirlik katmanıyla başlat
         run: docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build backend opensearch-dashboards
       - run: infra/ci/verify-observability.sh
-      - name: Hata olursa container loglarını göster
+      - name: Hata olursa disk, OpenSearch ve container durumunu göster
         if: failure()
-        run: docker compose -f docker-compose.yml -f docker-compose.observability.yml logs --tail=150 backend data-prepper otel-collector kafka opensearch-init
+        run: |
+          df -h /
+          curl -s 'http://localhost:9200/_cluster/settings?include_defaults=false&pretty' || true
+          curl -s 'http://localhost:9200/_cat/indices?v' || true
+          docker compose -f docker-compose.yml -f docker-compose.observability.yml logs --tail=150 backend data-prepper otel-collector kafka opensearch-init
 
   docker:
     name: Docker imajları
