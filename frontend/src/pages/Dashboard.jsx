@@ -68,7 +68,7 @@ function Tasks({ v }) {
           <li key={label}>
             <Link to={to}>
               <span>{label}</span>
-              <span className={`count ${count > 0 ? tone || 'info' : 'zero'}`}>{count}</span>
+              <span className={`count count-${count > 0 ? tone || 'info' : 'zero'}`}>{count}</span>
             </Link>
           </li>
         ))}
@@ -113,7 +113,7 @@ export default function Dashboard() {
               <Kpi label="Açık alacak" value={tl(v.openReceivables)} icon="users" to="/finans/yaslandirma" />
               <Kpi label="Vadesi geçmiş alacak" value={tl(v.overdueReceivables)} icon="alert" to="/finans/yaslandirma"
                 tone={Number(v.overdueReceivables) > 0 ? 'bad' : ''}
-                hint={Number(v.openReceivables) > 0 ? `Açık alacağın %${Math.round((Number(v.overdueReceivables) / Number(v.openReceivables)) * 100)}'i` : undefined} />
+                hint={Number(v.openReceivables) > 0 ? `Açık alacak içindeki payı: %${Math.round((Number(v.overdueReceivables) / Number(v.openReceivables)) * 100)}` : undefined} />
               <Kpi label="Açık borç (tedarikçi)" value={tl(v.openPayables)} icon="coins" />
             </div>
             <div className="dash-grid">
