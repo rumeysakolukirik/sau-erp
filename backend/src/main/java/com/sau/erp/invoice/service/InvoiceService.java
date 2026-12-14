@@ -412,7 +412,9 @@ public class InvoiceService {
                 party != null && party.isEInvoiceRegistered(), inv.getWarehouseId(), warehouseCode,
                 inv.getCurrencyCode(), inv.getExchangeRate(), inv.getLineExtensionAmount(), inv.getDiscountTotal(),
                 inv.getTaxExclusiveAmount(), inv.getVatTotal(), inv.getWithholdingTotal(), inv.getPayableAmount(),
-                inv.getOriginalInvoiceId(), originalNo, inv.getDespatchIds(), inv.getNotes(), inv.getVersion(),
+                inv.getOriginalInvoiceId(), originalNo,
+                // Tembel koleksiyon işlem içinde kopyalanır; aksi halde JSON'a yazarken oturum kapalı olur
+                new java.util.LinkedHashSet<>(inv.getDespatchIds()), inv.getNotes(), inv.getVersion(),
                 lines, history, submissions, inv.getApprovedAt(), inv.getCreatedAt());
     }
 
