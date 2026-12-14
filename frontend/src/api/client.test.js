@@ -16,6 +16,7 @@ describe('unwrap', () => {
       expect(e.code).toBe('NOT_FOUND');
       expect(e.status).toBe(404);
       expect(e.requestId).toBe('r-1');
+      expect(e.traceId).toBeUndefined();
     }
   });
 

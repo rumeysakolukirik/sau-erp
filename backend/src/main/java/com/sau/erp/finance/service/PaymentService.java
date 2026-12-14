@@ -72,11 +72,13 @@ public class PaymentService {
     private final JdbcTemplate jdbc;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public PaymentService(PaymentRepository payments, PaymentAllocationRepository allocations, ChequeRepository cheques,
                           TreasuryService treasury, ChequeService chequeService, PartyService partyService,
                           CurrencyRepository currencies, JdbcTemplate jdbc, CurrentUserService currentUser,
-                          AuditService audit) {
+                          AuditService audit,
+            com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.payments = payments;
         this.allocations = allocations;
         this.cheques = cheques;
@@ -87,6 +89,7 @@ public class PaymentService {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.metrics = metrics;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -242,6 +245,7 @@ public class PaymentService {
                 currency, rate, userId);
 
         allocate(p, req.allocations(), Boolean.TRUE.equals(req.autoAllocate()), userId);
+        metrics.payment(req.direction().name(), req.method().name(), req.amount().multiply(rate));
         audit.record("PAYMENT", p.getId(), "CREATE", null, Map.of("paymentNo", number, "direction",
                 req.direction().name(), "method", req.method().name(), "amount", req.amount(), "currency", currency), userId);
         log.info("{} {}: cari={} {} {} {}", collection ? "Tahsilat" : "Ödeme", number, party.getCode(),

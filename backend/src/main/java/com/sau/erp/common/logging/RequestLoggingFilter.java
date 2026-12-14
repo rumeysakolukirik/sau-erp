@@ -18,12 +18,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Her isteğe bir requestId atar (gelen X-Request-Id başlığı geçerliyse onu kullanır),
+ * Her isteğe bir requestId atar (trace id varsa X-Trace-Id olarak da döner) (gelen X-Request-Id başlığı geçerliyse onu kullanır),
  * yanıta ekler ve istek/yanıt özetini loglar: metot, yol, durum kodu, süre.
  * Gövdeler kişisel/finansal veri içerebileceği için loglanmaz.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 2)   // Spring'in gözlem filtresinden (HIGHEST+1) sonra: traceId MDC'de hazır
 public class RequestLoggingFilter extends OncePerRequestFilter {
 
     private static final Logger log = LogManager.getLogger("http");
@@ -50,6 +50,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 
         ThreadContext.put(RequestContext.REQUEST_ID, requestId);
         response.setHeader(RequestContext.HEADER, requestId);
+        String traceId = RequestContext.traceId();
+        if (traceId != null) {
+            response.setHeader(RequestContext.TRACE_HEADER, traceId);
+        }
         long start = System.nanoTime();
         try {
             chain.doFilter(request, response);

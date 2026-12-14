@@ -1,0 +1,16 @@
+{
+  "index_patterns": ["erp-metrics-*"],
+  "template": {
+    "settings": { "number_of_shards": 1, "number_of_replicas": 0 },
+    "mappings": {
+      "properties": {
+        "time": { "type": "date" },
+        "startTime": { "type": "date" },
+        "name": { "type": "keyword" },
+        "kind": { "type": "keyword" },
+        "serviceName": { "type": "keyword" }
+      }
+    }
+  },
+  "priority": 100
+}

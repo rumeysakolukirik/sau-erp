@@ -30,10 +30,34 @@ management:
     web:
       exposure:
         include: health,info
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLING:1.0}   # Her istek izlenir (üretimde oran düşürülebilir)
+  # Trace ihracı yalnızca uç nokta verildiğinde açılır (boş değer bile "verilmiş" sayılır, bu yüzden burada yok):
+  # docker-compose.observability.yml → MANAGEMENT_OTLP_TRACING_ENDPOINT
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+        step: 30s
+  observations:
+    key-values:
+      application: erp-backend
+  opentelemetry:
+    resource-attributes:
+      service.name: erp-backend
+      deployment.environment: ${ERP_ENVIRONMENT:dev}
   endpoint:
     health:
       probes:
         enabled: true
+
+# JDBC span'leri: yalnızca sorgular (bağlantı/sonuç kümesi span'leri gürültü yaratır)
+jdbc:
+  includes: QUERY
+  datasource-proxy:
+    include-parameter-values: false
 
 spring.servlet.multipart:
   max-file-size: 10MB

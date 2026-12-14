@@ -5,7 +5,11 @@ export default function DataState({ loading, error, children }) {
     return (
       <div className="alert">
         {error.message}
-        {error.requestId && <small> (İstek no: {error.requestId})</small>}
+        {(error.traceId || error.requestId) && (
+          <small title="Destek için: OpenSearch Dashboards'ta trace.id ile aranabilir">
+            {' '}(İz no: {error.traceId ?? error.requestId})
+          </small>
+        )}
       </div>
     );
   }

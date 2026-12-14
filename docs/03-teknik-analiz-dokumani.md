@@ -56,8 +56,8 @@ flowchart LR
 | Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
 | Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ✅ |
 | İş akışı | Durum makinesi (`ApprovalWorkflow`; jBPM'e geçilebilir) | S6 | ✅ |
-| Loglama | Log4j2 (ECS JSON) → Kafka → OpenSearch | S1 (format) / S8 (aktarım) | 🟡 format hazır |
-| İzleme | OpenTelemetry Java agent → OTel Collector → OpenSearch | S8 | ⏳ |
+| Loglama | Log4j2 (ECS JSON) → Kafka → Data Prepper → OpenSearch | S8 | ✅ |
+| İzleme | Micrometer Tracing (OpenTelemetry) + OTLP metrik → OTel Collector → Data Prepper → OpenSearch | S8 | ✅ |
 | Mobil | React Native (Expo) | S10 | ⏳ |
 | CI | GitHub Actions | S1 | ✅ |
 
@@ -260,23 +260,56 @@ sequenceDiagram
 | Beklenmeyen hata (stack trace ile) | `GlobalExceptionHandler` | ERROR |
 | Geliştirme ayrıntısı | Her yer | DEBUG (yalnızca `dev`) |
 
-- **Format:** Container'da [ECS](https://www.elastic.co/guide/en/ecs/current/index.html) (Elastic Common Schema) JSON — `@timestamp`, `log.level`, `message`, `service.name`, `labels.requestId`; S8'de `trace.id`, `span.id` eklenir. OpenSearch bu alanları doğrudan indeksler.
+- **Format:** Container'da [ECS](https://www.elastic.co/guide/en/ecs/current/index.html) (Elastic Common Schema) JSON — `@timestamp`, `log.level`, `message`, `service.name`, `trace.id`, `span.id`, `labels.requestId`. OpenSearch bu alanları `erp-logs` şablonuyla indeksler.
 - **Gizlilik:** İstek/yanıt gövdeleri loglanmaz (VKN/TCKN, IBAN, tutar içerebilir). Gerekirse alan maskelemeyle seçili iş logları yazılır.
 
-### 6.2 Aktarım (S8)
+### 6.2 Aktarım ve izleme (S8)
 
+```mermaid
+flowchart LR
+    subgraph Backend
+        L[Log4j2<br/>ECS JSON] 
+        T[Micrometer Tracing<br/>OTel köprüsü]
+        M[Micrometer<br/>OTLP metrik]
+    end
+    L -- Kafka appender --> K[(Kafka<br/>erp-logs)]
+    K --> DP[Data Prepper]
+    T -- OTLP/HTTP --> C[OTel Collector]
+    M -- OTLP/HTTP --> C
+    C -- OTLP/gRPC --> DP
+    DP --> OS[(OpenSearch)]
+    OS --> D[OpenSearch Dashboards]
 ```
-Spring Boot ──(Log4j2 KafkaAppender, JSON)──▶ Kafka topic: erp-logs ──▶ Data Prepper ──▶ OpenSearch index: erp-logs-YYYY.MM.DD
+
+| Sinyal | Kaynak | Taşıma | OpenSearch indeksi | Dashboards'ta |
+|---|---|---|---|---|
+| Log | Log4j2, ECS JSON (`trace.id`, `span.id`, `labels.requestId`) | Kafka `erp-logs` → Data Prepper | `erp-logs-YYYY.MM.dd` | Discover → `erp-logs-*` |
+| Trace | Micrometer Tracing (W3C `traceparent`); HTTP, servis ve **SQL sorgusu** span'leri | OTLP → OTel Collector → Data Prepper | `otel-v1-apm-span-*`, servis haritası | Observability → Trace analytics |
+| Metrik | Micrometer: HTTP süreleri, JVM, bağlantı havuzu + **iş metrikleri** | OTLP → OTel Collector → Data Prepper | `erp-metrics-YYYY.MM.dd` | Discover → `erp-metrics-*` |
+
+**Neden OTel Java agent'ı değil Micrometer?** Spring Boot 3'ün yerleşik gözlem altyapısı ek bir agent indirmeden çalışır, normal testlerde de etkin olabilir ve `traceId`'yi MDC'ye kendisi koyar; böylece her log satırı trace ile eşleşir. SQL span'leri `datasource-micrometer` ile eklenir. Yapılandırma `application.yml` → `management.tracing`, `management.otlp`; ihracat yalnızca uç nokta verildiğinde açılır.
+
+**İz numarası:** Her yanıt `X-Request-Id` ve `X-Trace-Id` başlıklarını, gövde de `traceId` alanını taşır. Web arayüzü hata mesajında "İz no" gösterir; destek ekibi bu numarayla Dashboards'ta ilgili log satırlarını ve trace'i bulur. Denetim kayıtlarının `trace_id` alanı da aynı trace id'dir.
+
+**İş metrikleri** (`BusinessMetrics`):
+
+| Metrik | Etiketler | Anlamı |
+|---|---|---|
+| `erp.invoice.approved`, `erp.invoice.amount` | `document_kind`, `invoice_type` | Onaylanan satış faturası sayısı ve tutar dağılımı (TL) |
+| `erp.invoice.sent` | `result` | Entegratöre gönderim başarı/hata |
+| `erp.payment.created`, `erp.payment.amount` | `direction`, `method` | Tahsilat/ödeme sayısı ve tutarı (TL) |
+| `erp.inbox.received`, `erp.inbox.decided` | `source`, `result` | Gelen kutusu akışı |
+| `erp.stock.insufficient` | — | Yetersiz stok nedeniyle reddedilen çıkışlar |
+
+**Çalıştırma:**
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
 ```
 
-Kafka, OpenSearch kapalıyken logların kaybolmamasını ve uygulamanın yavaşlamamasını sağlar.
+Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics-*`, `otel-v1-apm-span-*`) `opensearch-init` servisiyle otomatik oluşur.
 
-### 6.3 OpenTelemetry (S8)
-
-- Backend'e **OTel Java agent** eklenir (kod değişikliği gerekmez): HTTP, JDBC, Kafka span'leri otomatik oluşur.
-- Agent → **OTel Collector** (OTLP) → OpenSearch (trace analytics) ve metrikler.
-- `trace_id` Log4j2 ThreadContext'e yazılır; bir istek logdan trace'e, trace'ten loga izlenebilir.
-- Temel metrikler: istek sayısı/süresi (p95), hata oranı, JVM bellek/GC, DB bağlantı havuzu.
+**Doğrulama:** CI'daki *Gözlemlenebilirlik* işi tüm sistemi bu katmanla ayağa kaldırır, bilinen bir trace id ile API çağrısı yapar ve aynı trace id'nin hem log (Kafka yolu) hem span (OTel yolu) olarak OpenSearch'e ulaştığını, metriklerin yazıldığını doğrular (`infra/ci/verify-observability.sh`).
 
 ## 7. İş Akışı (S6)
 
@@ -308,7 +341,7 @@ stateDiagram-v2
 | `backend` | `./backend` (çok aşamalı: Maven → JRE 21) | 8080 | Root olmayan kullanıcı; postgres sağlıklı olunca başlar |
 | `frontend` | `./frontend` (Node build → nginx) | 3000 | `/api` → backend proxy |
 | `keycloak`, `openldap` | — | 8180, 389 | S2 |
-| `kafka`, `opensearch`, `opensearch-dashboards`, `otel-collector` | — | — | S8, profil `observability` |
+| `kafka`, `opensearch`, `opensearch-dashboards`, `data-prepper`, `otel-collector`, `opensearch-init` | resmi imajlar | 29092, 9200, 5601, 4317/4318 | `docker-compose.observability.yml` ile eklenir |
 | `jbpm` | — | — | S6, profil `workflow` |
 
 Çalıştırma:
@@ -317,10 +350,10 @@ stateDiagram-v2
 docker compose up -d --build
 ```
 
-Bellek sınırlı bilgisayarlarda gözlemlenebilirlik bileşenleri yalnızca gerektiğinde açılır:
+Gözlemlenebilirlik katmanıyla (loglar ve trace'ler OpenSearch'e; ~3 GB ek bellek):
 
 ```bash
-docker compose --profile observability up -d
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
 ```
 
 ## 9. Test Stratejisi

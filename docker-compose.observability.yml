@@ -1,0 +1,126 @@
+# Gözlemlenebilirlik katmanı (Teknik Analiz §6). Ana dosyanın üzerine eklenir:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+#
+#   http://localhost:5601   OpenSearch Dashboards
+#       Discover          → "erp-logs-*"    (uygulama logları, Kafka üzerinden)
+#       Observability     → Trace analytics (istek → servis → SQL span'leri)
+#       Discover          → "erp-metrics-*" (HTTP, JVM ve iş metrikleri)
+#   http://localhost:9200   OpenSearch API
+#
+# Akış:
+#   backend ──Log4j2 Kafka appender (ECS JSON)──▶ kafka:erp-logs ──▶ Data Prepper ──▶ OpenSearch erp-logs-*
+#   backend ──OTLP (trace + metrik)──▶ OTel Collector ──OTLP──▶ Data Prepper ──▶ OpenSearch otel-v1-apm-* / erp-metrics-*
+#
+# Not: Geliştirme ortamıdır; OpenSearch güvenlik eklentisi kapalıdır, dışarıya açmayın.
+
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,kafka
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://otel-collector:4318/v1/metrics
+      OTEL_METRICS_EXPORT_ENABLED: "true"
+      ERP_ENVIRONMENT: docker
+    depends_on:
+      kafka:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  kafka:
+    image: apache/kafka:3.9.2
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 72        # loglar OpenSearch'e aktarılır; Kafka yalnızca tampon
+    ports:
+      - "29092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.8
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "false"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      # Geliştirme/CI: disk doluluk eşiği aşılınca OpenSearch indeks oluşturmayı kilitler
+      # (cluster create-index blocked). Tek düğümlü yerel ortamda bu koruma kapatılır.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearchdata:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.19.7
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports:
+      - "5601:5601"
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+  data-prepper:
+    image: opensearchproject/data-prepper:2.17.1
+    volumes:
+      - ./infra/observability/data-prepper/pipelines.yaml:/usr/share/data-prepper/pipelines/pipelines.yaml:ro
+      - ./infra/observability/data-prepper/data-prepper-config.yaml:/usr/share/data-prepper/config/data-prepper-config.yaml:ro
+    depends_on:
+      opensearch:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      opensearch-init:
+        condition: service_completed_successfully
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      - data-prepper
+
+  # Tek seferlik: indeks şablonları + Dashboards indeks desenleri
+  opensearch-init:
+    image: curlimages/curl:8.24.0
+    entrypoint: ["/bin/sh", "/init/init.sh"]
+    environment:
+      OPENSEARCH_URL: http://opensearch:9200
+      DASHBOARDS_URL: http://opensearch-dashboards:5601
+    volumes:
+      - ./infra/observability/opensearch:/init:ro
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+volumes:
+  opensearchdata:

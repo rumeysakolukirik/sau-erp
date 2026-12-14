@@ -71,4 +71,5 @@ public class AuditLog {
     public Map<String, Object> getOldValue() { return oldValue; }
     public Map<String, Object> getNewValue() { return newValue; }
     public Long getUserId() { return userId; }
+    public String getTraceId() { return traceId; }
 }

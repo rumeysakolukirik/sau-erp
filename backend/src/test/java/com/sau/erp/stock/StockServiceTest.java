@@ -46,6 +46,7 @@ class StockServiceTest {
     @Mock ParameterService parameters;
     @Mock CurrentUserService currentUser;
     @Mock AuditService audit;
+    @Mock com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     @InjectMocks StockService service;
 
