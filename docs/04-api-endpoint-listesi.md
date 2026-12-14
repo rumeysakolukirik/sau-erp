@@ -110,6 +110,58 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 }
 ```
 
+## Satış faturası — `/api/v1/invoices` (S5)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/invoices` | `q` (fatura no), `status`, `partyId`, `page`, `size` | Satış faturaları | MUHASEBE, SATIS, YONETICI |
+| GET | `/api/v1/invoices/{id}` | — | Detay: kalemler, toplamlar, durum tarihçesi, gönderim denemeleri | MUHASEBE, SATIS, YONETICI |
+| GET | `/api/v1/invoices/{id}/ubl` | — | UBL-TR XML (yalnızca onaylı fatura) | MUHASEBE, SATIS, YONETICI |
+| POST | `/api/v1/invoices` | gövde: `InvoiceRequest` | Taslak → `201`. Ürün seçilirse birim/fiyat/KDV karttan gelir | MUHASEBE, SATIS |
+| PUT | `/api/v1/invoices/{id}` | gövde: `InvoiceRequest` + `version` | Yalnızca taslak | MUHASEBE, SATIS |
+| DELETE | `/api/v1/invoices/{id}` | — | Taslağı siler | MUHASEBE, SATIS |
+| POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate` | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
+| POST | `/api/v1/invoices/{id}/returns` | gövde: `issueDate`, `warehouseId`, `lines[{originalLineId, quantity}]` | Bu faturaya bağlı iade taslağı; iade miktarı satılanı aşamaz → `201` | MUHASEBE, SATIS |
+| POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`) | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/refresh-status` | — | Teslim durumunu sorgula (`SENT` → `DELIVERED`) | MUHASEBE, SATIS, YONETICI |
+| POST | `/api/v1/invoices/{id}/receiver-response` | gövde: `accepted`, `reason` (retde zorunlu) | Ticari faturaya alıcı yanıtı; ret → stok ve cari ters kaydı | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/cancel` | `reason` (query, isteğe bağlı) | İptal + ters kayıt. Alıcıya iletilmiş e-Fatura iptal edilemez (iade düzenlenir) | MUHASEBE, YONETICI |
+
+**Onay kuralları:** alıcı e-Fatura mükellefiyse `E_INVOICE` (senaryo: istenen ya da `invoice.defaultProfile`; iade her zaman `TEMELFATURA`), değilse `E_ARCHIVE` / `EARSIVFATURA` (BR-06) · numara `önek + yıl + 9 hane`, önekler `invoice.prefix.*` parametresinde (BR-03) · fatura tarihi serideki son faturadan önce olamaz (BR-04) · risk limiti aşımı `risk.blockOnExceed` açıksa yalnızca YONETICI onaylar, kapalıysa uyarı tarihçeye yazılır (CAR-07) · irsaliyeden 7 günden sonra düzenlenen fatura için uyarı (BR-05) · irsaliyeli kalemler stoğu tekrar düşürmez (STK-06) · yetersiz stok `422`.
+
+**Örnek istek:** `POST /api/v1/invoices`
+
+```json
+{
+  "partyId": 12,
+  "issueDate": "2027-03-01",
+  "warehouseId": 1,
+  "profile": "TICARIFATURA",
+  "lines": [
+    { "productId": 7, "quantity": 2, "discountRate": 10 },
+    { "description": "Kurulum hizmeti", "quantity": 1, "unitId": 6, "unitPrice": 500, "vatRate": 20 }
+  ]
+}
+```
+
+**Örnek yanıt (kısaltılmış):** `POST /api/v1/invoices/31/approve`
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 31, "invoiceNo": "ERP2027000000004", "ettn": "6f1c…", "status": "APPROVED",
+    "documentKind": "E_INVOICE", "profile": "TICARIFATURA", "invoiceType": "SATIS",
+    "lineExtensionAmount": 700.00, "discountTotal": 20.00, "taxExclusiveAmount": 680.00,
+    "vatTotal": 136.00, "withholdingTotal": 0.00, "payableAmount": 816.00,
+    "history": [ { "fromStatus": "DRAFT", "toStatus": "APPROVED", "note": "E_INVOICE / TICARIFATURA" } ]
+  }
+}
+```
+
+**Durumlar:** `DRAFT` → `APPROVED` → `SENT` → `DELIVERED` → (`ACCEPTED` | `REJECTED`); gönderim hatasında `ERROR` (yeniden gönderilebilir); `CANCELLED`.
+
 ## Stok — ürünler, depolar, hareketler (S4)
 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
@@ -236,7 +288,6 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 
 | Sprint | Kaynak | Ana uç noktalar |
 |---|---|---|
-| S5 | Fatura | `/invoices`, `POST /invoices/{id}/approve`, `/send`, `/cancel`, `GET /invoices/{id}/ubl` |
 | S6 | Gelen kutusu | `/inbox`, `POST /inbox/{id}/accept`, `/reject`, `/register` |
 | S7 | Finans | `/treasury-accounts`, `/payments`, `POST /payments/{id}/allocations`, `/cheques` |
 | S9 | Raporlar | `/reports/...`, `POST /migrations/{entity}?dryRun=true` |

@@ -39,3 +39,18 @@ export const DESPATCH_STATUSES = { DRAFT: 'Taslak', APPROVED: 'Onaylı', INVOICE
 
 /** API hata detaylarını { alan: mesaj } nesnesine çevirir. */
 export const fieldErrors = (err) => Object.fromEntries((err?.details ?? []).map((d) => [d.field, d.message]));
+
+export const INVOICE_STATUSES = {
+  DRAFT: 'Taslak',
+  APPROVED: 'Onaylandı',
+  SENT: 'Gönderildi',
+  DELIVERED: 'Alıcıya ulaştı',
+  ACCEPTED: 'Kabul edildi',
+  REJECTED: 'Reddedildi',
+  CANCELLED: 'İptal',
+  ERROR: 'Gönderim hatası',
+  REGISTERED: 'Kayıtlı',
+};
+export const INVOICE_TYPES = { SATIS: 'Satış', IADE: 'İade', TEVKIFAT: 'Tevkifatlı', ISTISNA: 'İstisna', OZELMATRAH: 'Özel matrah' };
+export const DOCUMENT_KINDS = { E_INVOICE: 'e-Fatura', E_ARCHIVE: 'e-Arşiv', PAPER: 'Kâğıt' };
+export const PROFILES = { TEMELFATURA: 'Temel', TICARIFATURA: 'Ticari', EARSIVFATURA: 'e-Arşiv' };

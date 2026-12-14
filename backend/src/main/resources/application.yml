@@ -50,6 +50,10 @@ erp:
   einvoice:
     mock:
       # Sahte GİB kayıtlı kullanıcı listesi: bu VKN'ler e-Fatura mükellefi kabul edilir (CAR-04)
-      registered-tax-ids: 1234567890,9876543217,4567890128
+      registered-tax-ids: 1234567890,9876543217,4567890128,2468135797,3692581472
+  integrator:
+    mock:
+      # Bu VKN/TCKN'lere gönderim sahte entegratörde hata verir (hata + yeniden gönderim senaryosu, FKS-07)
+      fail-tax-ids: 1357924685
   logging:
     slow-request-ms: 2000          # Bu süreyi aşan istekler WARN seviyesinde loglanır

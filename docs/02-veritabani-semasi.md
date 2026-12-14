@@ -455,6 +455,7 @@ Uygulama katmanında kontrol edilenler: VKN/TCKN algoritması, kapama toplamın�
 | Sürüm | İçerik | Sprint |
 |---|---|---|
 | `V2__stock_sequences.sql` ✅ | Satış irsaliyesi numara sayacı (`despatch_out_no_seq`), stok toplama indeksi | S4 |
-| `V3__seed_demo_data.sql` | Demo cari, ürün, depo, kasa/banka (yalnızca `dev` profili) | S5 |
-| `V4__indexes_reporting.sql` | Rapor sorguları için ek indeksler (ölçümden sonra) | S9 |
-| `V5__balance_snapshots.sql` | Gerekirse dönem sonu bakiye özet tabloları | S9 |
+| `V3__invoice.sql` ✅ | İade satırı → satış satırı bağı (`invoice_line.original_line_id`), şirket bilgisi, fatura seri önekleri | S5 |
+| `V4__seed_demo_data.sql` | Demo cari, ürün, depo, kasa/banka (yalnızca `dev` profili) | S6 |
+| `V5__indexes_reporting.sql` | Rapor sorguları için ek indeksler (ölçümden sonra) | S9 |
+| `V6__balance_snapshots.sql` | Gerekirse dönem sonu bakiye özet tabloları | S9 |

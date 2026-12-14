@@ -1,0 +1,27 @@
+package com.sau.erp.invoice.repository;
+
+import com.sau.erp.invoice.domain.Invoice;
+import com.sau.erp.invoice.domain.InvoiceDirection;
+import com.sau.erp.invoice.domain.InvoiceStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Collection;
+
+public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+
+    @Query("""
+            select i from Invoice i
+            where i.direction = :direction and i.status in :statuses
+              and (:partyId = 0 or i.partyId = :partyId)
+              and (:q = '' or lower(coalesce(i.invoiceNo, '')) like :q)
+            """)
+    Page<Invoice> search(@Param("direction") InvoiceDirection direction,
+                         @Param("statuses") Collection<InvoiceStatus> statuses,
+                         @Param("partyId") long partyId,
+                         @Param("q") String q,
+                         Pageable pageable);
+}

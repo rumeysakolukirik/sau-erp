@@ -75,4 +75,5 @@ docker-compose.yml
 | S2 — Keycloak, 2FA, roller | ✅ |
 | S3 — Cari kartlar, hareketler, ekstre | ✅ |
 | S4 — Stok ve irsaliye | ✅ |
-| S5 — Satış faturası, e-Fatura/e-Arşiv | ⏳ sıradaki |
+| S5 — Satış faturası, e-Fatura/e-Arşiv | ✅ |
+| S6 — Fatura kabul (gelen kutusu, jBPM) | ⏳ sıradaki |

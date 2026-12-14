@@ -53,6 +53,20 @@ public class DespatchLine {
         this.lineNo = lineNo;
     }
 
+    /** Faturalanan miktarı değiştirir (fatura onayı +, fatura iptali -). İrsaliye miktarını aşamaz. */
+    public void addInvoiced(BigDecimal delta) {
+        BigDecimal next = invoicedQuantity.add(delta);
+        if (next.signum() < 0 || next.compareTo(quantity) > 0) {
+            throw new IllegalStateException("Faturalanan miktar irsaliye miktarı dışında: " + next);
+        }
+        invoicedQuantity = next;
+    }
+
+    public BigDecimal remainingQuantity() {
+        return quantity.subtract(invoicedQuantity);
+    }
+
+    public Despatch getDespatch() { return despatch; }
     public Long getId() { return id; }
     public int getLineNo() { return lineNo; }
     public Long getProductId() { return productId; }

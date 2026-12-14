@@ -76,4 +76,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     Page<StockMovementDto> movementsOfWarehouse(@Param("warehouseId") Long warehouseId, Pageable pageable);
 
     List<StockMovement> findByDespatchLineIdInAndReversalOfIdIsNull(Collection<Long> despatchLineIds);
+
+    List<StockMovement> findByInvoiceLineIdInAndReversalOfIdIsNull(Collection<Long> invoiceLineIds);
 }

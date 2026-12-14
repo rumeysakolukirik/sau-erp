@@ -114,6 +114,27 @@ public class PartyTransaction {
                 currencyCode, exchangeRate, createdBy);
     }
 
+    /** Belgeden (fatura) doğan hareket: invoice_id ile bağlanır. */
+    public static PartyTransaction forInvoice(Long partyId, Long invoiceId, LocalDate txnDate, LocalDate dueDate,
+                                              TransactionSource source, String description, BigDecimal debit,
+                                              BigDecimal credit, String currencyCode, BigDecimal exchangeRate,
+                                              Long createdBy) {
+        PartyTransaction t = of(partyId, txnDate, dueDate, source, description, debit, credit, currencyCode,
+                exchangeRate, createdBy);
+        t.invoiceId = invoiceId;
+        return t;
+    }
+
+    /** Bu hareketi tersine çeviren kayıt (borç ↔ alacak). Kaynak belge bağlantısı korunur. */
+    public PartyTransaction reversal(LocalDate date, String description, Long userId) {
+        PartyTransaction t = new PartyTransaction(partyId, date, dueDate, TransactionSource.REVERSAL, description,
+                credit, debit, currencyCode, exchangeRate, userId);
+        t.reversalOfId = id;
+        t.invoiceId = invoiceId;
+        t.paymentId = paymentId;
+        return t;
+    }
+
     public Long getId() { return id; }
     public Long getPartyId() { return partyId; }
     public LocalDate getTxnDate() { return txnDate; }

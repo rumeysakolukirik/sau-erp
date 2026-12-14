@@ -153,6 +153,26 @@ public class PartyService {
         return map;
     }
 
+    // ------------------------------------------------------------------ belge hareketleri
+
+    /** Fatura onayında cari hareket yazar (satış → borç, iade → alacak). */
+    @Transactional
+    public void postInvoice(Long partyId, Long invoiceId, LocalDate date, LocalDate dueDate,
+                            com.sau.erp.party.domain.TransactionSource source, String description,
+                            BigDecimal debit, BigDecimal credit, String currency, BigDecimal rate, Long userId) {
+        transactionRepository.save(PartyTransaction.forInvoice(partyId, invoiceId, date, dueDate, source,
+                description, debit, credit, currency, rate, userId));
+    }
+
+    /** Fatura iptal/ret edildiğinde o faturanın cari hareketlerini ters kayıtla geri alır (BR-09). */
+    @Transactional
+    public int reverseInvoice(Long invoiceId, LocalDate date, String description, Long userId) {
+        var originals = transactionRepository.findByInvoiceIdAndSourceTypeNot(invoiceId,
+                com.sau.erp.party.domain.TransactionSource.REVERSAL);
+        originals.forEach(t -> transactionRepository.save(t.reversal(date, description, userId)));
+        return originals.size();
+    }
+
     // ------------------------------------------------------------------ komutlar
 
     @Transactional

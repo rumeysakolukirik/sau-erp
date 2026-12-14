@@ -21,5 +21,8 @@ public interface PartyTransactionRepository extends JpaRepository<PartyTransacti
             """)
     BigDecimal balanceTryBefore(@Param("partyId") Long partyId, @Param("before") LocalDate before);
 
+    List<PartyTransaction> findByInvoiceIdAndSourceTypeNot(Long invoiceId,
+                                                           com.sau.erp.party.domain.TransactionSource excluded);
+
     List<PartyTransaction> findByPartyIdAndTxnDateBetweenOrderByTxnDateAscIdAsc(Long partyId, LocalDate from, LocalDate to);
 }
