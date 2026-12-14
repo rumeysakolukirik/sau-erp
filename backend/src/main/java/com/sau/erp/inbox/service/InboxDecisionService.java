@@ -1,0 +1,251 @@
+package com.sau.erp.inbox.service;
+
+import com.sau.erp.audit.AuditService;
+import com.sau.erp.common.exception.BusinessException;
+import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.security.Roles;
+import com.sau.erp.definition.domain.UnitOfMeasure;
+import com.sau.erp.definition.repository.UnitOfMeasureRepository;
+import com.sau.erp.inbox.domain.CheckCode;
+import com.sau.erp.inbox.domain.CheckOutcome;
+import com.sau.erp.inbox.domain.InboxDocument;
+import com.sau.erp.inbox.domain.InboxDocumentLine;
+import com.sau.erp.inbox.domain.InboxStatus;
+import com.sau.erp.inbox.dto.InboxDetailDto;
+import com.sau.erp.inbox.dto.RegisterRequest;
+import com.sau.erp.inbox.repository.InboxDocumentRepository;
+import com.sau.erp.inbox.workflow.ApprovalWorkflow;
+import com.sau.erp.invoice.domain.DocumentKind;
+import com.sau.erp.invoice.domain.Invoice;
+import com.sau.erp.invoice.domain.InvoiceDirection;
+import com.sau.erp.invoice.domain.InvoiceLine;
+import com.sau.erp.invoice.domain.InvoiceProfile;
+import com.sau.erp.invoice.domain.InvoiceType;
+import com.sau.erp.invoice.integrator.IntegratorClient;
+import com.sau.erp.invoice.repository.InvoiceRepository;
+import com.sau.erp.party.domain.Party;
+import com.sau.erp.party.domain.TransactionSource;
+import com.sau.erp.party.service.PartyService;
+import com.sau.erp.stock.domain.MovementType;
+import com.sau.erp.stock.domain.Product;
+import com.sau.erp.stock.service.ProductService;
+import com.sau.erp.stock.service.StockService;
+import com.sau.erp.stock.service.WarehouseService;
+import com.sau.erp.user.service.CurrentUserService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Gelen fatura kararları: kabul / ret (FKB-05..07, BR-11, BR-13), alış faturasına aktarım (FKB-08)
+ * ve süresi dolan ticari faturaların otomatik kabulü.
+ */
+@Service
+@Transactional
+public class InboxDecisionService {
+
+    private static final Logger log = LogManager.getLogger(InboxDecisionService.class);
+
+    private final InboxDocumentRepository repository;
+    private final InboxService inboxService;
+    private final ApprovalWorkflow workflow;
+    private final IntegratorClient integrator;
+    private final PartyService partyService;
+    private final ProductService productService;
+    private final WarehouseService warehouseService;
+    private final StockService stockService;
+    private final InvoiceRepository invoiceRepository;
+    private final UnitOfMeasureRepository unitRepository;
+    private final CurrentUserService currentUser;
+    private final AuditService audit;
+
+    public InboxDecisionService(InboxDocumentRepository repository, InboxService inboxService,
+                                ApprovalWorkflow workflow, IntegratorClient integrator, PartyService partyService,
+                                ProductService productService, WarehouseService warehouseService,
+                                StockService stockService, InvoiceRepository invoiceRepository,
+                                UnitOfMeasureRepository unitRepository, CurrentUserService currentUser,
+                                AuditService audit) {
+        this.repository = repository;
+        this.inboxService = inboxService;
+        this.workflow = workflow;
+        this.integrator = integrator;
+        this.partyService = partyService;
+        this.productService = productService;
+        this.warehouseService = warehouseService;
+        this.stockService = stockService;
+        this.invoiceRepository = invoiceRepository;
+        this.unitRepository = unitRepository;
+        this.currentUser = currentUser;
+        this.audit = audit;
+    }
+
+    public InboxDetailDto accept(Long id) {
+        InboxDocument d = inboxService.find(id);
+        InboxService.requireOpen(d);
+        inboxService.recheck(d);
+        List<String> blocking = d.getChecks().stream()
+                .filter(c -> c.getResult() == CheckOutcome.FAIL && c.getCheckCode() != CheckCode.DEADLINE)
+                .map(c -> c.getMessage()).toList();
+        if (!blocking.isEmpty()) {
+            throw new BusinessException("Kontrol hataları giderilmeden kabul edilemez: " + String.join(" · ", blocking));
+        }
+        boolean manager = currentUser.hasRole(Roles.YONETICI);
+        BigDecimal amountTry = d.getPayableAmount().multiply(d.getExchangeRate() == null ? BigDecimal.ONE : d.getExchangeRate());
+        InboxStatus next = workflow.onAccept(d, amountTry, manager);
+        Long userId = currentUser.currentUserId();
+        if (next == InboxStatus.PENDING_APPROVAL) {
+            d.requestApproval(userId);
+            audit.record("INBOX", id, "APPROVAL_REQUESTED", null, Map.of("amountTry", amountTry), userId);
+            log.info("Gelen fatura yönetici onayına gönderildi: id={} tutar={} TL", id, amountTry);
+            return inboxService.toDetail(d);
+        }
+        boolean expired = isExpired(d);
+        if (d.isCommercial() && !expired) {
+            respond(d, true, null);
+        }
+        d.decide(InboxStatus.ACCEPTED, null, userId);
+        audit.record("INBOX", id, "ACCEPT", null, Map.of("amountTry", amountTry, "commercialResponse",
+                d.isCommercial() && !expired), userId);
+        log.info("Gelen fatura kabul edildi: id={} gönderen={} no={}", id, d.getSenderTaxId(), d.getInvoiceNo());
+        return inboxService.toDetail(d);
+    }
+
+    public InboxDetailDto reject(Long id, String reason) {
+        InboxDocument d = inboxService.find(id);
+        workflow.checkReject(d, currentUser.hasRole(Roles.YONETICI));
+        if (d.isCommercial()) {
+            if (isExpired(d)) {
+                throw new BusinessException("Ticari faturanın 8 günlük yanıt süresi doldu; fatura kabul edilmiş sayılır (BR-11)");
+            }
+            respond(d, false, reason);
+        }
+        Long userId = currentUser.currentUserId();
+        d.decide(InboxStatus.REJECTED, reason.trim(), userId);
+        audit.record("INBOX", id, "REJECT", null, Map.of("reason", reason), userId);
+        log.info("Gelen fatura reddedildi: id={} gerekçe={}", id, reason);
+        return inboxService.toDetail(d);
+    }
+
+    /** Kabul edilmiş belgeden alış faturası: tutarlar tedarikçinin belgesindeki gibidir. */
+    public InboxDetailDto register(Long id, RegisterRequest req) {
+        InboxDocument d = inboxService.find(id);
+        if (d.getStatus() != InboxStatus.ACCEPTED) {
+            throw new BusinessException("Yalnızca kabul edilmiş belge alış faturasına aktarılır (durum: " + d.getStatus() + ")");
+        }
+        Party party = partyService.requireForDocument(d.getPartyId(), false);
+        boolean receiveStock = req == null || req.receiveStock() == null || req.receiveStock();
+
+        Map<String, UnitOfMeasure> unitsByUbl = new HashMap<>();
+        unitRepository.findAll().forEach(u -> unitsByUbl.putIfAbsent(u.getUblCode(), u));
+        UnitOfMeasure fallback = unitsByUbl.get("C62");
+
+        Map<Long, Product> products = new HashMap<>();
+        List<InvoiceLine> lines = new ArrayList<>();
+        BigDecimal net = BigDecimal.ZERO;
+        BigDecimal vat = BigDecimal.ZERO;
+        for (InboxDocumentLine l : d.getLines()) {
+            Product p = l.getMatchedProductId() == null ? null
+                    : products.computeIfAbsent(l.getMatchedProductId(), productService::requireActive);
+            Long unitId = p != null ? p.getUnit().getId()
+                    : unitsByUbl.getOrDefault(l.getUnitCode(), fallback).getId();
+            InvoiceLine line = new InvoiceLine(p == null ? null : p.getId(), l.getDescription(), l.getQuantity(), unitId,
+                    l.getUnitPrice(), BigDecimal.ZERO, l.getVatRate(), null, null,
+                    l.getVatRate().signum() == 0 ? "351" : null, null, null);
+            line.setAmounts(BigDecimal.ZERO, l.getLineAmount(), l.getVatAmount(), BigDecimal.ZERO);
+            lines.add(line);
+            net = net.add(l.getLineAmount());
+            vat = vat.add(l.getVatAmount());
+        }
+        boolean needsWarehouse = receiveStock && products.values().stream().anyMatch(Product::movesStock);
+        if (needsWarehouse) {
+            if (req == null || req.warehouseId() == null) {
+                throw ValidationFailedException.of("warehouseId", "Stok girişi için depo seçilmelidir");
+            }
+            warehouseService.requireActive(req.warehouseId());
+        }
+
+        Long userId = currentUser.currentUserId();
+        Invoice inv = new Invoice(InvoiceDirection.PURCHASE, invoiceType(d.getInvoiceType()), userId);
+        LocalDate due = d.getDueDate() != null ? d.getDueDate() : d.getIssueDate().plusDays(party.getPaymentTermDays());
+        inv.applyHeader(party.getId(), null, needsWarehouse ? req.warehouseId() : null, d.getIssueDate(), due,
+                d.getCurrencyCode(), d.getExchangeRate() == null ? BigDecimal.ONE : d.getExchangeRate(),
+                profile(d.getProfile()), "Gelen kutusu #" + d.getId());
+        inv.replaceLines(lines);
+        BigDecimal withholding = net.add(vat).subtract(d.getPayableAmount()).max(BigDecimal.ZERO);
+        inv.setTotals(net, BigDecimal.ZERO, net, vat, withholding, d.getPayableAmount());
+        inv.setInboxDocumentId(d.getId());
+        DocumentKind kind = "EARSIVFATURA".equals(d.getProfile()) ? DocumentKind.E_ARCHIVE
+                : d.getSource() == com.sau.erp.inbox.domain.InboxSource.E_INVOICE ? DocumentKind.E_INVOICE : DocumentKind.PAPER;
+        inv.registerPurchase(d.getInvoiceNo(), d.getEttn(), kind, userId);
+        inv = invoiceRepository.saveAndFlush(inv);
+
+        String desc = "Alış faturası " + d.getInvoiceNo() + " · " + party.getCode();
+        int moved = 0;
+        if (needsWarehouse) {
+            for (InvoiceLine line : inv.getLines()) {
+                Product p = line.getProductId() == null ? null : products.get(line.getProductId());
+                if (p != null && p.movesStock()) {
+                    stockService.recordInvoiceMovement(p.getId(), req.warehouseId(), d.getIssueDate(),
+                            MovementType.PURCHASE, line.getQuantity(), line.getId(), desc, userId);
+                    moved++;
+                }
+            }
+        }
+        partyService.postInvoice(party.getId(), inv.getId(), d.getIssueDate(), due, TransactionSource.PURCHASE_INVOICE,
+                desc, BigDecimal.ZERO, d.getPayableAmount(), inv.getCurrencyCode(), inv.getExchangeRate(), userId);
+        d.register(inv.getId());
+        audit.record("INBOX", id, "REGISTER", null, Map.of("purchaseInvoiceId", inv.getId(), "stockMovements", moved), userId);
+        log.info("Alış faturası kaydedildi: gelen={} fatura={} cari={} stok hareketi={}", id, inv.getId(), party.getCode(), moved);
+        return inboxService.toDetail(d);
+    }
+
+    /** Yanıt süresi dolmuş ticari faturaları kabul edilmiş sayar (BR-11). Zamanlanmış görev çağırır. */
+    public int autoAcceptExpired(LocalDate today) {
+        List<InboxDocument> expired = repository.findExpiredCommercial(today);
+        for (InboxDocument d : expired) {
+            d.decide(InboxStatus.ACCEPTED, null, null);
+            audit.record("INBOX", d.getId(), "AUTO_ACCEPT", Map.of("status", d.getStatus().name()),
+                    Map.of("reason", "8 günlük yanıt süresi doldu (BR-11)"), null);
+        }
+        if (!expired.isEmpty()) {
+            log.info("Süresi dolan {} ticari gelen fatura kabul edilmiş sayıldı", expired.size());
+        }
+        return expired.size();
+    }
+
+    private void respond(InboxDocument d, boolean accepted, String reason) {
+        IntegratorClient.SendResult r = integrator.sendApplicationResponse(d.getEttn(), accepted, reason);
+        if (!r.success()) {
+            throw new BusinessException("Uygulama yanıtı entegratöre iletilemedi: " + r.code() + " " + r.message());
+        }
+        d.markResponseSent();
+    }
+
+    private static boolean isExpired(InboxDocument d) {
+        return d.getResponseDeadline() != null && d.getResponseDeadline().isBefore(LocalDate.now(InboxService.TR));
+    }
+
+    private static InvoiceType invoiceType(String type) {
+        try {
+            return type == null ? InvoiceType.SATIS : InvoiceType.valueOf(type);
+        } catch (IllegalArgumentException e) {
+            return InvoiceType.SATIS;
+        }
+    }
+
+    private static InvoiceProfile profile(String profile) {
+        try {
+            return profile == null ? null : InvoiceProfile.valueOf(profile);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}

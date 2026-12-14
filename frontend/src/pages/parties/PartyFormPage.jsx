@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -37,7 +37,15 @@ export default function PartyFormPage() {
   const { hasRole } = useAuth();
   const salesOnly = hasRole('SATIS') && !hasRole('MUHASEBE') && !hasRole('YONETICI');
 
-  const [form, setForm] = useState(EMPTY);
+  const [searchParams] = useSearchParams();
+  // Gelen kutusundan "Tedarikçi kartı oluştur": VKN, unvan ve tür önceden doldurulur
+  const [form, setForm] = useState(() => editing ? EMPTY : {
+    ...EMPTY,
+    partyRole: searchParams.get('role') ?? EMPTY.partyRole,
+    taxId: searchParams.get('taxId') ?? '',
+    title: searchParams.get('title') ?? '',
+    legalType: (searchParams.get('taxId') ?? '').length === 11 ? 'INDIVIDUAL' : 'CORPORATE',
+  });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);

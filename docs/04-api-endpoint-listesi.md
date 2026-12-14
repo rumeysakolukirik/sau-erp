@@ -110,6 +110,49 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 }
 ```
 
+## Gelen faturalar — `/api/v1/inbox` (S6)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/inbox` | `openOnly` (varsayılan `true`), `status`, `source` (`E_INVOICE`\|`EMAIL`\|`PAPER`), `assignedTo`, `page`, `size` | Gelen kutusu; yanıt süresi yakın olan önce | MUHASEBE, YONETICI, DEPO |
+| GET | `/api/v1/inbox/{id}` | — | Detay: satırlar, kontrol sonuçları, eşleşmeler, onay durumu | MUHASEBE, YONETICI, DEPO |
+| GET | `/api/v1/inbox/{id}/xml` | — | Gelen e-Faturanın UBL XML'i | MUHASEBE, YONETICI, DEPO |
+| POST | `/api/v1/inbox/e-invoices` | gövde: `{ "xml": "<Invoice…>" }` | Entegratörden e-Fatura al (mock). Gönderen ve ürünler otomatik eşleşir; ticari faturada 8 günlük süre başlar → `201` | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox` | gövde: `ManualInboxRequest` | E-posta / kâğıt fatura girişi (dosya önce `/attachments` ile yüklenir) → `201` | MUHASEBE |
+| PUT | `/api/v1/inbox/{id}` | gövde: `ManualInboxRequest` | E-posta / kâğıt belgeyi düzelt (açıkken) | MUHASEBE |
+| POST | `/api/v1/inbox/{id}/match-party` | `{ "id": cariId }` | Tedarikçiyle eşleştir (VKN aynı olmalı) | MUHASEBE |
+| POST | `/api/v1/inbox/{id}/lines/{lineId}/match-product` | `{ "id": ürünId }` | Satırı ürünle eşleştir | MUHASEBE |
+| POST | `/api/v1/inbox/{id}/assign` | `{ "id": kullanıcıId }` | Sorumlu ata | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox/{id}/recheck` | — | Kontrolleri yeniden çalıştır | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox/{id}/accept` | — | Kabul. Kontrol hatası (FAIL) varsa `422`; tutar onay limitini aşarsa ve kullanıcı yönetici değilse `PENDING_APPROVAL`; ticari faturada KABUL yanıtı gönderilir | MUHASEBE, YONETICI (onay bekleyende yalnız YONETICI) |
+| POST | `/api/v1/inbox/{id}/reject` | `{ "reason": "…" }` (zorunlu) | Ret; ticari faturada RED yanıtı; süre dolduysa `422` | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
+| POST | `/api/v1/inbox/auto-accept-expired` | `asOf` (ISO tarih, isteğe bağlı) | Süresi dolan ticari faturaları (gelen + giden) kabul edilmiş say; günlük görev de çalıştırır | YONETICI |
+| POST | `/api/v1/attachments` | multipart `file` | Dosya yükle (PDF, XML, PNG, JPEG; ≤10 MB) → `201` | MUHASEBE, YONETICI |
+| GET | `/api/v1/attachments/{id}` | — | Dosyayı indir | MUHASEBE, YONETICI, DEPO |
+| GET | `/api/v1/users` | — | Aktif kullanıcılar (atama için) | MUHASEBE, YONETICI |
+
+**Kontroller:** `PARTY_MATCH`, `DUPLICATE` (BR-12), `TOTALS`, `VAT_CALC`, `PRODUCT_MATCH`, `DESPATCH_MATCH`, `DEADLINE` — sonuç `PASS` / `WARN` / `FAIL`. `FAIL` (süre hariç) kabulü engeller.
+
+**Örnek yanıt (kısaltılmış):** `POST /api/v1/inbox/e-invoices`
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 14, "source": "E_INVOICE", "status": "IN_REVIEW", "invoiceNo": "TED2027000000101",
+    "senderTaxId": "2718281825", "partyId": 31, "profile": "TICARIFATURA",
+    "payableAmount": 360.00, "responseDeadline": "2027-03-09", "daysLeft": 8,
+    "approvalRequired": false, "approvalLimit": 50000,
+    "checks": [
+      { "code": "PARTY_MATCH", "result": "PASS", "message": "Tedarikçi kartıyla eşleşti" },
+      { "code": "DUPLICATE", "result": "PASS", "message": "Mükerrer değil" },
+      { "code": "DESPATCH_MATCH", "result": "WARN", "message": "±7 gün içinde onaylı alış irsaliyesi bulunamadı" }
+    ]
+  }
+}
+```
+
 ## Satış faturası — `/api/v1/invoices` (S5)
 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |

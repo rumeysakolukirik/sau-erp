@@ -55,7 +55,7 @@ flowchart LR
 | Web | React 18, React Router 6, Vite, Context API | S1 | ✅ iskelet |
 | Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
 | Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ✅ |
-| İş akışı | jBPM (gelen fatura onay süreci) | S6 | ⏳ |
+| İş akışı | Durum makinesi (`ApprovalWorkflow`; jBPM'e geçilebilir) | S6 | ✅ |
 | Loglama | Log4j2 (ECS JSON) → Kafka → OpenSearch | S1 (format) / S8 (aktarım) | 🟡 format hazır |
 | İzleme | OpenTelemetry Java agent → OTel Collector → OpenSearch | S8 | ⏳ |
 | Mobil | React Native (Expo) | S10 | ⏳ |
@@ -102,7 +102,8 @@ com.sau.erp
 ├── audit            Denetim kaydı (audit_log)
 ├── stock            Ürün, depo, stok hareketi, transfer, irsaliye, negatif stok kontrolü (S4)
 ├── invoice          Satış faturası, tutar hesabı, numara serisi, UBL-TR, mock entegratör, iade (S5)
-├── inbox            Fatura kabul (S6)
+├── inbox            Gelen kutusu, UBL okuma, kontroller, onay akışı, alış faturası (S6)
+├── attachment       Dosya yükleme / indirme
 ├── finance          Kasa, banka, tahsilat, çek (S7)
 ├── report           Raporlar, aktarım (S9)
 └── migration        Veri geçişi (S9)
@@ -277,9 +278,27 @@ Kafka, OpenSearch kapalıyken logların kaybolmamasını ve uygulamanın yavaşl
 - `trace_id` Log4j2 ThreadContext'e yazılır; bir istek logdan trace'e, trace'ten loga izlenebilir.
 - Temel metrikler: istek sayısı/süresi (p95), hata oranı, JVM bellek/GC, DB bağlantı havuzu.
 
-## 7. İş Akışı (jBPM, S6)
+## 7. İş Akışı (S6)
 
-İlk ve tek süreç: **Gelen fatura onayı** (bkz. İş Analiz §6.2). Süreç örneği kimliği `inbox_document.process_instance_id` alanında tutulur. jBPM ayrı container'da (KIE Server) çalışır, backend REST ile süreç başlatır ve görevleri tamamlar. jBPM kurulumunun sorun çıkarması durumunda yedek plan: aynı akışın `status` alanı üzerinden durum makinesiyle yürütülmesi.
+İlk süreç: **Gelen fatura onayı** (İş Analiz §6.2). Akış `ApprovalWorkflow` arayüzü arkasındadır; şu an **uygulama içi durum makinesi** (`StateMachineApprovalWorkflow`) ile çalışır.
+
+```mermaid
+stateDiagram-v2
+    [*] --> IN_REVIEW: belge alındı, kontroller çalıştı
+    IN_REVIEW --> ACCEPTED: kabul (tutar ≤ limit veya yönetici)
+    IN_REVIEW --> PENDING_APPROVAL: kabul (tutar > limit, muhasebe)
+    PENDING_APPROVAL --> ACCEPTED: yönetici kabul
+    IN_REVIEW --> REJECTED: ret (gerekçe)
+    PENDING_APPROVAL --> REJECTED: yönetici ret
+    IN_REVIEW --> ACCEPTED: 8 gün doldu (ticari, otomatik)
+    ACCEPTED --> REGISTERED: alış faturasına aktarım
+```
+
+**jBPM kararı:** Spec jBPM'i isteğe bağlı bırakıyor ("yönetilebilir"). jBPM 7.x `javax` tabanlıdır ve Spring Boot 3 (`jakarta`) ile birlikte çalışmaz; yerini alan Apache KIE ayrı bir çalışma ortamı ister. Projede tek ve basit bir onay süreci olduğundan, ek container ve bağımlılık yükü yerine durum makinesi seçildi. jBPM'e geçmek için `ApprovalWorkflow`'un süreç motorunu çağıran bir uygulaması yazılır, `inbox_document.process_instance_id` süreç örneğini tutar; servisler ve API değişmez.
+
+**Zamanlanmış görev:** `InboxScheduler` her gece 02:15'te (Europe/Istanbul) 8 günlük yanıt süresi dolmuş ticari faturaları — gelen ve giden — kabul edilmiş sayar (BR-11). Aynı işlem `POST /api/v1/inbox/auto-accept-expired` ile elle de çalıştırılabilir.
+
+**Güvenlik:** Gelen UBL XML dış kaynaklıdır; ayrıştırıcıda DTD ve dış varlıklar kapalıdır (XXE). Yüklenen dosyalar rastgele adla `erp.storage.dir` altında saklanır, tür ve boyut sınırlıdır, SHA-256 tutulur.
 
 ## 8. Dağıtım (Docker Compose)
 

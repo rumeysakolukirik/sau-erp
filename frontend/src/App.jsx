@@ -7,6 +7,10 @@ import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
 import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
+import InboxDetailPage from './pages/inbox/InboxDetailPage.jsx';
+import InboxListPage from './pages/inbox/InboxListPage.jsx';
+import InboxManualPage from './pages/inbox/InboxManualPage.jsx';
+import InboxReceivePage from './pages/inbox/InboxReceivePage.jsx';
 import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage.jsx';
 import InvoiceFormPage from './pages/invoices/InvoiceFormPage.jsx';
 import InvoiceListPage from './pages/invoices/InvoiceListPage.jsx';
@@ -39,6 +43,10 @@ export default function App() {
         <Route path="faturalar/yeni" element={<InvoiceFormPage />} />
         <Route path="faturalar/:id" element={<InvoiceDetailPage />} />
         <Route path="faturalar/:id/duzenle" element={<InvoiceFormPage />} />
+        <Route path="gelen-kutusu" element={<InboxListPage />} />
+        <Route path="gelen-kutusu/e-fatura" element={<InboxReceivePage />} />
+        <Route path="gelen-kutusu/yeni" element={<InboxManualPage />} />
+        <Route path="gelen-kutusu/:id" element={<InboxDetailPage />} />
         <Route path="irsaliyeler" element={<DespatchListPage />} />
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />

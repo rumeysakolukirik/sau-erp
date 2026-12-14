@@ -113,6 +113,10 @@ public class Invoice {
     @Column(name = "original_invoice_id")
     private Long originalInvoiceId;
 
+    /** Alış faturası: gelen kutusundaki kaynak belge (FKB-08). */
+    @Column(name = "inbox_document_id")
+    private Long inboxDocumentId;
+
     @Column(columnDefinition = "text")
     private String notes;
 
@@ -176,6 +180,20 @@ public class Invoice {
 
     public void setInvoiceType(InvoiceType invoiceType) {
         this.invoiceType = invoiceType;
+    }
+
+    public void setInboxDocumentId(Long inboxDocumentId) {
+        this.inboxDocumentId = inboxDocumentId;
+    }
+
+    /** Alış faturası (gelen kutusundan) doğrudan kayıtlı durumda oluşur; numara ve ETTN tedarikçinindir. */
+    public void registerPurchase(String supplierInvoiceNo, UUID supplierEttn, DocumentKind kind, Long userId) {
+        this.invoiceNo = supplierInvoiceNo;
+        this.ettn = supplierEttn;
+        this.documentKind = kind;
+        this.approvedAt = Instant.now();
+        this.approvedBy = userId;
+        changeStatus(InvoiceStatus.REGISTERED, userId);
     }
 
     public void setOriginalInvoiceId(Long originalInvoiceId) {
@@ -250,6 +268,7 @@ public class Invoice {
     public BigDecimal getPayableAmount() { return payableAmount; }
     public InvoiceStatus getStatus() { return status; }
     public Long getOriginalInvoiceId() { return originalInvoiceId; }
+    public Long getInboxDocumentId() { return inboxDocumentId; }
     public String getNotes() { return notes; }
     public Instant getApprovedAt() { return approvedAt; }
     public Instant getCreatedAt() { return createdAt; }

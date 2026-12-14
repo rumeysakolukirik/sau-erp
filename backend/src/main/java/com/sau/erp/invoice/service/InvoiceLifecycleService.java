@@ -91,6 +91,7 @@ public class InvoiceLifecycleService {
     private final ParameterService parameters;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public InvoiceLifecycleService(InvoiceRepository repository, InvoiceService invoiceService,
                                    InvoiceLineRepository lineRepository, InvoiceSeriesRepository seriesRepository,
@@ -100,7 +101,8 @@ public class InvoiceLifecycleService {
                                    PartyService partyService, ProductService productService,
                                    WarehouseService warehouseService, StockService stockService,
                                    DespatchService despatchService, IntegratorClient integrator,
-                                   ParameterService parameters, CurrentUserService currentUser, AuditService audit) {
+                                   ParameterService parameters, CurrentUserService currentUser, AuditService audit,
+                                   org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.repository = repository;
         this.invoiceService = invoiceService;
         this.lineRepository = lineRepository;
@@ -118,6 +120,7 @@ public class InvoiceLifecycleService {
         this.parameters = parameters;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.jdbc = jdbc;
     }
 
     // ------------------------------------------------------------------ onay
@@ -329,6 +332,29 @@ public class InvoiceLifecycleService {
                 Map.of("status", "CANCELLED", "reason", reason == null ? "" : reason), userId);
         log.info("Fatura iptal edildi: id={} no={} önceki durum={}", id, inv.getInvoiceNo(), from);
         return invoiceService.toDetail(inv);
+    }
+
+    /**
+     * Alıcıya ulaşmasından 8 gün geçmiş ve yanıt gelmemiş ticari satış faturalarını kabul edilmiş sayar (BR-11).
+     * Zamanlanmış görev çağırır; asOf, testte ve yönetim ekranında tarih verilebilmesi içindir.
+     */
+    public int autoAcceptExpiredSales(java.time.Instant asOf) {
+        List<Long> ids = jdbc.queryForList("""
+                select i.id from invoice i
+                where i.direction = 'SALES' and i.status = 'DELIVERED' and i.profile = 'TICARIFATURA'
+                  and exists (select 1 from invoice_status_history h
+                              where h.invoice_id = i.id and h.to_status = 'DELIVERED' and h.changed_at < ?)
+                """, Long.class, java.sql.Timestamp.from(asOf.minus(8, ChronoUnit.DAYS)));
+        for (Long id : ids) {
+            Invoice inv = invoiceService.find(id);
+            inv.changeStatus(InvoiceStatus.ACCEPTED, null);
+            history(inv, InvoiceStatus.DELIVERED, InvoiceStatus.ACCEPTED,
+                    "8 gün içinde yanıt gelmedi; kabul edilmiş sayıldı (BR-11)", null);
+        }
+        if (!ids.isEmpty()) {
+            log.info("Süresi dolan {} ticari satış faturası kabul edilmiş sayıldı", ids.size());
+        }
+        return ids.size();
     }
 
     /** Onaylı faturanın UBL-TR XML'i (onaydan önce numara/ETTN olmadığı için üretilmez). */

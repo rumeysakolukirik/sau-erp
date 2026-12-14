@@ -74,8 +74,37 @@ async function requestText(path) {
   return res.text();
 }
 
+/** Dosya yükleme (multipart/form-data, alan adı "file"). */
+async function upload(path, file) {
+  const headers = { Accept: 'application/json' };
+  if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`/api/v1${path}`, { method: 'POST', headers, body: form });
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    // yoksay
+  }
+  return unwrap(res.status, json);
+}
+
+/** Korumalı dosyayı yeni sekmede açar (token başlıkla gönderildiği için doğrudan link kullanılamaz). */
+async function openBlob(path) {
+  const headers = {};
+  if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
+  const res = await fetch(`/api/v1${path}`, { headers });
+  if (!res.ok) unwrap(res.status, null);
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export const api = {
   getText: (path) => requestText(path),
+  upload,
+  openBlob,
   get: (path, params) => request('GET', path, { params }),
   post: (path, body) => request('POST', path, { body }),
   put: (path, body) => request('PUT', path, { body }),
