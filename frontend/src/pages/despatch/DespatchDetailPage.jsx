@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../../api/client.js';
+import DataState from '../../components/DataState.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useApi } from '../../hooks/useApi.js';
+import { DESPATCH_DIRECTIONS, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+
+export default function DespatchDetailPage() {
+  const { id } = useParams();
+  const { hasRole } = useAuth();
+  const [reload, setReload] = useState(0);
+  const [message, setMessage] = useState(null);
+  const despatch = useApi(() => api.get(`/despatches/${id}`), [id, reload]);
+  const d = despatch.data;
+  const isDepo = hasRole('DEPO');
+  const canEdit = d && d.status === 'DRAFT' && (isDepo || (hasRole('SATIS') && d.direction === 'OUT'));
+
+  const run = async (action, confirmText) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setMessage(null);
+    try {
+      await api.post(`/despatches/${id}/${action}`);
+      setReload((r) => r + 1);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  return (
+    <DataState {...despatch}>
+      {d && (
+        <>
+          <div className="page-head">
+            <h1>
+              {d.status === 'DRAFT' && d.direction === 'OUT' ? 'Satış irsaliyesi (taslak)' : `İrsaliye ${d.despatchNo}`}{' '}
+              <span className={`badge status-${d.status.toLowerCase()}`}>{DESPATCH_STATUSES[d.status]}</span>
+            </h1>
+            <div className="actions">
+              <Link className="button" to="/irsaliyeler">
+                ‹ Liste
+              </Link>
+              {canEdit && (
+                <Link className="button" to={`/irsaliyeler/${id}/duzenle`}>
+                  Düzenle
+                </Link>
+              )}
+              {isDepo && d.status === 'DRAFT' && (
+                <button type="button" className="primary" onClick={() => run('approve', 'İrsaliye onaylanacak ve stok hareketleri oluşacak. Devam edilsin mi?')}>
+                  Onayla
+                </button>
+              )}
+              {isDepo && (d.status === 'DRAFT' || d.status === 'APPROVED') && (
+                <button
+                  type="button"
+                  onClick={() => run('cancel', d.status === 'APPROVED' ? 'Onaylı irsaliye iptal edilecek; stok hareketleri ters kayıtla geri alınacak. Devam edilsin mi?' : 'Taslak iptal edilsin mi?')}
+                >
+                  İptal et
+                </button>
+              )}
+            </div>
+          </div>
+          {message && <div className="alert">{message}</div>}
+          <section className="card">
+            <dl className="dl">
+              <dt>Yön</dt>
+              <dd>{DESPATCH_DIRECTIONS[d.direction]}</dd>
+              <dt>Cari</dt>
+              <dd>
+                <Link to={`/cari/${d.partyId}`}>{d.partyCode}</Link> · {d.partyName}
+              </dd>
+              <dt>Depo</dt>
+              <dd>
+                {d.warehouseCode} · {d.warehouseName}
+              </dd>
+              <dt>Tarih</dt>
+              <dd>{formatDate(d.despatchDate)}</dd>
+              <dt>Açıklama</dt>
+              <dd>{d.description ?? '—'}</dd>
+            </dl>
+          </section>
+          <section className="card">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Ürün</th>
+                  <th className="num">Miktar</th>
+                  <th className="num">Faturalanan</th>
+                  <th>Stok</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.lines.map((l) => (
+                  <tr key={l.id}>
+                    <td>{l.lineNo}</td>
+                    <td>
+                      <Link to={`/stok/urunler/${l.productId}`}>{l.productCode}</Link> · {l.productName}
+                    </td>
+                    <td className="num">
+                      {formatQty(l.quantity)} {l.unitCode}
+                    </td>
+                    <td className="num">{formatQty(l.invoicedQuantity)}</td>
+                    <td>{l.movesStock ? 'Etkiler' : 'Etkilemez (hizmet)'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+    </DataState>
+  );
+}

@@ -110,6 +110,72 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 }
 ```
 
+## Stok — ürünler, depolar, hareketler (S4)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/warehouses` | — | Depolar | Tüm roller |
+| POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address` | Depo oluştur / güncelle | DEPO, YONETICI |
+| POST | `/api/v1/warehouses/{id}/deactivate` · `/activate` | — | Pasif depoya hareket girilemez | DEPO, YONETICI |
+| GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama | Tüm roller |
+| GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı | Tüm roller |
+| POST / PUT | `/api/v1/products` · `/{id}` | gövde: `ProductRequest` (+`version`) | Ürün/hizmet kartı. Hizmet stok takip edilmez; stokta miktarı olan ürünün birimi değişmez | DEPO, YONETICI |
+| POST | `/api/v1/products/{id}/deactivate` · `/activate` | — | Pasif ürünle belge düzenlenemez | DEPO, YONETICI |
+| GET | `/api/v1/stock/balances` | `warehouseId`, `productId` (isteğe bağlı) | Ürün + depo bazında anlık stok | Tüm roller |
+| GET | `/api/v1/stock/below-minimum` | — | Minimum stok altındaki ürünler (tüm depolar toplamı) | Tüm roller |
+| GET | `/api/v1/stock/movements` | `productId` veya `warehouseId`, `page`, `size` | Hareket geçmişi (belge izi: `despatchLineId`, `transferGroup`) | Tüm roller |
+| POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description` | Elle hareket → `201` | DEPO |
+| POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Depolar arası transfer (çıkış + giriş, aynı `transferGroup`) → `201` | DEPO |
+
+**Örnek yanıt:** `GET /api/v1/stock/balances?productId=7`
+
+```json
+{
+  "success": true,
+  "data": [
+    { "productId": 7, "productCode": "VIDA-M6", "productName": "M6 vida", "unitCode": "ADET",
+      "warehouseId": 1, "warehouseCode": "MERKEZ", "warehouseName": "Merkez Depo", "quantity": 70.0000, "minStock": 100.0000 },
+    { "productId": 7, "productCode": "VIDA-M6", "productName": "M6 vida", "unitCode": "ADET",
+      "warehouseId": 2, "warehouseCode": "SUBE", "warehouseName": "Şube Deposu", "quantity": 30.0000, "minStock": 100.0000 }
+  ]
+}
+```
+
+## İrsaliye — `/api/v1/despatches` (S4)
+
+| Metot | Endpoint | Parametreler | Açıklama | Yetki |
+|---|---|---|---|---|
+| GET | `/api/v1/despatches` | `direction` (`OUT`\|`IN`), `status`, `partyId`, `page`, `size` | Liste | Tüm roller |
+| GET | `/api/v1/despatches/{id}` | — | Detay ve kalemler | Tüm roller |
+| POST | `/api/v1/despatches` | gövde: `DespatchRequest` | Taslak oluşturur (stok etkilemez) → `201` | DEPO; SATIS yalnızca `OUT` |
+| PUT | `/api/v1/despatches/{id}` | gövde: `DespatchRequest` + `version` | Yalnızca taslak düzenlenir | DEPO; SATIS yalnızca `OUT` |
+| POST | `/api/v1/despatches/{id}/approve` | — | Onay: stok hareketleri oluşur; satış irsaliyesine `IRS<yıl><9 hane>` numarası verilir. Yetersiz stok → `422` | DEPO |
+| POST | `/api/v1/despatches/{id}/cancel` | — | Taslak doğrudan; onaylı irsaliye ters kayıtla iptal. Faturalanmış irsaliye iptal edilemez | DEPO |
+
+**Kurallar:** Satış irsaliyesi yalnızca müşteriye, alış irsaliyesi yalnızca tedarikçiye; pasif cari/ürün/depo kullanılamaz; alış irsaliyesinde tedarikçinin irsaliye numarası zorunlu ve tedarikçi bazında tekil; hizmet kalemleri stok hareketi üretmez; negatif stok `stock.allowNegative` parametresine bağlı (varsayılan kapalı).
+
+**Örnek istek:** `POST /api/v1/despatches`
+
+```json
+{
+  "direction": "OUT",
+  "partyId": 12,
+  "warehouseId": 1,
+  "despatchDate": "2027-03-01",
+  "description": "Mart sevkiyatı",
+  "lines": [ { "productId": 7, "quantity": 20 } ]
+}
+```
+
+**Örnek hata:** `POST /api/v1/despatches/5/approve`
+
+```json
+{
+  "success": false,
+  "error": { "code": "BUSINESS_RULE_VIOLATION", "message": "Yetersiz stok: VIDA-M6 - M6 vida depoda 50 ADET var, 60 isteniyor (BR-14)" }
+}
+```
+
 ## Tanımlar — `/api/v1/definitions` (S1)
 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
@@ -170,7 +236,6 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 
 | Sprint | Kaynak | Ana uç noktalar |
 |---|---|---|
-| S4 | Stok | `/products`, `/warehouses`, `/stock-movements`, `/despatches`, `GET /stock/balances` |
 | S5 | Fatura | `/invoices`, `POST /invoices/{id}/approve`, `/send`, `/cancel`, `GET /invoices/{id}/ubl` |
 | S6 | Gelen kutusu | `/inbox`, `POST /inbox/{id}/accept`, `/reject`, `/register` |
 | S7 | Finans | `/treasury-accounts`, `/payments`, `POST /payments/{id}/allocations`, `/cheques` |

@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../../api/client.js';
+import { partyLabel, productLabel, searchParties, searchProducts } from '../../api/lookups.js';
+import Field from '../../components/Field.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useApi } from '../../hooks/useApi.js';
+import { fieldErrors } from '../../utils/format.js';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** İrsaliye taslağı oluşturma / düzenleme. Onay ayrı ekranda (detay) yapılır. */
+export default function DespatchFormPage() {
+  const { id } = useParams();
+  const editing = Boolean(id);
+  const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const canIn = hasRole('DEPO');
+  const warehouses = useApi(() => api.get('/warehouses'));
+  const [form, setForm] = useState({ direction: 'OUT', despatchNo: '', party: null, warehouseId: '', despatchDate: today(), description: '', version: null });
+  const [lines, setLines] = useState([{ product: null, quantity: '' }]);
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    api
+      .get(`/despatches/${id}`)
+      .then((d) => {
+        setForm({
+          direction: d.direction,
+          despatchNo: d.direction === 'IN' ? d.despatchNo : '',
+          party: { id: d.partyId, code: d.partyCode, displayName: d.partyName },
+          warehouseId: d.warehouseId,
+          despatchDate: d.despatchDate,
+          description: d.description ?? '',
+          version: d.version,
+        });
+        setLines(d.lines.map((l) => ({ product: { id: l.productId, code: l.productCode, name: l.productName, unitCode: l.unitCode }, quantity: l.quantity })));
+      })
+      .catch((e) => setMessage(e.message));
+  }, [editing, id]);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const setLine = (i, patch) => setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  const outgoing = form.direction === 'OUT';
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setMessage(null);
+    const body = {
+      direction: form.direction,
+      despatchNo: outgoing ? null : form.despatchNo,
+      partyId: form.party?.id ?? null,
+      warehouseId: Number(form.warehouseId) || null,
+      despatchDate: form.despatchDate,
+      description: form.description || null,
+      lines: lines.filter((l) => l.product).map((l) => ({ productId: l.product.id, quantity: Number(l.quantity) })),
+      version: form.version,
+    };
+    try {
+      const saved = editing ? await api.put(`/despatches/${id}`, body) : await api.post('/despatches', body);
+      navigate(`/irsaliyeler/${saved.id}`);
+    } catch (err) {
+      setMessage(err.message);
+      setErrors(fieldErrors(err));
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <div className="page-head">
+        <h1>{editing ? 'İrsaliye taslağını düzenle' : 'Yeni irsaliye'}</h1>
+        <div className="actions">
+          <Link className="button" to={editing ? `/irsaliyeler/${id}` : '/irsaliyeler'}>
+            Vazgeç
+          </Link>
+          <button type="submit" className="primary">
+            Taslağı kaydet
+          </button>
+        </div>
+      </div>
+      {message && <div className="alert">{message}</div>}
+      <section className="card form-grid">
+        <Field label="Yön" required error={errors.direction}>
+          <select value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value, party: null })} disabled={editing || !canIn}>
+            <option value="OUT">Satış (stoktan çıkış)</option>
+            <option value="IN">Alış (stoğa giriş)</option>
+          </select>
+        </Field>
+        {!outgoing && (
+          <Field label="Tedarikçi irsaliye no" required error={errors.despatchNo}>
+            <input value={form.despatchNo} onChange={set('despatchNo')} maxLength={30} />
+          </Field>
+        )}
+        <Field label={outgoing ? 'Müşteri' : 'Tedarikçi'} required error={errors.partyId} wide>
+          <SearchSelect
+            value={form.party}
+            onChange={(party) => setForm({ ...form, party })}
+            search={(q) => searchParties(q, outgoing ? 'CUSTOMER' : 'SUPPLIER')}
+            label={partyLabel}
+          />
+        </Field>
+        <Field label="Depo" required error={errors.warehouseId}>
+          <select value={form.warehouseId} onChange={set('warehouseId')}>
+            <option value="">Seçiniz</option>
+            {warehouses.data?.filter((w) => w.active).map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.code} · {w.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Tarih" required error={errors.despatchDate}>
+          <input type="date" value={form.despatchDate} onChange={set('despatchDate')} />
+        </Field>
+        <Field label="Açıklama" error={errors.description} wide>
+          <input value={form.description} onChange={set('description')} maxLength={500} />
+        </Field>
+      </section>
+      <section className="card">
+        <div className="page-head">
+          <h2>Kalemler</h2>
+          <button type="button" onClick={() => setLines([...lines, { product: null, quantity: '' }])}>
+            + Kalem
+          </button>
+        </div>
+        {errors.lines && <div className="alert">{errors.lines}</div>}
+        {lines.map((l, i) => (
+          <div key={i} className="form-grid sub">
+            <Field label={`Ürün ${i + 1}`} wide error={errors[`lines[${i}].productId`]}>
+              <SearchSelect value={l.product} onChange={(product) => setLine(i, { product })} search={(q) => searchProducts(q)} label={productLabel} />
+            </Field>
+            <Field label="Miktar" error={errors[`lines[${i}].quantity`]}>
+              <input type="number" min="0" step="0.0001" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
+            </Field>
+            <button type="button" className="link-button danger" onClick={() => setLines(lines.filter((_, idx) => idx !== i))}>
+              Kaldır
+            </button>
+          </div>
+        ))}
+      </section>
+    </form>
+  );
+}

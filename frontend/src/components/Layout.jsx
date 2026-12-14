@@ -5,7 +5,11 @@ import { useAuth } from '../context/AuthContext.jsx';
 const MENU = [
   { to: '/', label: 'Ana Sayfa', end: true },
   { to: '/cari', label: 'Cari Hesaplar' },
-  { to: '/stok', label: 'Stok', roles: ['DEPO', 'SATIS', 'YONETICI'], disabled: true },
+  { to: '/stok/urunler', label: 'Ürünler' },
+  { to: '/stok/durum', label: 'Stok Durumu' },
+  { to: '/stok/islemler', label: 'Stok İşlemleri', roles: ['DEPO'] },
+  { to: '/irsaliyeler', label: 'İrsaliyeler' },
+  { to: '/stok/depolar', label: 'Depolar' },
   { to: '/fatura', label: 'Faturalar', roles: ['MUHASEBE', 'SATIS', 'YONETICI'], disabled: true },
   { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
   { to: '/finans', label: 'Finans', roles: ['MUHASEBE', 'YONETICI'], disabled: true },

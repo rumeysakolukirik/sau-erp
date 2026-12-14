@@ -6,6 +6,15 @@ import NotFound from './pages/NotFound.jsx';
 import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
+import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
+import DespatchFormPage from './pages/despatch/DespatchFormPage.jsx';
+import DespatchListPage from './pages/despatch/DespatchListPage.jsx';
+import ProductDetailPage from './pages/stock/ProductDetailPage.jsx';
+import ProductFormPage from './pages/stock/ProductFormPage.jsx';
+import ProductListPage from './pages/stock/ProductListPage.jsx';
+import StockOperationsPage from './pages/stock/StockOperationsPage.jsx';
+import StockStatusPage from './pages/stock/StockStatusPage.jsx';
+import WarehousesPage from './pages/stock/WarehousesPage.jsx';
 
 export default function App() {
   return (
@@ -16,6 +25,17 @@ export default function App() {
         <Route path="cari/yeni" element={<PartyFormPage />} />
         <Route path="cari/:id" element={<PartyDetailPage />} />
         <Route path="cari/:id/duzenle" element={<PartyFormPage />} />
+        <Route path="stok/urunler" element={<ProductListPage />} />
+        <Route path="stok/urunler/yeni" element={<ProductFormPage />} />
+        <Route path="stok/urunler/:id" element={<ProductDetailPage />} />
+        <Route path="stok/urunler/:id/duzenle" element={<ProductFormPage />} />
+        <Route path="stok/depolar" element={<WarehousesPage />} />
+        <Route path="stok/durum" element={<StockStatusPage />} />
+        <Route path="stok/islemler" element={<StockOperationsPage />} />
+        <Route path="irsaliyeler" element={<DespatchListPage />} />
+        <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
+        <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
+        <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
         <Route path="tanimlar" element={<DefinitionsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

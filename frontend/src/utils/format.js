@@ -18,3 +18,24 @@ export const TXN_SOURCES = {
   ADJUSTMENT: 'Düzeltme',
   REVERSAL: 'Ters kayıt',
 };
+
+const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 });
+export const formatQty = (value) => (value === null || value === undefined ? '—' : qty.format(Number(value)));
+
+export const PRODUCT_TYPES = { GOODS: 'Mal', SERVICE: 'Hizmet' };
+export const MOVEMENT_TYPES = {
+  PURCHASE: 'Alış',
+  SALE: 'Satış',
+  SALES_RETURN: 'Satış iadesi',
+  PURCHASE_RETURN: 'Alış iadesi',
+  TRANSFER_IN: 'Transfer giriş',
+  TRANSFER_OUT: 'Transfer çıkış',
+  COUNT_ADJ: 'Sayım farkı',
+  OPENING: 'Açılış',
+  REVERSAL: 'Ters kayıt (iptal)',
+};
+export const DESPATCH_DIRECTIONS = { OUT: 'Satış (çıkış)', IN: 'Alış (giriş)' };
+export const DESPATCH_STATUSES = { DRAFT: 'Taslak', APPROVED: 'Onaylı', INVOICED: 'Faturalandı', CANCELLED: 'İptal' };
+
+/** API hata detaylarını { alan: mesaj } nesnesine çevirir. */
+export const fieldErrors = (err) => Object.fromEntries((err?.details ?? []).map((d) => [d.field, d.message]));
