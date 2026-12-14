@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { fieldErrors, formatDate, formatMoney, TREASURY_TYPES } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -18,6 +19,7 @@ export default function AccountStatementPage() {
   const [applied, setApplied] = useState(range);
   const [reload, setReload] = useState(0);
   const st = useApi(() => api.get(`/treasury-accounts/${id}/statement`, applied), [id, applied.from, applied.to, reload]);
+  const v = useVirtualRows(st.data?.lines.length ?? 0);
   const accounts = useApi(() => api.get('/treasury-accounts'), [reload]);
   const [mv, setMv] = useState({ movementType: 'EXPENSE', movementDate: today(), amount: '', description: '' });
   const [tr, setTr] = useState({ toAccountId: '', amount: '', description: '' });
@@ -125,6 +127,8 @@ export default function AccountStatementPage() {
         </div>
         <DataState {...st}>
           {st.data && (
+            <>
+            <div {...v.scrollProps}>
             <table>
               <thead>
                 <tr>
@@ -141,7 +145,8 @@ export default function AccountStatementPage() {
                   <td colSpan={5}>Devreden bakiye</td>
                   <td className="num">{formatMoney(st.data.openingBalance)}</td>
                 </tr>
-                {st.data.lines.map((l) => (
+                {v.pad('top', 6)}
+                {st.data.lines.slice(v.start, v.end).map((l) => (
                   <tr key={l.id}>
                     <td>{formatDate(l.date)}</td>
                     <td>{TREASURY_TYPES[l.type]}</td>
@@ -153,6 +158,7 @@ export default function AccountStatementPage() {
                     <td className="num">{formatMoney(l.balance)}</td>
                   </tr>
                 ))}
+                {v.pad('bottom', 6)}
               </tbody>
               <tfoot>
                 <tr>
@@ -163,6 +169,9 @@ export default function AccountStatementPage() {
                 </tr>
               </tfoot>
             </table>
+            </div>
+            {v.enabled && <p className="virtual-note">{st.data.lines.length.toLocaleString('tr-TR')} hareket — yalnızca görünen satırlar çiziliyor.</p>}
+            </>
           )}
         </DataState>
       </section>

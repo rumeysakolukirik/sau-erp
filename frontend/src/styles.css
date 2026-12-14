@@ -140,3 +140,11 @@ a.kpi:hover { border-color: var(--accent); }
 .tabs button { border: none; background: none; padding: .5rem .9rem; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); }
 .tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
 .ok-text { color: #1a6b34; font-weight: 600; }
+
+/* Sprint 11: uzun tablolarda sanallaştırma (yalnızca görünen satırlar çizilir) */
+.virtual-scroll { overflow-y: auto; contain: strict; height: 560px; }
+.virtual-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.virtual-scroll tfoot th { position: sticky; bottom: 0; background: var(--panel); }
+.virtual-scroll tbody tr { height: 36px; }
+.virtual-scroll tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+.virtual-note { font-size: .8rem; color: var(--muted); margin: .4rem 0 0; }

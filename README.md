@@ -24,6 +24,7 @@ Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşi
 | [İş Analiz Dokümanı](docs/01-is-analiz-dokumani.md) | Roller, gereksinimler, süreçler, iş kuralları, raporlar |
 | [Veritabanı Şeması](docs/02-veritabani-semasi.md) | ER diyagramları, tasarım ilkeleri, kısıtlar |
 | [Teknik Analiz Dokümanı](docs/03-teknik-analiz-dokumani.md) | Mimari, katmanlar, API standartları, güvenlik, loglama, test, CI/CD |
+| [DevOps: CI/CD, Kubernetes, Performans](docs/05-devops-ci-cd.md) | CI hattı, CD tasarımı, Kubernetes manifestleri, k6 yük testi |
 | [API Endpoint Listesi](docs/04-api-endpoint-listesi.md) | Uç noktalar, parametreler, örnek yanıtlar |
 
 ## Çalıştırma
@@ -94,3 +95,4 @@ docker-compose.yml
 | S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
 | S9 — Raporlar, yönetici panosu, mali müşavir paketi, veri geçişi ([demo-data](demo-data/README.md)) | ✅ |
 | S10 — Mobil uygulama (React Native) | ✅ |
+| S11 — Ekstralar: Kubernetes (kind), k6 yük testi, liste sanallaştırma, CI/CD dokümanı ([docs/05](docs/05-devops-ci-cd.md)) | ✅ |

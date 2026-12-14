@@ -1,0 +1,55 @@
+# SAÜ ERP — Kubernetes (kustomize). Geliştirme/demo kümesi içindir (kind, minikube, Docker Desktop).
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone k8s | kubectl apply -f -
+# Realm ve LDAP dosyaları Compose ile ortak kullanıldığı için infra/ altından okunur (load-restrictor bu yüzden).
+# Ayrıntı: docs/05-devops-ci-cd.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: erp
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - openldap.yaml
+  - keycloak.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: sau-erp
+    includeSelectors: false
+
+configMapGenerator:
+  - name: erp-config
+    literals:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_URL=jdbc:postgresql://postgres:5432/erp
+      - KEYCLOAK_ISSUER_URI=http://keycloak.erp.localtest.me/realms/erp
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/erp/protocol/openid-connect/certs
+      - ERP_STORAGE_DIR=/data/files
+      - TZ=Europe/Istanbul
+  - name: keycloak-realm
+    files:
+      - erp-realm.json=../infra/keycloak/import/erp-realm.json
+  - name: openldap-ldif
+    files:
+      - 01-erp.ldif=../infra/openldap/ldif/01-erp.ldif
+
+# Yalnızca geliştirme/demo değerleri. Gerçek ortamda Sealed Secrets / External Secrets ile verilmelidir.
+secretGenerator:
+  - name: erp-secrets
+    literals:
+      - DB_USER=erp
+      - DB_PASSWORD=erp-dev-sifre
+      - POSTGRES_USER=erp
+      - POSTGRES_PASSWORD=erp-dev-sifre
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+      - LDAP_ADMIN_PASSWORD=admin
+
+images:
+  - name: erp-backend
+    newTag: latest
+  - name: erp-frontend
+    newTag: latest
