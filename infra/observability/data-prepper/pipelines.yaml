@@ -45,7 +45,10 @@ raw-trace-pipeline:
     pipeline:
       name: "otel-trace-pipeline"
   processor:
+    # Span'ler kök span beklenerek gruplanır (varsayılan 180 sn). Dışarıdan traceparent ile gelen
+    # isteklerde kök span bizde olmadığından beklemeyi kısa tutuyoruz.
     - otel_traces:
+        trace_flush_interval: 10
   sink:
     - opensearch:
         hosts: ["http://opensearch:9200"]

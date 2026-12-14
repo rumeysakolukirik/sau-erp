@@ -41,7 +41,7 @@ count() {  # indeks sorgu
 }
 
 poll() {  # açıklama indeks sorgu
-  for i in $(seq 1 36); do
+  for i in $(seq 1 48); do
     n=$(count "$2" "$3")
     if [ "${n:-0}" -gt 0 ]; then echo "OK  $1 ($n belge)"; return 0; fi
     sleep 5
