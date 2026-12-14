@@ -3,6 +3,8 @@ import Layout from './components/Layout.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import DefinitionsPage from './pages/definitions/DefinitionsPage.jsx';
 import NotFound from './pages/NotFound.jsx';
+import MigrationPage from './pages/migration/MigrationPage.jsx';
+import ReportsPage from './pages/reports/ReportsPage.jsx';
 import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
@@ -65,6 +67,8 @@ export default function App() {
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
         <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
+        <Route path="raporlar" element={<ReportsPage />} />
+        <Route path="veri-gecisi" element={<MigrationPage />} />
         <Route path="tanimlar" element={<DefinitionsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

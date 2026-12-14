@@ -377,6 +377,57 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 }
 ```
 
+## Raporlar — `/api/v1/reports` (S9)
+
+Tutarlar TL'dir (belge kuru ile). Taslak, iptal ve reddedilen faturalar dahil edilmez; iadeler eksi yöndedir.
+`from` / `to` zorunlu (ISO tarih, en fazla 5 yıl). Her rapor `/export` ile Türkçe Excel uyumlu CSV (UTF-8 BOM, `;`, virgüllü ondalık) verir.
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/reports/dashboard` | YON, MUH, SAT | Yönetici panosu: bu ay satış/tahsilat, açık/vadesi geçmiş alacak, açık borç, kasa+banka, bekleyen işler, son 6 ay serisi |
+| GET | `/reports/sales?from&to&groupBy=party\|product\|month` | YON, MUH, SAT | Satış raporu (adet, matrah, KDV, tevkifat, toplam) |
+| GET | `/reports/sales/export` | YON, MUH, SAT | Aynı rapor, CSV |
+| GET | `/reports/purchases?from&to&groupBy` | YON, MUH | Alış raporu |
+| GET | `/reports/purchases/export` | YON, MUH | CSV |
+| GET | `/reports/vat?from&to` | YON, MUH | KDV özeti: oran bazında hesaplanan/indirilecek, tevkifat, ödenecek/devreden |
+| GET | `/reports/vat/export` | YON, MUH | CSV |
+| GET | `/reports/einvoice-status?from&to` | YON, MUH | e-Fatura/e-Arşiv durum sayıları ve ilgilenilmesi gereken faturalar |
+| GET | `/reports/accountant-export?from&to` | YON, MUH | Mali müşavir paketi (ZIP): satış/alış faturaları, tahsilat-ödeme, KDV özeti, cari bakiyeler, OKUBENI |
+
+```json
+GET /api/v1/reports/vat?from=2027-01-01&to=2027-01-31
+{ "success": true, "data": {
+  "rates": [ { "rate": 10, "salesBase": 100.00, "salesVat": 10.00, "purchaseBase": 0.00, "purchaseVat": 0.00 },
+             { "rate": 20, "salesBase": 100.00, "salesVat": 20.00, "purchaseBase": 500.00, "purchaseVat": 100.00 } ],
+  "salesVat": 30.00, "purchaseVat": 100.00, "salesWithholding": 0.00, "purchaseWithholding": 0.00,
+  "netVatPayable": -70.00 } }
+```
+
+## Veri geçişi — `/api/v1/migration` (S9)
+
+Türler (`entity`): `PARTY`, `PRODUCT`, `PARTY_OPENING`, `STOCK_OPENING`, `TREASURY_OPENING`.
+Akış: şablon → doğrulama (`dryRun=true`, veritabanına yazmaz) → aktarım (`dryRun=false`, ya hep ya hiç) → mutabakat → gerekirse geri alma.
+Aynı dosya (SHA-256) ikinci kez aktarılamaz (409); aynı cari/ürün-depo/hesap için ikinci açılış reddedilir.
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/migration/entities` | YON, MUH | Türler, sütunlar, zorunlu sütunlar, kontrol toplamı tanımı |
+| GET | `/migration/templates/{entity}` | YON, MUH | CSV şablonu (başlık + örnek satır) |
+| POST | `/migration/{entity}?dryRun=true` | YON, MUH | multipart `file`; doğrulama sonucu ve satır hataları |
+| POST | `/migration/{entity}?dryRun=false` | YON | Aktarım; mutabakat tutmazsa geri alınır (status `FAILED`) |
+| GET | `/migration/batches` | YON, MUH | Son 100 paket |
+| GET | `/migration/batches/{id}` | YON, MUH | Paket ve ilk 200 satır hatası |
+| POST | `/migration/batches/{id}/rollback` | YON | Paketi geri al; kayıtlar kullanılıyorsa veya stok/kasa eksiye düşecekse 422 |
+
+```json
+POST /api/v1/migration/PARTY?dryRun=true   (file=cari.csv)
+{ "success": true, "data": {
+  "id": 12, "entity": "PARTY", "status": "FAILED", "dryRun": true, "rowCount": 4, "successCount": 1, "errorCount": 5,
+  "controlTotalName": "Satır sayısı", "sourceControlTotal": 4, "targetControlTotal": null,
+  "failureMessage": "3 satırda hata var; hiçbir kayıt aktarılmadı. Düzeltip yeniden deneyin.",
+  "errors": [ { "rowNo": 3, "field": "vkn_tckn", "message": "Geçerli bir VKN giriniz (10 hane, kontrol hanesi tutmalı)" } ] } }
+```
+
 ## Sistem
 
 | Metot | Endpoint | Açıklama |
@@ -385,11 +436,3 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
 | GET | `/api-docs` | OpenAPI 3 JSON |
 | GET | `/swagger-ui` | Etkileşimli API belgesi |
-
-## Planlanan (özet)
-
-| Sprint | Kaynak | Ana uç noktalar |
-|---|---|---|
-| S6 | Gelen kutusu | `/inbox`, `POST /inbox/{id}/accept`, `/reject`, `/register` |
-| S7 | Finans | `/treasury-accounts`, `/payments`, `POST /payments/{id}/allocations`, `/cheques` |
-| S9 | Raporlar | `/reports/...`, `POST /migrations/{entity}?dryRun=true` |

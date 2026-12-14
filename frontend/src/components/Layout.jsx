@@ -16,7 +16,8 @@ const MENU = [
   { to: '/finans/hesaplar', label: 'Kasa ve Banka', roles: ['MUHASEBE', 'YONETICI'] },
   { to: '/finans/cekler', label: 'Çek ve Senet', roles: ['MUHASEBE', 'YONETICI'] },
   { to: '/finans/yaslandirma', label: 'Yaşlandırma', roles: ['MUHASEBE', 'YONETICI'] },
-  { to: '/raporlar', label: 'Raporlar', disabled: true },
+  { to: '/raporlar', label: 'Raporlar', roles: ['MUHASEBE', 'YONETICI', 'SATIS'] },
+  { to: '/veri-gecisi', label: 'Veri Geçişi', roles: ['MUHASEBE', 'YONETICI'] },
   { to: '/tanimlar', label: 'Tanımlar' },
 ];
 
