@@ -44,7 +44,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -85,7 +84,7 @@ public class PartyService {
                 : role == PartyRole.BOTH ? EnumSet.of(PartyRole.BOTH)
                 : EnumSet.of(role, PartyRole.BOTH);
         List<Boolean> actives = active == null ? List.of(true, false) : List.of(active);
-        String pattern = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.forLanguageTag("tr")) + "%";
+        String pattern = com.sau.erp.common.text.SearchPatterns.contains(q);
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("code"));
         return PageResponse.of(partyRepository.search(roles, actives, pattern, pageable), PartySummaryDto::from);
     }

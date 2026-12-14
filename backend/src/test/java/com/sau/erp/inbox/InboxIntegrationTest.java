@@ -206,6 +206,24 @@ class InboxIntegrationTest extends IntegrationTestBase {
                         .file(new MockMultipartFile("file", "virus.exe", "application/octet-stream", new byte[]{1}))
                         .with(MUHASEBE))
                 .andExpect(status().isBadRequest());
+        // Türü PDF bildirilen ama içeriği HTML olan dosya reddedilir
+        mvc.perform(multipart("/api/v1/attachments")
+                        .file(new MockMultipartFile("file", "fatura.pdf", "application/pdf",
+                                "<html><script>alert(1)</script>".getBytes()))
+                        .with(MUHASEBE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].message", org.hamcrest.Matchers.containsString("uyuşmuyor")));
+        // XML düz metin ve betik kapalı (CSP) sunulur
+        String xmlUpload = body(mvc.perform(multipart("/api/v1/attachments")
+                        .file(new MockMultipartFile("file", "e-fatura.xml", "application/xml",
+                                "\uFEFF<?xml version=\"1.0\"?><Invoice/>".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                        .with(MUHASEBE))
+                .andExpect(status().isCreated()));
+        mvc.perform(get("/api/v1/attachments/" + JsonPath.read(xmlUpload, "$.data.id")).with(MUHASEBE))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type", org.hamcrest.Matchers.startsWith("text/plain")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Security-Policy", org.hamcrest.Matchers.containsString("sandbox")));
 
         Map<String, Object> paper = new HashMap<>(Map.of("source", "PAPER", "senderTaxId", "2236067972",
                 "invoiceNo", "KGT-001", "issueDate", LocalDate.now(TR).toString(), "attachmentId", attachment,

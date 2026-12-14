@@ -44,8 +44,12 @@ public class AttachmentController {
     @Operation(summary = "Dosyayı indir")
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
         Attachment a = service.find(id);
+        // XML tarayıcıda belge olarak açılırsa içindeki XHTML script'i uygulamanın kökeninde çalışabilir:
+        // düz metin olarak sunulur (UBL yine okunabilir), CSP ile betik tamamen kapatılır.
+        boolean xml = a.getContentType().contains("xml");
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(a.getContentType()))
+                .contentType(xml ? new MediaType("text", "plain", StandardCharsets.UTF_8) : MediaType.parseMediaType(a.getContentType()))
+                .header("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
                         .filename(a.getFileName(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
