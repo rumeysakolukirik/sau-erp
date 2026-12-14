@@ -1,0 +1,11 @@
+﻿kod;ad;tur;birim;kdv_orani;barkod;alis_fiyati;satis_fiyati;para_birimi;stok_takibi;min_stok
+U-001;A4 Fotokopi Kağıdı 80 gr (500'lü);MAL;ADET;20;8690000000017;95,50;129,90;TRY;E;100
+U-002;Kurşun Kalem HB (12'li);MAL;ADET;20;8690000000024;28,00;45,00;TRY;E;50
+U-003;Klasör Geniş Sırt;MAL;ADET;20;8690000000031;22,50;39,90;TRY;E;40
+U-004;Toner Kartuşu 85A;MAL;ADET;20;8690000000048;650,00;899,00;TRY;E;10
+U-005;Zımba Teli No:10;MAL;ADET;20;8690000000055;8,00;14,50;TRY;E;30
+U-006;Beyaz Tahta Kalemi (4'lü);MAL;ADET;20;8690000000062;55,00;84,90;TRY;E;20
+U-007;Ambalaj Kolisi 40x30x30;MAL;ADET;20;;12,00;19,90;TRY;E;200
+U-008;Kahve 1 kg;MAL;KG;1;;320,00;430,00;TRY;E;5
+H-001;Teknik Servis (saatlik);HIZMET;SAAT;20;;;750,00;TRY;;
+H-002;Kargo Hizmeti;HIZMET;ADET;20;;;150,00;TRY;;

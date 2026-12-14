@@ -1,0 +1,5 @@
+﻿kod;rol;tip;unvan;ad;soyad;vkn_tckn;vade_gun;eposta
+X-001;MUSTERI;TUZEL;Doğru Kayıt A.Ş.;;;5401000106;30;a@b.example
+X-002;MUSTERI;TUZEL;Hatalı VKN A.Ş.;;;1234567891;;
+X-001;TEDARIKCI;TUZEL;Tekrarlanan Kod;;;5401000114;;
+X-004;BAYI;GERCEK;;Ali;;12345678901;-5;yanlis-eposta

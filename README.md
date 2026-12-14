@@ -92,5 +92,5 @@ docker-compose.yml
 | S6 — Fatura kabul (gelen kutusu, onay akışı) | ✅ |
 | S7 — Finans (kasa, banka, tahsilat, ödeme, çek/senet, kapama, mutabakat) | ✅ |
 | S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
+| S9 — Raporlar, yönetici panosu, mali müşavir paketi, veri geçişi ([demo-data](demo-data/README.md)) | ✅ |
 | S10 — Mobil uygulama (React Native) | ✅ |
-| S9 — Raporlar, mali müşavir aktarımı, veri geçişi | ⏳ sıradaki |

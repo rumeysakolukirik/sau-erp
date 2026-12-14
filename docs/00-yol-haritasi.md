@@ -24,7 +24,7 @@
 | **S6** | 8–21 Mar | Fatura kabul | Gelen kutusu (e-Fatura / e-posta / kâğıt), otomatik kontroller, jBPM onay akışı, kabul/ret yanıtı, alış faturasına aktarım |
 | **S7** | 22 Mar–4 Nis | Finans | Kasa/banka hesapları, tahsilat/ödeme, çek/senet portföyü, fatura kapama, açık bakiye ve vade takibi, mutabakat |
 | **S8** | 5–18 Nis | Gözlemlenebilirlik | Log4j2 JSON → Kafka → OpenSearch, OTel Java agent + Collector, trace ID'nin loglara eklenmesi, OpenSearch Dashboards panoları |
-| **S9** | 19 Nis–2 May | Raporlar + Geçiş | Yönetim raporları, cari ekstre, yaşlandırma, stok raporları, mali müşavir aktarım dosyası, CSV ile veri geçişi + mutabakat raporu |
+| **S9** ✅ | 19 Nis–2 May | Raporlar + Geçiş | Yönetim raporları, cari ekstre, yaşlandırma, stok raporları, mali müşavir aktarım dosyası, CSV ile veri geçişi + mutabakat raporu |
 | **S10** | 3–16 May | Mobil | React Native (Expo): giriş, cari/ürün/fatura listeleme ve detay, stok sorgu, gelen fatura onayı |
 | **S11** | 17–30 May | Kalite ve teslim | Unit/integration test tamamlama (Testcontainers), performans ölçümü (< 2 sn), API endpoint listesi (OpenAPI), CI/CD dokümanı, sunum |
 

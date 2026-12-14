@@ -77,12 +77,13 @@ async function requestText(path) {
 }
 
 /** Dosya yükleme (multipart/form-data, alan adı "file"). */
-async function upload(path, file) {
+async function upload(path, file, params) {
   const headers = { Accept: 'application/json' };
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`/api/v1${path}`, { method: 'POST', headers, body: form });
+  const query = params ? `?${new URLSearchParams(params)}` : '';
+  const res = await fetch(`/api/v1${path}${query}`, { method: 'POST', headers, body: form });
   let json = null;
   try {
     json = await res.json();
@@ -103,9 +104,37 @@ async function openBlob(path) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Korumalı dosyayı indirir (CSV, ZIP); dosya adı sunucunun Content-Disposition başlığından alınır. */
+async function download(path, params, fallbackName = 'dosya') {
+  const headers = {};
+  if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
+  const query = params ? `?${new URLSearchParams(params)}` : '';
+  const res = await fetch(`/api/v1${path}${query}`, { headers });
+  if (!res.ok) {
+    let json = null;
+    try {
+      json = await res.json();
+    } catch {
+      // yoksay
+    }
+    unwrap(res.status, json);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition) ?? /filename="?([^";]+)"?/i.exec(disposition);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = match ? decodeURIComponent(match[1]) : fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export const api = {
   getText: (path) => requestText(path),
   upload,
+  download,
   openBlob,
   get: (path, params) => request('GET', path, { params }),
   post: (path, body) => request('POST', path, { body }),

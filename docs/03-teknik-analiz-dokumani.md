@@ -400,3 +400,10 @@ docker compose up -d postgres
 cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
+
+## Raporlar ve veri geçişi (S9)
+
+- **Raporlar** (`report` paketi): toplamalar SQL'de (`JdbcTemplate`) yapılır; JPA ile satır satır toplama yapılmaz (performans hedefi < 2 sn). Muhasebe etkisi olan durumlar tek bir sabitte (`POSTED`) tanımlıdır; iade faturaları eksi yönlü, tutarlar belge kuru ile TL'dir.
+- **CSV**: `CsvWriter` Türkçe Excel'in doğrudan açabileceği biçimde yazar (UTF-8 BOM, `;`, virgüllü ondalık, gg.aa.yyyy). `=`, `+`, `-`, `@` ile başlayan metinlerin başına `'` eklenir (CSV/formül enjeksiyonu). Mali müşavir paketi `ZipOutputStream` ile bellekte üretilir.
+- **Veri geçişi** (`migration` paketi): (1) dosya `CsvReader` ile okunur, ayraç başlıktan tespit edilir; (2) tüm satırlar veritabanına yazılmadan doğrulanır (kod/VKN tekilliği, kontrol haneleri, tanımlı birim/KDV/döviz, ikinci açılış engeli); (3) hata yoksa `TransactionTemplate` ile tek transaction'da yazılır; (4) dosyanın kontrol toplamı ile veritabanından okunan toplam karşılaştırılır, tutmazsa transaction geri alınır; (5) paket kaydı ve satır hataları her durumda ayrı transaction'da saklanır. Aynı dosya SHA-256 ile tanınır.
+- **Geri alma**: aktarılan kayıtlar `migration_batch_id` ile işaretlidir. Geri alma bu kayıtları siler (açılış kayıtları için ters kayıt yerine silme, çünkü paket "hiç aktarılmamış" sayılır). Kayıt başka belgede kullanılmışsa yabancı anahtar ihlali iş kuralı hatasına çevrilir; stok veya kasa bakiyesinin eksiye düşeceği durumlar önceden kontrol edilir.

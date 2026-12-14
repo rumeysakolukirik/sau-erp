@@ -458,6 +458,6 @@ Uygulama katmanında kontrol edilenler: VKN/TCKN algoritması, kapama toplamın�
 | `V3__invoice.sql` ✅ | İade satırı → satış satırı bağı (`invoice_line.original_line_id`), şirket bilgisi, fatura seri önekleri | S5 |
 | `V4__inbox.sql` ✅ | Gelen kutusu indeksleri, yönetici onayı isteği kolonları, kontrol parametreleri | S6 |
 | `V5__finance.sql` ✅ | Tahsilat/ödeme numara sayaçları, çek seri tekilliği, finans indeksleri, mutabakat yanıtlayan | S7 |
-| `V6__seed_demo_data.sql` | Demo cari, ürün, depo, kasa/banka (yalnızca `dev` profili) | S9 |
+| `V6__data_migration.sql` ✅ | Veri geçişi: `party`, `product`, `treasury_movement` tablolarına `migration_batch_id` (geri alma için), paket hata mesajı ve geri alma bilgisi. Demo verisi SQL yerine `demo-data/` CSV'leri ile veri geçişi ekranından yüklenir | S9 |
 | `V7__indexes_reporting.sql` | Rapor sorguları için ek indeksler (ölçümden sonra) | S9 |
 | `V8__balance_snapshots.sql` | Gerekirse dönem sonu bakiye özet tabloları | S9 |

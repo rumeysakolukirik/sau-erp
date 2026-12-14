@@ -117,3 +117,26 @@ tfoot th { border-top: 2px solid var(--border); }
 .check-warn .check-icon { background: #fff4d6; color: #8a5a00; }
 .check-fail .check-icon { background: var(--danger-bg); color: var(--danger); }
 .xml-input { width: 100%; margin-top: .75rem; font-family: ui-monospace, monospace; font-size: .8rem; }
+
+/* Sprint 9: pano ve raporlar */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem; color: inherit; text-decoration: none; }
+.kpi small { display: block; color: var(--muted); font-size: .8rem; }
+.kpi strong { display: block; font-size: 1.35rem; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+.kpi.warn strong { color: #8a5a00; }
+.kpi.bad strong { color: var(--danger); }
+a.kpi:hover { border-color: var(--accent); }
+.kpis + .card, .card + .kpis { margin-top: 1rem; }
+.bars { display: flex; align-items: flex-end; gap: 1rem; height: 180px; padding-top: .5rem; }
+.bars .month { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
+.bars .pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.bars .bar { width: 38%; max-width: 28px; border-radius: 3px 3px 0 0; min-height: 1px; }
+.bars .sales { background: var(--accent); }
+.bars .coll { background: #6aa680; }
+.bars label { font-size: .75rem; color: var(--muted); margin-top: .3rem; }
+.legend { display: flex; gap: 1rem; font-size: .8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .3rem; vertical-align: middle; }
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; flex-wrap: wrap; }
+.tabs button { border: none; background: none; padding: .5rem .9rem; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); }
+.tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ok-text { color: #1a6b34; font-weight: 600; }

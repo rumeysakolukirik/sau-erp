@@ -1,0 +1,10 @@
+﻿kod;rol;tip;unvan;ad;soyad;vkn_tckn;vergi_dairesi;para_birimi;vade_gun;risk_limiti;eposta;telefon
+M-001;MUSTERI;TUZEL;Adapazarı Kırtasiye Ltd. Şti.;;;5401000019;Adapazarı;TRY;30;150000;siparis@adakirtasiye.example;02642000001
+M-002;MUSTERI;TUZEL;Serdivan Ofis Malzemeleri A.Ş.;;;5401000027;Serdivan;TRY;45;250000;muhasebe@serdivanofis.example;02642000002
+M-003;MUSTERI;TUZEL;Sapanca Otelcilik A.Ş.;;;5401000035;Sapanca;TRY;30;100000;satinalma@sapancaotel.example;02642000003
+M-004;MUSTERI;GERCEK;;Elif;Demir;54010011440;;TRY;0;;elif.demir@example.com;05320000004
+M-005;MUSTERI;TUZEL;Hendek Gıda San. Tic. Ltd. Şti.;;;5401000050;Hendek;TRY;60;80000;info@hendekgida.example;02642000005
+M-006;MUSTERI;TUZEL;Euro Trade GmbH;;;5401000068;;EUR;30;;office@eurotrade.example;+49300000006
+T-001;TEDARIKCI;TUZEL;Marmara Kağıt San. A.Ş.;;;5401000076;İzmit;TRY;60;;satis@marmarakagit.example;02622000007
+T-002;TEDARIKCI;TUZEL;Anadolu Lojistik Ltd. Şti.;;;5401000084;Ankara;TRY;30;;fatura@anadolulojistik.example;03122000008
+T-003;IKISI;TUZEL;Sakarya Bilişim Hizmetleri A.Ş.;;;5401000093;Sakarya;TRY;15;50000;destek@sakaryabilisim.example;02642000009
