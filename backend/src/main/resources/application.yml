@@ -33,10 +33,9 @@ management:
   tracing:
     sampling:
       probability: ${OTEL_TRACES_SAMPLING:1.0}   # Her istek izlenir (üretimde oran düşürülebilir)
-  # İhracat yalnızca uç nokta verildiğinde açılır: docker-compose.observability.yml
+  # Trace ihracı yalnızca uç nokta verildiğinde açılır (boş değer bile "verilmiş" sayılır, bu yüzden burada yok):
+  # docker-compose.observability.yml → MANAGEMENT_OTLP_TRACING_ENDPOINT
   otlp:
-    tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:}
     metrics:
       export:
         enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
