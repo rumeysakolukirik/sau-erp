@@ -51,8 +51,11 @@ spec:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { memory: 256Mi }
           volumeMounts:
+            # subPath: ConfigMap klasör olarak bağlanırsa (..data sembolik bağları) osixia aynı LDIF'i iki kez
+            # yüklemeye çalışır ve "already exists" (68) ile çöker; dosyayı tek başına bağlıyoruz.
             - name: ldif
-              mountPath: /container/service/slapd/assets/config/bootstrap/ldif/custom
+              mountPath: /container/service/slapd/assets/config/bootstrap/ldif/custom/01-erp.ldif
+              subPath: 01-erp.ldif
               readOnly: true
       volumes:
         - name: ldif
