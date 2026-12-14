@@ -78,6 +78,14 @@ public class ProductService {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Ürün", id));
     }
 
+    /** Tedarikçi ürün kodu ile otomatik eşleştirme: ürün kodu veya barkod (aktif ürünler). */
+    public java.util.Optional<Product> findActiveByCodeOrBarcode(String code) {
+        if (code == null || code.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return repository.findFirstByCodeOrBarcode(code.trim(), code.trim()).filter(Product::isActive);
+    }
+
     /** Belgeye eklenecek ürün aktif olmalıdır (BR-15). */
     public Product requireActive(Long id) {
         Product p = find(id);

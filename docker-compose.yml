@@ -81,9 +81,12 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/erp
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/erp/protocol/openid-connect/certs
+      ERP_STORAGE_DIR: /data/files
       TZ: Europe/Istanbul
     ports:
       - "8080:8080"
+    volumes:
+      - erpfiles:/data/files          # Yüklenen fatura dosyaları
     depends_on:
       postgres:
         condition: service_healthy
@@ -102,3 +105,4 @@ volumes:
   ldapdata:
   ldapconfig:
   keycloakdata:
+  erpfiles:

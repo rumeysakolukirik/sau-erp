@@ -16,6 +16,9 @@ public interface IntegratorClient {
     /** Gönderilmiş belgenin alıcıya ulaşıp ulaşmadığını sorgular. */
     boolean isDelivered(UUID envelopeId);
 
+    /** Ticari faturaya uygulama yanıtı (KABUL / RED) gönderir. */
+    SendResult sendApplicationResponse(UUID invoiceEttn, boolean accepted, String reason);
+
     record SendResult(boolean success, UUID envelopeId, String code, String message) {
     }
 }

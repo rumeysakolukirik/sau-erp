@@ -103,3 +103,17 @@ tfoot th { border-top: 2px solid var(--border); }
 .timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
 .xml { max-height: 420px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 6px;
   font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+
+.ib-new, .ib-in_review { background: #e7eefb; color: var(--accent); }
+.ib-pending_approval { background: #fff4d6; color: #8a5a00; }
+.ib-accepted, .ib-registered { background: #e7f3ea; color: #1a6b34; }
+.ib-rejected { background: var(--danger-bg); color: var(--danger); }
+.warn-text { color: #8a5a00; font-weight: 600; }
+.checks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.checks li { display: flex; gap: .6rem; align-items: flex-start; }
+.check-icon { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; font-weight: 700; flex-shrink: 0; }
+.check-pass .check-icon { background: #e7f3ea; color: #1a6b34; }
+.check-warn .check-icon { background: #fff4d6; color: #8a5a00; }
+.check-fail .check-icon { background: var(--danger-bg); color: var(--danger); }
+.xml-input { width: 100%; margin-top: .75rem; font-family: ui-monospace, monospace; font-size: .8rem; }

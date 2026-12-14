@@ -146,6 +146,11 @@ public class PartyService {
         return party;
     }
 
+    /** VKN/TCKN ile cari (gelen fatura eşleştirmesi, FKB-03). */
+    public java.util.Optional<Party> findByTaxId(String taxId) {
+        return taxId == null ? java.util.Optional.empty() : partyRepository.findFirstByTaxId(taxId);
+    }
+
     /** Liste ekranları için toplu cari okuma. */
     public Map<Long, Party> findByIds(java.util.Collection<Long> ids) {
         Map<Long, Party> map = new java.util.HashMap<>();

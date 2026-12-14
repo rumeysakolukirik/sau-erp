@@ -11,7 +11,7 @@ const MENU = [
   { to: '/irsaliyeler', label: 'İrsaliyeler' },
   { to: '/stok/depolar', label: 'Depolar' },
   { to: '/faturalar', label: 'Satış Faturaları', roles: ['MUHASEBE', 'SATIS', 'YONETICI'] },
-  { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
+  { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI', 'DEPO'] },
   { to: '/finans', label: 'Finans', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
   { to: '/raporlar', label: 'Raporlar', disabled: true },
   { to: '/tanimlar', label: 'Tanımlar' },

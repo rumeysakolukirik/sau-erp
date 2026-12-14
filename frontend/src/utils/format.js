@@ -54,3 +54,22 @@ export const INVOICE_STATUSES = {
 export const INVOICE_TYPES = { SATIS: 'Satış', IADE: 'İade', TEVKIFAT: 'Tevkifatlı', ISTISNA: 'İstisna', OZELMATRAH: 'Özel matrah' };
 export const DOCUMENT_KINDS = { E_INVOICE: 'e-Fatura', E_ARCHIVE: 'e-Arşiv', PAPER: 'Kâğıt' };
 export const PROFILES = { TEMELFATURA: 'Temel', TICARIFATURA: 'Ticari', EARSIVFATURA: 'e-Arşiv' };
+
+export const INBOX_STATUSES = {
+  NEW: 'Yeni',
+  IN_REVIEW: 'İncelemede',
+  PENDING_APPROVAL: 'Yönetici onayında',
+  ACCEPTED: 'Kabul edildi',
+  REJECTED: 'Reddedildi',
+  REGISTERED: 'Kayda alındı',
+};
+export const INBOX_SOURCES = { E_INVOICE: 'e-Fatura', EMAIL: 'E-posta', PAPER: 'Kâğıt' };
+export const CHECK_NAMES = {
+  PARTY_MATCH: 'Cari eşleşmesi',
+  DUPLICATE: 'Mükerrer kontrolü',
+  TOTALS: 'Toplamlar',
+  VAT_CALC: 'KDV hesabı',
+  DESPATCH_MATCH: 'İrsaliye eşleşmesi',
+  PRODUCT_MATCH: 'Ürün eşleşmesi',
+  DEADLINE: 'Yanıt süresi',
+};

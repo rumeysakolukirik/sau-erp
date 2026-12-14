@@ -21,6 +21,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     boolean existsByBarcode(String barcode);
 
+    java.util.Optional<Product> findFirstByCodeOrBarcode(String code, String barcode);
+
     boolean existsByBarcodeAndIdNot(String barcode, Long id);
 
     /** Stok çıkışında aynı ürün için eşzamanlı onayları sıraya sokar (negatif stok kontrolü, BR-14). */

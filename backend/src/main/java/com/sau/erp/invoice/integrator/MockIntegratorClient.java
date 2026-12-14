@@ -45,6 +45,12 @@ public class MockIntegratorClient implements IntegratorClient {
     }
 
     @Override
+    public SendResult sendApplicationResponse(UUID invoiceEttn, boolean accepted, String reason) {
+        log.info("MOCK entegratör: uygulama yanıtı {} ettn={} gerekçe={}", accepted ? "KABUL" : "RED", invoiceEttn, reason);
+        return new SendResult(true, UUID.randomUUID(), "1000", "Uygulama yanıtı iletildi");
+    }
+
+    @Override
     public boolean isDelivered(UUID envelopeId) {
         return envelopeId != null;
     }

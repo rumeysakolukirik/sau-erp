@@ -1,0 +1,49 @@
+package com.sau.erp.inbox.repository;
+
+import com.sau.erp.inbox.domain.InboxDocument;
+import com.sau.erp.inbox.domain.InboxSource;
+import com.sau.erp.inbox.domain.InboxStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+public interface InboxDocumentRepository extends JpaRepository<InboxDocument, Long> {
+
+    boolean existsByEttn(UUID ettn);
+
+    /** Aynı gönderenden aynı numaralı, reddedilmemiş başka belge (BR-12). */
+    @Query("""
+            select count(d) > 0 from InboxDocument d
+            where d.id <> :selfId and d.senderTaxId = :taxId and d.invoiceNo = :invoiceNo
+              and d.status <> com.sau.erp.inbox.domain.InboxStatus.REJECTED
+            """)
+    boolean existsDuplicate(@Param("selfId") long selfId, @Param("taxId") String taxId,
+                            @Param("invoiceNo") String invoiceNo);
+
+    @Query("""
+            select d from InboxDocument d
+            where d.status in :statuses and d.source in :sources
+              and (:assignedTo = 0 or d.assignedTo = :assignedTo)
+            """)
+    Page<InboxDocument> search(@Param("statuses") Collection<InboxStatus> statuses,
+                               @Param("sources") Collection<InboxSource> sources,
+                               @Param("assignedTo") long assignedTo,
+                               Pageable pageable);
+
+    /** Yanıt süresi dolmuş, hâlâ açık ticari faturalar (BR-11: kabul edilmiş sayılır). */
+    @Query("""
+            select d from InboxDocument d
+            where d.profile = 'TICARIFATURA' and d.responseDeadline < :today
+              and d.status in (com.sau.erp.inbox.domain.InboxStatus.NEW,
+                               com.sau.erp.inbox.domain.InboxStatus.IN_REVIEW,
+                               com.sau.erp.inbox.domain.InboxStatus.PENDING_APPROVAL)
+            """)
+    List<InboxDocument> findExpiredCommercial(@Param("today") LocalDate today);
+}

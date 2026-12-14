@@ -9,7 +9,7 @@ RUN mvn -B -q package -DskipTests
 # ---- run ----
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 1001 erp
+RUN useradd --system --uid 1001 erp && mkdir -p /data/files && chown erp /data/files
 COPY --from=build /app/target/erp-backend.jar app.jar
 USER erp
 EXPOSE 8080

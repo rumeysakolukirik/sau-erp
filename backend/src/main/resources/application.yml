@@ -35,6 +35,10 @@ management:
       probes:
         enabled: true
 
+spring.servlet.multipart:
+  max-file-size: 10MB
+  max-request-size: 11MB
+
 springdoc:
   api-docs:
     path: /api-docs
@@ -51,6 +55,10 @@ erp:
     mock:
       # Sahte GİB kayıtlı kullanıcı listesi: bu VKN'ler e-Fatura mükellefi kabul edilir (CAR-04)
       registered-tax-ids: 1234567890,9876543217,4567890128,2468135797,3692581472
+  storage:
+    # Yüklenen dosyaların klasörü (container'da kalıcı volume)
+    dir: ${ERP_STORAGE_DIR:${java.io.tmpdir}/erp-files}
+    max-bytes: 10485760
   integrator:
     mock:
       # Bu VKN/TCKN'lere gönderim sahte entegratörde hata verir (hata + yeniden gönderim senaryosu, FKS-07)
