@@ -28,9 +28,12 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
 export async function seed() {
-  const tk = await token('yonetici');
+  // Rol ayrımı: yönetici veri geçişi yapar ve onaylar; muhasebe kasa/banka, tahsilat, gelen fatura girer;
+  // satış faturayı taslak olarak hazırlar (bkz. İş Analiz rol matrisi).
+  const tokens = { yonetici: await token('yonetici'), muhasebe: await token('muhasebe'), satis: await token('satis') };
+  let as = 'yonetici';
   const call = async (label, method, path, body, { form } = {}) => {
-    const headers = { Authorization: `Bearer ${tk}`, Accept: 'application/json' };
+    const headers = { Authorization: `Bearer ${tokens[as]}`, Accept: 'application/json' };
     let payload;
     if (form) payload = form;
     else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
@@ -47,8 +50,10 @@ export async function seed() {
   };
 
   await call('Depo MERKEZ', 'POST', '/warehouses', { code: 'MERKEZ', name: 'Merkez Depo' });
+  as = 'muhasebe';
   await call('Kasa KASA-01', 'POST', '/treasury-accounts', { code: 'KASA-01', name: 'Merkez Kasa', accountType: 'CASH' });
   await call('Banka BANKA-01', 'POST', '/treasury-accounts', { code: 'BANKA-01', name: 'Ziraat Bankası Vadesiz', accountType: 'BANK', bankName: 'Ziraat Bankası', iban: iban(1) });
+  as = 'yonetici';
   await upload('Veri geçişi: cari kartlar', 'PARTY', '01-cari-kartlar.csv');
   await upload('Veri geçişi: ürün kartları', 'PRODUCT', '02-urun-kartlari.csv');
   await upload('Veri geçişi: cari açılış', 'PARTY_OPENING', '03-cari-acilis-bakiyeleri.csv');
@@ -79,6 +84,7 @@ export async function seed() {
     [m1, 1, [{ description: 'Kurulum ve eğitim hizmeti', quantity: 4, unitId: adet, unitPrice: 1250, vatRate: 20 }]],
     [m2, 0, [{ productId: u1?.id, quantity: 30 }]],
   ];
+  as = 'satis';
   for (const [p, ago, lines] of plan) {
     if (!p) continue;
     const inv = await call(`Fatura taslağı ${p.code}`, 'POST', '/invoices', {
@@ -86,6 +92,7 @@ export async function seed() {
     });
     if (inv) invoices.push(inv);
   }
+  as = 'muhasebe';
   for (const inv of invoices.slice(0, 4)) {
     await call(`Fatura onayı #${inv.id}`, 'POST', `/invoices/${inv.id}/approve`);
   }

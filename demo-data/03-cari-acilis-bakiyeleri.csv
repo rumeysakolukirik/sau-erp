@@ -1,7 +1,7 @@
 ﻿cari_kod;tarih;vade;borc;alacak;para_birimi;kur;aciklama
-M-001;31.12.2026;31.01.2027;18.450,00;;TRY;;2026 devir bakiyesi
-M-002;31.12.2026;15.02.2027;42.300,50;;TRY;;2026 devir bakiyesi
-M-003;31.12.2026;31.12.2026;9.800,00;;TRY;;Vadesi geçmiş devir
-M-006;31.12.2026;31.01.2027;2.500,00;;EUR;36,5000;EUR devir
-T-001;31.12.2026;28.02.2027;;27.600,00;TRY;;Tedarikçi devir
-T-002;31.12.2026;31.01.2027;;6.150,00;TRY;;Tedarikçi devir
+M-001;30.11.2026;31.01.2027;18.450,00;;TRY;;2026 devir bakiyesi
+M-002;30.11.2026;15.02.2027;42.300,50;;TRY;;2026 devir bakiyesi
+M-003;30.11.2026;31.10.2026;9.800,00;;TRY;;Vadesi geçmiş devir
+M-006;30.11.2026;31.01.2027;2.500,00;;EUR;36,5000;EUR devir
+T-001;30.11.2026;28.02.2027;;27.600,00;TRY;;Tedarikçi devir
+T-002;30.11.2026;31.01.2027;;6.150,00;TRY;;Tedarikçi devir
