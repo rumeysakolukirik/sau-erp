@@ -92,6 +92,7 @@ public class InvoiceLifecycleService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InvoiceLifecycleService(InvoiceRepository repository, InvoiceService invoiceService,
                                    InvoiceLineRepository lineRepository, InvoiceSeriesRepository seriesRepository,
@@ -102,7 +103,8 @@ public class InvoiceLifecycleService {
                                    WarehouseService warehouseService, StockService stockService,
                                    DespatchService despatchService, IntegratorClient integrator,
                                    ParameterService parameters, CurrentUserService currentUser, AuditService audit,
-                                   org.springframework.jdbc.core.JdbcTemplate jdbc) {
+                                   org.springframework.jdbc.core.JdbcTemplate jdbc,
+            com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.invoiceService = invoiceService;
         this.lineRepository = lineRepository;
@@ -121,6 +123,7 @@ public class InvoiceLifecycleService {
         this.currentUser = currentUser;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.metrics = metrics;
     }
 
     // ------------------------------------------------------------------ onay
@@ -229,6 +232,7 @@ public class InvoiceLifecycleService {
 
         String note = kind + " / " + profile + (notes.isEmpty() ? "" : " · " + String.join(" · ", notes));
         history(inv, InvoiceStatus.DRAFT, InvoiceStatus.APPROVED, note, userId);
+        metrics.invoiceApproved(kind.name(), inv.getInvoiceType().name(), payableTry);
         audit.record("INVOICE", id, "APPROVE", Map.of("status", "DRAFT"), Map.of("status", "APPROVED",
                 "invoiceNo", number, "documentKind", kind.name(), "payable", inv.getPayableAmount()), userId);
         log.info("Fatura onaylandı: {} {} {} cari={} tutar={} {}", number, kind, profile, party.getCode(),
@@ -252,6 +256,7 @@ public class InvoiceLifecycleService {
                 party.getEInvoiceAlias(), inv.getEttn(), xml);
         submission.complete(result.success(), result.envelopeId(), result.code(), result.message());
         submissionRepository.save(submission);
+        metrics.invoiceSent(result.success());
 
         Long userId = currentUser.currentUserId();
         InvoiceStatus from = inv.getStatus();
@@ -449,11 +454,6 @@ public class InvoiceLifecycleService {
     }
 
     private static String traceId() {
-        String id = RequestContext.requestId();
-        if (id == null) {
-            return null;
-        }
-        String compact = id.replace("-", "");
-        return compact.length() > 32 ? compact.substring(0, 32) : compact;
+        return RequestContext.traceOrRequestId();
     }
 }

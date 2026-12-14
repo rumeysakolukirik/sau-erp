@@ -29,11 +29,6 @@ public class AuditService {
     }
 
     private static String traceId() {
-        String id = RequestContext.requestId();
-        if (id == null) {
-            return null;
-        }
-        String compact = id.replace("-", "");
-        return compact.length() > 32 ? compact.substring(0, 32) : compact;
+        return RequestContext.traceOrRequestId();
     }
 }

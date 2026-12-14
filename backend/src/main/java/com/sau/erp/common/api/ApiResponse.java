@@ -10,17 +10,18 @@ import java.time.Instant;
  *
  * <pre>
  * { "success": true,  "data": {...}, "requestId": "...", "timestamp": "..." }
- * { "success": false, "error": {"code": "NOT_FOUND", "message": "..."}, "requestId": "...", "timestamp": "..." }
+ * { "success": false, "error": {"code": "NOT_FOUND", "message": "..."}, "requestId": "...", "traceId": "...", "timestamp": "..." }
  * </pre>
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record ApiResponse<T>(boolean success, T data, ApiError error, String requestId, Instant timestamp) {
+public record ApiResponse<T>(boolean success, T data, ApiError error, String requestId, String traceId,
+                             Instant timestamp) {
 
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(true, data, null, RequestContext.requestId(), Instant.now());
+        return new ApiResponse<>(true, data, null, RequestContext.requestId(), RequestContext.traceId(), Instant.now());
     }
 
     public static ApiResponse<Void> fail(ApiError error) {
-        return new ApiResponse<>(false, null, error, RequestContext.requestId(), Instant.now());
+        return new ApiResponse<>(false, null, error, RequestContext.requestId(), RequestContext.traceId(), Instant.now());
     }
 }

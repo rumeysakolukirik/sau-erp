@@ -1,0 +1,78 @@
+# Data Prepper boru hatları
+#   log-pipeline      : Kafka "erp-logs" (Log4j2 ECS JSON) → OpenSearch erp-logs-YYYY.MM.dd
+#   otel-trace-*      : OTel Collector'dan trace'ler → trace analytics indeksleri (+ servis haritası)
+#   metrics-pipeline  : OTel Collector'dan metrikler → OpenSearch erp-metrics-YYYY.MM.dd
+
+log-pipeline:
+  source:
+    kafka:
+      bootstrap_servers: ["kafka:9092"]
+      encryption:
+        type: none
+      topics:
+        - name: erp-logs
+          group_id: data-prepper-erp-logs
+          serde_format: json
+          auto_offset_reset: earliest
+  processor:
+    - add_entries:
+        entries:
+          - key: "event.dataset"
+            value: "erp-backend.log"
+  sink:
+    - opensearch:
+        hosts: ["http://opensearch:9200"]
+        insecure: true
+        index: "erp-logs-%{yyyy.MM.dd}"
+
+otel-trace-pipeline:
+  delay: "100"
+  source:
+    otel_trace_source:
+      ssl: false
+  buffer:
+    bounded_blocking:
+      buffer_size: 10240
+      batch_size: 160
+  sink:
+    - pipeline:
+        name: "raw-trace-pipeline"
+    - pipeline:
+        name: "service-map-pipeline"
+
+raw-trace-pipeline:
+  source:
+    pipeline:
+      name: "otel-trace-pipeline"
+  processor:
+    - otel_traces:
+  sink:
+    - opensearch:
+        hosts: ["http://opensearch:9200"]
+        insecure: true
+        index_type: trace-analytics-raw
+
+service-map-pipeline:
+  delay: "100"
+  source:
+    pipeline:
+      name: "otel-trace-pipeline"
+  processor:
+    - service_map:
+  sink:
+    - opensearch:
+        hosts: ["http://opensearch:9200"]
+        insecure: true
+        index_type: trace-analytics-service-map
+
+metrics-pipeline:
+  source:
+    otel_metrics_source:
+      ssl: false
+  processor:
+    - otel_metrics:
+  sink:
+    - opensearch:
+        hosts: ["http://opensearch:9200"]
+        insecure: true
+        index: "erp-metrics-%{yyyy.MM.dd}"

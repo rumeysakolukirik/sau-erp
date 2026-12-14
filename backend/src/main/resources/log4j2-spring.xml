@@ -1,28 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  dev / test profilleri : okunabilir düz metin
-  diğer profiller       : ECS formatında JSON (OpenSearch'e aktarım için standart format)
-  MDC alanları (requestId, ileride trace_id/span_id) JSON'da "labels" altında yer alır.
+  Profiller:
+    dev | test  : okunabilir düz metin (traceId ile)
+    kafka       : ECS JSON konsola + Kafka "erp-logs" konusuna (Data Prepper → OpenSearch)
+    diğerleri   : ECS JSON konsola
+  ECS alanları: @timestamp, log.level, message, service.name, trace.id, span.id, labels.requestId ...
+  trace.id / span.id Micrometer Tracing'in MDC'ye koyduğu traceId / spanId'dir; log ile trace eşleşir.
 -->
 <Configuration status="WARN">
+    <Properties>
+        <Property name="kafkaServers">${env:KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}</Property>
+    </Properties>
     <Appenders>
         <Console name="JsonConsole" target="SYSTEM_OUT">
             <JsonTemplateLayout eventTemplateUri="classpath:EcsLayout.json">
                 <EventTemplateAdditionalField key="service.name" value="erp-backend"/>
+                <EventTemplateAdditionalField key="trace.id" format="JSON" value='{"$resolver": "mdc", "key": "traceId"}'/>
+                <EventTemplateAdditionalField key="span.id" format="JSON" value='{"$resolver": "mdc", "key": "spanId"}'/>
             </JsonTemplateLayout>
         </Console>
         <Console name="PlainConsole" target="SYSTEM_OUT">
-            <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%X{requestId}] %logger{36} - %msg%n%throwable"/>
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%X{requestId}] [%X{traceId}] %logger{36} - %msg%n%throwable"/>
         </Console>
+        <SpringProfile name="kafka">
+            <Kafka name="Kafka" topic="erp-logs" syncSend="false" ignoreExceptions="true">
+                <JsonTemplateLayout eventTemplateUri="classpath:EcsLayout.json">
+                    <EventTemplateAdditionalField key="service.name" value="erp-backend"/>
+                    <EventTemplateAdditionalField key="trace.id" format="JSON" value='{"$resolver": "mdc", "key": "traceId"}'/>
+                    <EventTemplateAdditionalField key="span.id" format="JSON" value='{"$resolver": "mdc", "key": "spanId"}'/>
+                </JsonTemplateLayout>
+                <Property name="bootstrap.servers">${kafkaServers}</Property>
+                <Property name="max.block.ms">2000</Property>
+                <Property name="linger.ms">50</Property>
+                <Property name="client.id">erp-backend-logs</Property>
+            </Kafka>
+            <!-- Kafka'ya yazım uygulama iş parçacığını bekletmesin -->
+            <Async name="KafkaAsync" bufferSize="8192">
+                <AppenderRef ref="Kafka"/>
+            </Async>
+        </SpringProfile>
     </Appenders>
     <Loggers>
         <Logger name="com.sau.erp" level="INFO"/>
+        <!-- Kafka istemcisinin kendi logları Kafka'ya gönderilmez (sonsuz döngü) -->
+        <Logger name="org.apache.kafka" level="WARN" additivity="false">
+            <AppenderRef ref="JsonConsole"/>
+        </Logger>
         <SpringProfile name="dev | test">
             <Root level="INFO">
                 <AppenderRef ref="PlainConsole"/>
             </Root>
         </SpringProfile>
-        <SpringProfile name="!(dev | test)">
+        <SpringProfile name="kafka &amp; !(dev | test)">
+            <Root level="INFO">
+                <AppenderRef ref="JsonConsole"/>
+                <AppenderRef ref="KafkaAsync"/>
+            </Root>
+        </SpringProfile>
+        <SpringProfile name="!(dev | test | kafka)">
             <Root level="INFO">
                 <AppenderRef ref="JsonConsole"/>
             </Root>

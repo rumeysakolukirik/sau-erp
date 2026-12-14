@@ -66,13 +66,15 @@ public class InboxDecisionService {
     private final UnitOfMeasureRepository unitRepository;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InboxDecisionService(InboxDocumentRepository repository, InboxService inboxService,
                                 ApprovalWorkflow workflow, IntegratorClient integrator, PartyService partyService,
                                 ProductService productService, WarehouseService warehouseService,
                                 StockService stockService, InvoiceRepository invoiceRepository,
                                 UnitOfMeasureRepository unitRepository, CurrentUserService currentUser,
-                                AuditService audit) {
+                                AuditService audit,
+            com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.inboxService = inboxService;
         this.workflow = workflow;
@@ -85,6 +87,7 @@ public class InboxDecisionService {
         this.unitRepository = unitRepository;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.metrics = metrics;
     }
 
     public InboxDetailDto accept(Long id) {
@@ -103,6 +106,7 @@ public class InboxDecisionService {
         Long userId = currentUser.currentUserId();
         if (next == InboxStatus.PENDING_APPROVAL) {
             d.requestApproval(userId);
+            metrics.inboxDecided("pending_approval");
             audit.record("INBOX", id, "APPROVAL_REQUESTED", null, Map.of("amountTry", amountTry), userId);
             log.info("Gelen fatura yönetici onayına gönderildi: id={} tutar={} TL", id, amountTry);
             return inboxService.toDetail(d);
@@ -112,6 +116,7 @@ public class InboxDecisionService {
             respond(d, true, null);
         }
         d.decide(InboxStatus.ACCEPTED, null, userId);
+        metrics.inboxDecided("accepted");
         audit.record("INBOX", id, "ACCEPT", null, Map.of("amountTry", amountTry, "commercialResponse",
                 d.isCommercial() && !expired), userId);
         log.info("Gelen fatura kabul edildi: id={} gönderen={} no={}", id, d.getSenderTaxId(), d.getInvoiceNo());
@@ -129,6 +134,7 @@ public class InboxDecisionService {
         }
         Long userId = currentUser.currentUserId();
         d.decide(InboxStatus.REJECTED, reason.trim(), userId);
+        metrics.inboxDecided("rejected");
         audit.record("INBOX", id, "REJECT", null, Map.of("reason", reason), userId);
         log.info("Gelen fatura reddedildi: id={} gerekçe={}", id, reason);
         return inboxService.toDetail(d);

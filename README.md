@@ -54,6 +54,18 @@ Kullanıcılar OpenLDAP'ta (`infra/openldap/ldif/01-erp.ldif`), roller LDAP grup
 
 > Apple Silicon (M1/M2/M3) Mac'lerde OpenLDAP imajı yalnızca amd64 olduğu için emülasyonla çalışır; ilk açılış birkaç dakika sürebilir.
 
+### Gözlemlenebilirlik (loglar, trace'ler, metrikler → OpenSearch)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+```
+
+| Adres | Ne |
+|---|---|
+| http://localhost:5601 | OpenSearch Dashboards — Discover (`erp-logs-*`, `erp-metrics-*`), Observability → Trace analytics |
+
+Her API yanıtındaki `X-Trace-Id` (arayüzde hata mesajındaki "İz no") ile Dashboards'ta o isteğin logları ve trace'i bulunur.
+
 Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-teknik-analiz-dokumani.md#11-geliştirme-ortamı).
 
 ## Proje Yapısı
@@ -78,4 +90,5 @@ docker-compose.yml
 | S5 — Satış faturası, e-Fatura/e-Arşiv | ✅ |
 | S6 — Fatura kabul (gelen kutusu, onay akışı) | ✅ |
 | S7 — Finans (kasa, banka, tahsilat, ödeme, çek/senet, kapama, mutabakat) | ✅ |
-| S8 — Loglama → OpenSearch, OpenTelemetry | ⏳ sıradaki |
+| S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
+| S9 — Raporlar, mali müşavir aktarımı, veri geçişi | ⏳ sıradaki |

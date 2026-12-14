@@ -1,0 +1,29 @@
+{
+  "index_patterns": ["erp-logs-*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic_templates": [
+        { "labels_as_keyword": { "path_match": "labels.*", "mapping": { "type": "keyword" } } }
+      ],
+      "properties": {
+        "@timestamp":   { "type": "date" },
+        "log.level":    { "type": "keyword" },
+        "log.logger":   { "type": "keyword" },
+        "message":      { "type": "text" },
+        "service.name": { "type": "keyword" },
+        "trace.id":     { "type": "keyword" },
+        "span.id":      { "type": "keyword" },
+        "process.thread.name": { "type": "keyword" },
+        "error.type":   { "type": "keyword" },
+        "error.message": { "type": "text" },
+        "error.stack_trace": { "type": "text", "index": false },
+        "event.dataset": { "type": "keyword" }
+      }
+    }
+  },
+  "priority": 100
+}

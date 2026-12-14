@@ -46,10 +46,12 @@ public class StockService {
     private final ParameterService parameters;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public StockService(StockMovementRepository movementRepository, ProductRepository productRepository,
                         ProductService productService, WarehouseService warehouseService,
-                        ParameterService parameters, CurrentUserService currentUser, AuditService audit) {
+                        ParameterService parameters, CurrentUserService currentUser, AuditService audit,
+            com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.movementRepository = movementRepository;
         this.productRepository = productRepository;
         this.productService = productService;
@@ -57,6 +59,7 @@ public class StockService {
         this.parameters = parameters;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.metrics = metrics;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -165,6 +168,7 @@ public class StockService {
             }
             BigDecimal available = movementRepository.balance(p.getId(), warehouseId);
             if (available.compareTo(e.getValue()) < 0) {
+                metrics.stockShortage();
                 throw new BusinessException("Yetersiz stok: " + p.getCode() + " - " + p.getName()
                         + " depoda " + available.stripTrailingZeros().toPlainString() + " "
                         + p.getUnit().getCode() + " var, " + e.getValue().stripTrailingZeros().toPlainString()

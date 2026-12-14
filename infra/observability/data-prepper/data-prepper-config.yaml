@@ -1,0 +1,2 @@
+# Data Prepper sunucu ayarları (yerel geliştirme: TLS kapalı)
+ssl: false

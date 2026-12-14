@@ -59,6 +59,20 @@ jobs:
         if: failure()
         run: docker compose logs openldap keycloak
 
+  observability:
+    name: Gözlemlenebilirlik (log + trace → OpenSearch)
+    runs-on: ubuntu-latest
+    needs: [backend]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tüm sistemi gözlemlenebilirlik katmanıyla başlat
+        run: docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build backend opensearch-dashboards
+      - run: infra/ci/verify-observability.sh
+      - name: Hata olursa container loglarını göster
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.observability.yml logs --tail=150 backend data-prepper otel-collector kafka opensearch-init
+
   docker:
     name: Docker imajları
     runs-on: ubuntu-latest

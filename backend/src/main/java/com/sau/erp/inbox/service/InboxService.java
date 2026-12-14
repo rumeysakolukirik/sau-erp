@@ -58,11 +58,13 @@ public class InboxService {
     private final AppUserRepository userRepository;
     private final InvoiceRepository invoiceRepository;
     private final ApprovalWorkflow workflow;
+    private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InboxService(InboxDocumentRepository repository, InboxCheckService checkService, PartyService partyService,
                         ProductService productService, AttachmentService attachmentService,
                         AppUserRepository userRepository, InvoiceRepository invoiceRepository,
-                        ApprovalWorkflow workflow) {
+                        ApprovalWorkflow workflow,
+            com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.checkService = checkService;
         this.partyService = partyService;
@@ -71,6 +73,7 @@ public class InboxService {
         this.userRepository = userRepository;
         this.invoiceRepository = invoiceRepository;
         this.workflow = workflow;
+        this.metrics = metrics;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -180,6 +183,7 @@ public class InboxService {
         InboxDocument saved = repository.save(d);
         recheck(saved);
         saved.changeStatus(InboxStatus.IN_REVIEW);
+        metrics.inboxReceived(saved.getSource().name());
         log.info("Gelen kutusu: id={} kaynak={} gönderen={} no={} tutar={} {} senaryo={}", saved.getId(),
                 saved.getSource(), saved.getSenderTaxId(), saved.getInvoiceNo(), saved.getPayableAmount(),
                 saved.getCurrencyCode(), saved.getProfile());

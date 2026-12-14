@@ -1,13 +1,15 @@
 // Backend'in standart yanıt zarfını ({success, data, error, requestId}) çözen ince REST istemcisi.
 
 export class ApiError extends Error {
-  constructor({ code, message, details = [], status, requestId }) {
+  constructor({ code, message, details = [], status, requestId, traceId }) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.details = details;
     this.status = status;
     this.requestId = requestId;
+    // OpenSearch Dashboards'ta bu isteğin log ve trace kayıtlarını bulmak için
+    this.traceId = traceId;
   }
 }
 
@@ -20,7 +22,7 @@ export function unwrap(status, body) {
     code: `HTTP_${status}`,
     message: 'Sunucuya ulaşılamadı veya beklenmeyen bir yanıt alındı',
   };
-  throw new ApiError({ ...error, status, requestId: body?.requestId });
+  throw new ApiError({ ...error, status, requestId: body?.requestId, traceId: body?.traceId });
 }
 
 let auth = { getToken: null, onUnauthorized: null };

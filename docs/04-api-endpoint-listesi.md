@@ -3,6 +3,10 @@
 > Her sprintte güncellenir. Canlı ve tam liste: çalışan uygulamada `http://localhost:8080/swagger-ui`.
 > Yanıt formatı ve hata kodları: [Teknik Analiz §3](03-teknik-analiz-dokumani.md#3-api-standartları).
 
+## İzlenebilirlik başlıkları (S8)
+
+Her yanıt `X-Request-Id` ve `X-Trace-Id` başlıklarını taşır; gövdede `requestId` ve `traceId` alanları vardır. İstemci W3C `traceparent` başlığı gönderirse iz sürdürülür (aynı trace id döner). `traceId`, OpenSearch Dashboards'ta log (`trace.id`) ve trace (`traceId`) aramasında kullanılır.
+
 ## Kimlik doğrulama
 
 Tüm `/api/**` uç noktaları `Authorization: Bearer <Keycloak access token>` başlığı ister.
