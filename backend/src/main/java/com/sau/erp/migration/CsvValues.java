@@ -4,14 +4,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Locale;
 
 /** Eski sistem dosyalarındaki değerleri çözer: Türkçe ondalık (1.234,56), gg.aa.yyyy tarih, E/H. */
 final class CsvValues {
 
     private static final Locale TR = Locale.forLanguageTag("tr");
-    private static final DateTimeFormatter DOTTED = DateTimeFormatter.ofPattern("d.M.uuuu");
-    private static final DateTimeFormatter SLASHED = DateTimeFormatter.ofPattern("d/M/uuuu");
+    private static final DateTimeFormatter DOTTED = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter SLASHED = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private CsvValues() {
     }

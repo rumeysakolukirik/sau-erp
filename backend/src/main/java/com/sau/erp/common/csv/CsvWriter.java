@@ -17,7 +17,7 @@ public final class CsvWriter {
     private final StringBuilder sb = new StringBuilder("﻿");
 
     public CsvWriter row(Object... cells) {
-        return row(List.of(cells));
+        return row(java.util.Arrays.asList(cells));   // List.of null hücreleri kabul etmez
     }
 
     public CsvWriter row(List<?> cells) {

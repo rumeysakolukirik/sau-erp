@@ -35,7 +35,7 @@ class CsvTest {
 
     @Test
     void yazilan_dosya_geri_okunur() {
-        byte[] bytes = new CsvWriter().row("a", "b").row("x;y", "z").bytes();
-        assertThat(CsvReader.parse(bytes)).containsExactly(List.of("a", "b"), List.of("x;y", "z"));
+        byte[] bytes = new CsvWriter().row("a", "b").row("x;y", "z").row("boş", null).bytes();
+        assertThat(CsvReader.parse(bytes)).containsExactly(List.of("a", "b"), List.of("x;y", "z"), List.of("boş", ""));
     }
 }
