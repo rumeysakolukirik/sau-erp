@@ -1,0 +1,98 @@
+/**
+ * Ekran turu: gerçek tarayıcıyla Keycloak'tan giriş yapar, her ekranın tam sayfa görüntüsünü alır ve
+ * her ekranda konsol hatası, başarısız API isteği ve hata kutusu olup olmadığını raporlar.
+ * Çıktı: e2e/ekranlar/*.png ve e2e/ekranlar/RAPOR.md
+ */
+import { test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { log, seed } from './seed.mjs';
+
+const OUT = new URL('./ekranlar/', import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+const report = [];
+
+test('ekran turu', async ({ page }) => {
+  const data = await seed();
+  const api = (p) => `${process.env.API_URL ?? 'http://localhost:8080/api/v1'}${p}`;
+  void api;
+
+  let consoleErrors = [];
+  let failed = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
+  page.on('pageerror', (e) => consoleErrors.push(`JS hatası: ${e.message.slice(0, 300)}`));
+  page.on('response', (r) => {
+    if (r.url().includes('/api/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+
+  // Giriş (Keycloak)
+  await page.goto('/');
+  await page.waitForSelector('#username', { timeout: 60_000 });
+  await page.screenshot({ path: `${OUT}01-giris-keycloak.png` });
+  await page.fill('#username', 'yonetici');
+  await page.fill('#password', 'Sifre123!');
+  await page.click('#kc-login');
+  await page.waitForURL(/localhost:3000/, { timeout: 60_000 });
+  await page.waitForSelector('h1', { timeout: 60_000 });
+
+  const party = data.m1?.id;
+  const invoice = data.invoices[1]?.id ?? data.invoices[0]?.id;
+  const shot = async (file, path, title, after) => {
+    consoleErrors = [];
+    failed = [];
+    await page.goto(path);
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(600);
+    if (after) await after();
+    const alerts = await page.locator('.alert').allInnerTexts().catch(() => []);
+    const loading = await page.getByText('Yükleniyor…').count();
+    await page.screenshot({ path: `${OUT}${file}.png`, fullPage: true });
+    const issues = [...failed.map((f) => `API ${f}`), ...consoleErrors.map((c) => `konsol: ${c}`),
+      ...alerts.filter(Boolean).map((a) => `hata kutusu: ${a.replace(/\s+/g, ' ').slice(0, 200)}`),
+      ...(loading ? ['"Yükleniyor…" ekranda kaldı'] : [])];
+    report.push({ file, title, path, issues });
+  };
+
+  await shot('02-ana-sayfa-yonetici-panosu', '/', 'Yönetici panosu');
+  await shot('03-cari-liste', '/cari', 'Cari hesaplar');
+  if (party) await shot('04-cari-detay-ekstre', `/cari/${party}`, 'Cari detay, risk ve ekstre');
+  await shot('05-cari-yeni', '/cari/yeni', 'Yeni cari formu');
+  await shot('06-urunler', '/stok/urunler', 'Ürünler');
+  await shot('07-stok-durumu', '/stok/durum', 'Stok durumu');
+  await shot('08-depolar', '/stok/depolar', 'Depolar');
+  await shot('09-irsaliyeler', '/irsaliyeler', 'İrsaliyeler');
+  await shot('10-satis-faturalari', '/faturalar', 'Satış faturaları');
+  if (invoice) await shot('11-fatura-detay', `/faturalar/${invoice}`, 'Fatura detayı (e-Fatura/e-Arşiv, durum)');
+  await shot('12-fatura-yeni', '/faturalar/yeni', 'Yeni satış faturası');
+  await shot('13-gelen-faturalar', '/gelen-kutusu', 'Gelen faturalar (fatura kabul)');
+  const inboxLink = page.locator('a[href^="/gelen-kutusu/"]').filter({ hasText: /GLN/ }).first();
+  if (await inboxLink.count()) {
+    const href = await inboxLink.getAttribute('href');
+    await shot('14-gelen-fatura-detay', href, 'Gelen fatura: kontroller ve karar');
+  }
+  await shot('15-tahsilat-odeme', '/finans/fisler', 'Tahsilat / ödeme fişleri');
+  await shot('16-kasa-banka', '/finans/hesaplar', 'Kasa ve banka');
+  await shot('17-cek-senet', '/finans/cekler', 'Çek ve senet');
+  await shot('18-yaslandirma', '/finans/yaslandirma', 'Alacak yaşlandırma');
+  await shot('19-raporlar-satis', '/raporlar', 'Raporlar: satış');
+  await shot('20-raporlar-kdv', '/raporlar', 'Raporlar: KDV özeti', async () => {
+    await page.getByRole('button', { name: 'KDV özeti' }).click();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(400);
+  });
+  await shot('21-raporlar-efatura', '/raporlar', 'Raporlar: e-Fatura durumu', async () => {
+    await page.getByRole('button', { name: 'e-Fatura durumu' }).click();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(400);
+  });
+  await shot('22-veri-gecisi', '/veri-gecisi', 'Veri geçişi');
+  await shot('23-tanimlar', '/tanimlar', 'Tanımlar');
+});
+
+test.afterAll(() => {
+  const lines = ['# Ekran turu raporu', '', '## Demo verisi', '', ...log.map((l) => `- ${l}`), '', '## Ekranlar', '',
+    '| Görüntü | Ekran | Sorun |', '|---|---|---|'];
+  for (const r of report) {
+    lines.push(`| ${r.file}.png | ${r.title} (\`${r.path}\`) | ${r.issues.length ? r.issues.map((i) => i.replace(/\|/g, '/')).join('<br>') : '✅'} |`);
+  }
+  writeFileSync(`${OUT}RAPOR.md`, `${lines.join('\n')}\n`);
+});
