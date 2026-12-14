@@ -1,0 +1,348 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../../api/client.js';
+import DataState from '../../components/DataState.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useApi } from '../../hooks/useApi.js';
+import {
+  DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
+} from '../../utils/format.js';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function ReturnForm({ invoice, onDone }) {
+  const navigate = useNavigate();
+  const [qty, setQty] = useState({});
+  const [date, setDate] = useState(today());
+  const [message, setMessage] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const lines = Object.entries(qty)
+      .filter(([, q]) => Number(q) > 0)
+      .map(([originalLineId, q]) => ({ originalLineId: Number(originalLineId), quantity: Number(q) }));
+    try {
+      const ret = await api.post(`/invoices/${invoice.id}/returns`, { issueDate: date, lines });
+      navigate(`/faturalar/${ret.id}`);
+    } catch (err) {
+      setMessage([err.message, ...(err.details ?? []).map((d) => d.message)].join(' · '));
+    }
+  };
+
+  return (
+    <section className="card">
+      <div className="page-head">
+        <h2>İade faturası oluştur</h2>
+        <button type="button" className="link-button" onClick={onDone}>
+          Kapat
+        </button>
+      </div>
+      {message && <div className="alert">{message}</div>}
+      <form onSubmit={submit}>
+        <table>
+          <thead>
+            <tr>
+              <th>Kalem</th>
+              <th className="num">Faturadaki</th>
+              <th className="num">İade miktarı</th>
+            </tr>
+          </thead>
+          <tbody>
+            {invoice.lines.map((l) => (
+              <tr key={l.id}>
+                <td>{l.description}</td>
+                <td className="num">
+                  {formatQty(l.quantity)} {l.unitCode}
+                </td>
+                <td className="num">
+                  <input type="number" min="0" step="0.0001" value={qty[l.id] ?? ''} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="actions" style={{ marginTop: '.75rem' }}>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <button type="submit" className="primary">
+            İade taslağı oluştur
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+export default function InvoiceDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const [reload, setReload] = useState(0);
+  const [message, setMessage] = useState(null);
+  const [ubl, setUbl] = useState(null);
+  const [showReturn, setShowReturn] = useState(false);
+  const invoice = useApi(() => api.get(`/invoices/${id}`), [id, reload]);
+  const inv = invoice.data;
+
+  const drafter = hasRole('SATIS') || hasRole('MUHASEBE');
+  const approver = hasRole('MUHASEBE') || hasRole('YONETICI');
+
+  const run = async (path, { confirmText, body } = {}) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setMessage(null);
+    try {
+      await api.post(`/invoices/${id}/${path}`, body);
+      setReload((r) => r + 1);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Taslak silinsin mi?')) return;
+    try {
+      await api.delete(`/invoices/${id}`);
+      navigate('/faturalar');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  const reject = () => {
+    const reason = window.prompt('Ret gerekçesi');
+    if (reason) run('receiver-response', { body: { accepted: false, reason } });
+  };
+
+  const showUbl = async () => {
+    try {
+      setUbl(await api.getText(`/invoices/${id}/ubl`));
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  return (
+    <DataState {...invoice}>
+      {inv && (
+        <>
+          <div className="page-head">
+            <h1>
+              {inv.invoiceNo ?? 'Fatura taslağı'}{' '}
+              <span className={`badge inv-${inv.status.toLowerCase()}`}>{INVOICE_STATUSES[inv.status]}</span>
+            </h1>
+            <div className="actions">
+              <Link className="button" to="/faturalar">
+                ‹ Liste
+              </Link>
+              {inv.status === 'DRAFT' && drafter && inv.invoiceType !== 'IADE' && (
+                <Link className="button" to={`/faturalar/${id}/duzenle`}>
+                  Düzenle
+                </Link>
+              )}
+              {inv.status === 'DRAFT' && drafter && (
+                <button type="button" onClick={remove}>
+                  Sil
+                </button>
+              )}
+              {inv.status === 'DRAFT' && approver && (
+                <button type="button" className="primary" onClick={() => run('approve', {
+                  confirmText: 'Fatura onaylanacak: numara verilecek, stok ve cari hareketleri oluşacak. Devam edilsin mi?',
+                })}>
+                  Onayla
+                </button>
+              )}
+              {(inv.status === 'APPROVED' || inv.status === 'ERROR') && approver && (
+                <button type="button" className="primary" onClick={() => run('send')}>
+                  {inv.status === 'ERROR' ? 'Yeniden gönder' : 'Entegratöre gönder'}
+                </button>
+              )}
+              {inv.status === 'SENT' && (
+                <button type="button" onClick={() => run('refresh-status')}>
+                  Durumu sorgula
+                </button>
+              )}
+              {inv.status === 'DELIVERED' && inv.profile === 'TICARIFATURA' && approver && (
+                <>
+                  <button type="button" onClick={() => run('receiver-response', { body: { accepted: true } })}>
+                    Alıcı kabul etti
+                  </button>
+                  <button type="button" onClick={reject}>
+                    Alıcı reddetti
+                  </button>
+                </>
+              )}
+              {inv.ettn && (
+                <button type="button" onClick={showUbl}>
+                  UBL XML
+                </button>
+              )}
+              {['APPROVED', 'SENT', 'DELIVERED', 'ACCEPTED'].includes(inv.status) && inv.invoiceType !== 'IADE' && drafter && (
+                <button type="button" onClick={() => setShowReturn(true)}>
+                  İade oluştur
+                </button>
+              )}
+              {!['CANCELLED', 'REJECTED'].includes(inv.status) && approver && (
+                <button type="button" onClick={() => run(`cancel`, { confirmText: 'Fatura iptal edilecek; onaylıysa stok ve cari hareketleri ters kayıtla geri alınacak. Devam edilsin mi?' })}>
+                  İptal et
+                </button>
+              )}
+            </div>
+          </div>
+          {message && <div className="alert">{message}</div>}
+          {showReturn && <ReturnForm invoice={inv} onDone={() => setShowReturn(false)} />}
+
+          <div className="grid">
+            <section className="card">
+              <dl className="dl">
+                <dt>Müşteri</dt>
+                <dd>
+                  <Link to={`/cari/${inv.partyId}`}>{inv.partyCode}</Link> · {inv.partyName} ({inv.partyTaxId})
+                </dd>
+                <dt>Tip</dt>
+                <dd>{INVOICE_TYPES[inv.invoiceType]}</dd>
+                <dt>Belge / senaryo</dt>
+                <dd>
+                  {inv.documentKind
+                    ? `${DOCUMENT_KINDS[inv.documentKind]} · ${PROFILES[inv.profile]}`
+                    : `Onayda belirlenecek (cari ${inv.partyEInvoiceRegistered ? 'e-Fatura mükellefi' : 'mükellef görünmüyor'})`}
+                </dd>
+                <dt>Tarih / vade</dt>
+                <dd>
+                  {formatDate(inv.issueDate)} {inv.issueTime ?? ''} · vade {formatDate(inv.dueDate)}
+                </dd>
+                {inv.ettn && (
+                  <>
+                    <dt>ETTN</dt>
+                    <dd>
+                      <code>{inv.ettn}</code>
+                    </dd>
+                  </>
+                )}
+                {inv.originalInvoiceId && (
+                  <>
+                    <dt>İade edilen</dt>
+                    <dd>
+                      <Link to={`/faturalar/${inv.originalInvoiceId}`}>{inv.originalInvoiceNo}</Link>
+                    </dd>
+                  </>
+                )}
+                <dt>Depo</dt>
+                <dd>{inv.warehouseCode ?? '—'}</dd>
+                <dt>Not</dt>
+                <dd>{inv.notes ?? '—'}</dd>
+              </dl>
+            </section>
+            <section className="card">
+              <dl className="dl">
+                <dt>Mal/hizmet</dt>
+                <dd className="num">{formatMoney(inv.lineExtensionAmount)}</dd>
+                <dt>İskonto</dt>
+                <dd className="num">{formatMoney(inv.discountTotal)}</dd>
+                <dt>KDV matrahı</dt>
+                <dd className="num">{formatMoney(inv.taxExclusiveAmount)}</dd>
+                <dt>KDV</dt>
+                <dd className="num">{formatMoney(inv.vatTotal)}</dd>
+                {Number(inv.withholdingTotal) > 0 && (
+                  <>
+                    <dt>Tevkifat</dt>
+                    <dd className="num">−{formatMoney(inv.withholdingTotal)}</dd>
+                  </>
+                )}
+                <dt>
+                  <b>Ödenecek</b>
+                </dt>
+                <dd className="num">
+                  <b>
+                    {formatMoney(inv.payableAmount)} {inv.currencyCode}
+                  </b>
+                </dd>
+                {inv.currencyCode !== 'TRY' && (
+                  <>
+                    <dt>Kur</dt>
+                    <dd className="num">{inv.exchangeRate}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          </div>
+
+          <section className="card">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Kalem</th>
+                  <th className="num">Miktar</th>
+                  <th className="num">Birim fiyat</th>
+                  <th className="num">İsk. %</th>
+                  <th className="num">Tutar</th>
+                  <th className="num">KDV</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inv.lines.map((l) => (
+                  <tr key={l.id}>
+                    <td>{l.lineNo}</td>
+                    <td>
+                      {l.productCode && <Link to={`/stok/urunler/${l.productId}`}>{l.productCode}</Link>} {l.description}
+                      {l.despatchLineId && <span className="badge">İrsaliyeli</span>}
+                      {l.withholdingCode && <small className="muted"> · tevkifat {l.withholdingCode} %{Number(l.withholdingRate)}</small>}
+                      {l.exemptionCode && <small className="muted"> · istisna {l.exemptionCode}</small>}
+                    </td>
+                    <td className="num">
+                      {formatQty(l.quantity)} {l.unitCode}
+                    </td>
+                    <td className="num">{formatMoney(l.unitPrice)}</td>
+                    <td className="num">{Number(l.discountRate) ? Number(l.discountRate) : ''}</td>
+                    <td className="num">{formatMoney(l.lineAmount)}</td>
+                    <td className="num">
+                      %{Number(l.vatRate)} · {formatMoney(l.vatAmount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <div className="grid">
+            <section className="card">
+              <h2>Durum tarihçesi</h2>
+              {inv.history.length === 0 && <p className="muted">Henüz yok.</p>}
+              <ul className="timeline">
+                {inv.history.map((h, i) => (
+                  <li key={i}>
+                    <b>{INVOICE_STATUSES[h.toStatus]}</b> <small className="muted">{new Date(h.changedAt).toLocaleString('tr-TR')}</small>
+                    {h.note && <div className="muted">{h.note}</div>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="card">
+              <h2>Entegratör gönderimleri</h2>
+              {inv.submissions.length === 0 && <p className="muted">Henüz gönderilmedi.</p>}
+              <ul className="timeline">
+                {inv.submissions.map((s) => (
+                  <li key={s.attemptNo}>
+                    <b>Deneme {s.attemptNo}</b> · {s.status === 'SUCCESS' ? 'Başarılı' : 'Hata'} · {s.responseCode} {s.responseMessage}
+                    <div className="muted">{new Date(s.sentAt).toLocaleString('tr-TR')}</div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          {ubl && (
+            <section className="card">
+              <div className="page-head">
+                <h2>UBL-TR XML</h2>
+                <button type="button" className="link-button" onClick={() => setUbl(null)}>
+                  Kapat
+                </button>
+              </div>
+              <pre className="xml">{ubl}</pre>
+            </section>
+          )}
+        </>
+      )}
+    </DataState>
+  );
+}

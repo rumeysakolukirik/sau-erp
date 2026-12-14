@@ -92,3 +92,14 @@ tfoot th { border-top: 2px solid var(--border); }
 .status-approved { background: #e7f3ea; color: #1a6b34; }
 .status-invoiced { background: #e7eefb; color: var(--accent); }
 .status-cancelled { background: #eee; color: var(--muted); }
+
+.inv-draft { background: #fff4d6; color: #8a5a00; }
+.inv-approved, .inv-sent { background: #e7eefb; color: var(--accent); }
+.inv-delivered, .inv-accepted { background: #e7f3ea; color: #1a6b34; }
+.inv-error, .inv-rejected { background: var(--danger-bg); color: var(--danger); }
+.inv-cancelled { background: #eee; color: var(--muted); }
+.line-total { display: flex; flex-direction: column; align-items: flex-end; }
+.totals { max-width: 420px; margin-left: auto; }
+.timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.xml { max-height: 420px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 6px;
+  font-size: .8rem; white-space: pre-wrap; word-break: break-all; }

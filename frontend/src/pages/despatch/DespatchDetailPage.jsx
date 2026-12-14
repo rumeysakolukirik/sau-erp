@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -14,6 +14,18 @@ export default function DespatchDetailPage() {
   const despatch = useApi(() => api.get(`/despatches/${id}`), [id, reload]);
   const d = despatch.data;
   const isDepo = hasRole('DEPO');
+  const navigate = useNavigate();
+  const canInvoice = d && d.direction === 'OUT' && d.status === 'APPROVED' && (hasRole('SATIS') || hasRole('MUHASEBE'));
+
+  const toInvoice = async () => {
+    setMessage(null);
+    try {
+      const inv = await api.post('/invoices/from-despatches', { despatchIds: [Number(id)] });
+      navigate(`/faturalar/${inv.id}`);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
   const canEdit = d && d.status === 'DRAFT' && (isDepo || (hasRole('SATIS') && d.direction === 'OUT'));
 
   const run = async (action, confirmText) => {
@@ -44,6 +56,11 @@ export default function DespatchDetailPage() {
                 <Link className="button" to={`/irsaliyeler/${id}/duzenle`}>
                   Düzenle
                 </Link>
+              )}
+              {canInvoice && (
+                <button type="button" className="primary" onClick={toInvoice}>
+                  Faturaya aktar
+                </button>
               )}
               {isDepo && d.status === 'DRAFT' && (
                 <button type="button" className="primary" onClick={() => run('approve', 'İrsaliye onaylanacak ve stok hareketleri oluşacak. Devam edilsin mi?')}>

@@ -110,12 +110,22 @@ public class StockMovement {
         return m;
     }
 
+    /** Faturadan doğan hareket (irsaliyesiz satırlar, STK-06). signedQuantity: çıkış -, giriş +. */
+    public static StockMovement fromInvoice(Long productId, Long warehouseId, LocalDate date, MovementType type,
+                                            BigDecimal signedQuantity, Long invoiceLineId, String description,
+                                            Long userId) {
+        StockMovement m = new StockMovement(productId, warehouseId, date, type, signedQuantity, null, description, userId);
+        m.invoiceLineId = invoiceLineId;
+        return m;
+    }
+
     /** Bu hareketi tersine çeviren kayıt (iptal). */
     public StockMovement reversal(LocalDate date, String description, Long userId) {
         StockMovement m = new StockMovement(productId, warehouseId, date, MovementType.REVERSAL,
                 quantity.negate(), unitCost, description, userId);
         m.reversalOfId = id;
         m.despatchLineId = despatchLineId;
+        m.invoiceLineId = invoiceLineId;
         return m;
     }
 

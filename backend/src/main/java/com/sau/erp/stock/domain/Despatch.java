@@ -112,6 +112,18 @@ public class Despatch {
         this.updatedBy = userId;
     }
 
+    /** Tüm satırlar faturalandıysa INVOICED, değilse APPROVED (yalnızca onaylı/faturalı irsaliyede). */
+    public void refreshInvoicedStatus(Long userId) {
+        if (status != DespatchStatus.APPROVED && status != DespatchStatus.INVOICED) {
+            return;
+        }
+        boolean all = lines.stream().allMatch(l -> l.remainingQuantity().signum() == 0);
+        DespatchStatus next = all ? DespatchStatus.INVOICED : DespatchStatus.APPROVED;
+        if (next != status) {
+            changeStatus(next, userId);
+        }
+    }
+
     public void touch(Long userId) {
         this.updatedAt = Instant.now();
         this.updatedBy = userId;

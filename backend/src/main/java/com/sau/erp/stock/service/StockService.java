@@ -173,6 +173,38 @@ public class StockService {
         }
     }
 
+    /** Faturadan stok hareketi yazar (fatura onayı). Miktar kontrolü çağıran tarafta yapılır. */
+    @Transactional
+    public void recordInvoiceMovement(Long productId, Long warehouseId, java.time.LocalDate date, MovementType type,
+                                      BigDecimal signedQuantity, Long invoiceLineId, String description, Long userId) {
+        movementRepository.save(StockMovement.fromInvoice(productId, warehouseId, date, type, signedQuantity,
+                invoiceLineId, description, userId));
+    }
+
+    /**
+     * Fatura satırlarına bağlı stok hareketlerini ters kayıtla geri alır. Geri alma stoktan düşüyorsa
+     * (ör. iade faturasının iptali) önce yeterli stok kontrol edilir.
+     */
+    @Transactional
+    public int reverseInvoiceMovements(java.util.Collection<Long> invoiceLineIds, java.time.LocalDate date,
+                                       String description, Long userId) {
+        if (invoiceLineIds.isEmpty()) {
+            return 0;
+        }
+        List<StockMovement> originals = movementRepository.findByInvoiceLineIdInAndReversalOfIdIsNull(invoiceLineIds)
+                .stream().filter(m -> m.getMovementType() != MovementType.REVERSAL).toList();
+        Map<Long, Map<Long, BigDecimal>> outgoingByWarehouse = new java.util.HashMap<>();
+        for (StockMovement m : originals) {
+            if (m.getQuantity().signum() > 0) {
+                outgoingByWarehouse.computeIfAbsent(m.getWarehouseId(), w -> new LinkedHashMap<>())
+                        .merge(m.getProductId(), m.getQuantity(), BigDecimal::add);
+            }
+        }
+        outgoingByWarehouse.forEach((warehouseId, out) -> ensureAvailable(out, warehouseId));
+        originals.forEach(m -> movementRepository.save(m.reversal(date, description, userId)));
+        return originals.size();
+    }
+
     /** Hareket girilebilecek ürün: aktif ve stok takipli olmalı (STK-04). */
     private Product stockProduct(Long productId) {
         Product p = productService.requireActive(productId);

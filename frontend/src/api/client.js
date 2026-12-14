@@ -57,7 +57,25 @@ async function request(method, path, { params, body } = {}) {
   return unwrap(res.status, json);
 }
 
+/** JSON olmayan yanıtlar (ör. UBL XML) için: metni döner, hata durumunda ApiError fırlatır. */
+async function requestText(path) {
+  const headers = {};
+  if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
+  const res = await fetch(`/api/v1${path}`, { headers });
+  if (!res.ok) {
+    let json = null;
+    try {
+      json = await res.json();
+    } catch {
+      // yoksay
+    }
+    unwrap(res.status, json);
+  }
+  return res.text();
+}
+
 export const api = {
+  getText: (path) => requestText(path),
   get: (path, params) => request('GET', path, { params }),
   post: (path, body) => request('POST', path, { body }),
   put: (path, body) => request('PUT', path, { body }),

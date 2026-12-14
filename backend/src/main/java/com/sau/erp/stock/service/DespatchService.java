@@ -20,6 +20,8 @@ import com.sau.erp.stock.domain.Warehouse;
 import com.sau.erp.stock.dto.DespatchDetailDto;
 import com.sau.erp.stock.dto.DespatchRequest;
 import com.sau.erp.stock.dto.DespatchSummaryDto;
+import com.sau.erp.stock.dto.DespatchLineForInvoice;
+import com.sau.erp.stock.repository.DespatchLineRepository;
 import com.sau.erp.stock.repository.DespatchRepository;
 import com.sau.erp.stock.repository.StockMovementRepository;
 import com.sau.erp.user.service.CurrentUserService;
@@ -53,6 +55,7 @@ public class DespatchService {
     private static final String DRAFT_PREFIX = "TASLAK-";
 
     private final DespatchRepository repository;
+    private final DespatchLineRepository lineRepository;
     private final StockMovementRepository movementRepository;
     private final StockService stockService;
     private final ProductService productService;
@@ -61,11 +64,13 @@ public class DespatchService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
 
-    public DespatchService(DespatchRepository repository, StockMovementRepository movementRepository,
+    public DespatchService(DespatchRepository repository, DespatchLineRepository lineRepository,
+                           StockMovementRepository movementRepository,
                            StockService stockService, ProductService productService,
                            WarehouseService warehouseService, PartyService partyService,
                            CurrentUserService currentUser, AuditService audit) {
         this.repository = repository;
+        this.lineRepository = lineRepository;
         this.movementRepository = movementRepository;
         this.stockService = stockService;
         this.productService = productService;
@@ -213,6 +218,60 @@ public class DespatchService {
         audit.record("DESPATCH", id, "CANCEL", null, Map.of("status", "CANCELLED", "despatchNo", d.getDespatchNo()), userId);
         log.info("İrsaliye iptal edildi: {} {}", d.getDirection(), d.getDespatchNo());
         return toDetail(d);
+    }
+
+    // ------------------------------------------------------------------ fatura entegrasyonu (FKS-11, STK-06)
+
+    /**
+     * Faturaya aktarılacak irsaliye satırları. Yalnızca onaylı satış irsaliyeleri, aynı cariye ait olmalı;
+     * tamamen faturalanmış satırlar atlanır.
+     */
+    public List<DespatchLineForInvoice> linesForInvoicing(java.util.Collection<Long> despatchIds) {
+        if (despatchIds == null || despatchIds.isEmpty()) {
+            throw ValidationFailedException.of("despatchIds", "En az bir irsaliye seçilmelidir");
+        }
+        List<Despatch> despatches = repository.findAllById(despatchIds);
+        if (despatches.size() != new java.util.HashSet<>(despatchIds).size()) {
+            throw new NotFoundException("İrsaliye", despatchIds);
+        }
+        Long partyId = despatches.get(0).getPartyId();
+        List<DespatchLineForInvoice> result = new java.util.ArrayList<>();
+        for (Despatch d : despatches) {
+            if (d.getDirection() != DespatchDirection.OUT || d.getStatus() != DespatchStatus.APPROVED) {
+                throw new BusinessException("Yalnızca onaylı ve faturalanmamış satış irsaliyeleri faturaya aktarılabilir: "
+                        + d.getDespatchNo() + " (" + d.getStatus() + ")");
+            }
+            if (!d.getPartyId().equals(partyId)) {
+                throw new BusinessException("Seçilen irsaliyeler aynı cariye ait olmalıdır");
+            }
+            for (DespatchLine l : d.getLines()) {
+                if (l.remainingQuantity().signum() > 0) {
+                    result.add(new DespatchLineForInvoice(d.getId(), d.getDespatchNo(), d.getDespatchDate(),
+                            d.getPartyId(), d.getWarehouseId(), l.getId(), l.getProductId(), l.remainingQuantity()));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Fatura onayında (+) / iptalinde (-) irsaliye satırlarının faturalanan miktarını günceller. */
+    @Transactional
+    public void applyInvoiced(Map<Long, BigDecimal> deltaByDespatchLine) {
+        if (deltaByDespatchLine.isEmpty()) {
+            return;
+        }
+        Long userId = currentUser.currentUserId();
+        Set<Despatch> touched = new java.util.HashSet<>();
+        for (DespatchLine line : lineRepository.findWithDespatch(deltaByDespatchLine.keySet())) {
+            try {
+                line.addInvoiced(deltaByDespatchLine.get(line.getId()));
+            } catch (IllegalStateException e) {
+                throw new BusinessException("İrsaliye " + line.getDespatch().getDespatchNo() + " satır "
+                        + line.getLineNo() + ": faturalanan miktar irsaliye miktarını aşıyor");
+            }
+            touched.add(line.getDespatch());
+        }
+        touched.forEach(d -> d.refreshInvoicedStatus(userId));
     }
 
     // ------------------------------------------------------------------ yardımcılar

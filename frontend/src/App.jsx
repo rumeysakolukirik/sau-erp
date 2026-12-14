@@ -7,6 +7,9 @@ import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
 import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
+import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage.jsx';
+import InvoiceFormPage from './pages/invoices/InvoiceFormPage.jsx';
+import InvoiceListPage from './pages/invoices/InvoiceListPage.jsx';
 import DespatchFormPage from './pages/despatch/DespatchFormPage.jsx';
 import DespatchListPage from './pages/despatch/DespatchListPage.jsx';
 import ProductDetailPage from './pages/stock/ProductDetailPage.jsx';
@@ -32,6 +35,10 @@ export default function App() {
         <Route path="stok/depolar" element={<WarehousesPage />} />
         <Route path="stok/durum" element={<StockStatusPage />} />
         <Route path="stok/islemler" element={<StockOperationsPage />} />
+        <Route path="faturalar" element={<InvoiceListPage />} />
+        <Route path="faturalar/yeni" element={<InvoiceFormPage />} />
+        <Route path="faturalar/:id" element={<InvoiceDetailPage />} />
+        <Route path="faturalar/:id/duzenle" element={<InvoiceFormPage />} />
         <Route path="irsaliyeler" element={<DespatchListPage />} />
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
