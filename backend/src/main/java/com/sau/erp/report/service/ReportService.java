@@ -273,7 +273,7 @@ public class ReportService {
                 from payment y join party p on p.id = y.party_id
                 left join treasury_account a on a.id = y.treasury_account_id
                 where y.payment_date between ? and ? order by y.payment_date, y.payment_no
-                """, rs -> csv.row(rs.getString("payment_no"), rs.getObject("payment_date", LocalDate.class),
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> csv.row(rs.getString("payment_no"), rs.getObject("payment_date", LocalDate.class),
                 rs.getString("direction"), rs.getString("method"), rs.getString("status"), rs.getString("code"),
                 rs.getString("name"), rs.getString("account"), rs.getString("currency_code"), rs.getBigDecimal("amount"),
                 r2(rs.getBigDecimal("amount").multiply(rs.getBigDecimal("exchange_rate"))), rs.getString("description")),
@@ -290,7 +290,7 @@ public class ReportService {
                 group by p.id, p.code, p.title, p.first_name, p.last_name, p.tax_id, p.party_role
                 having coalesce(sum(t.debit_try - t.credit_try), 0) <> 0
                 order by p.code
-                """, rs -> csv.row(rs.getString("code"), rs.getString("name"), rs.getString("tax_id"),
+                """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> csv.row(rs.getString("code"), rs.getString("name"), rs.getString("tax_id"),
                 rs.getString("party_role"), rs.getBigDecimal("debit"), rs.getBigDecimal("credit"),
                 rs.getBigDecimal("debit").subtract(rs.getBigDecimal("credit"))), asOf);
         return csv.bytes();
