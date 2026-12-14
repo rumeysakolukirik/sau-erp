@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
 import { formatDate, formatMoney, LEGAL_TYPES, PARTY_ROLES, TXN_SOURCES } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -215,6 +216,10 @@ export default function PartyDetailPage() {
             <section className="card">
               <h2>Bakiye ve risk (TL)</h2>
               <dl className="dl">
+                <dt>Vadesi geçmiş</dt>
+                <dd className={Number(p.balance.overdue) > 0 ? 'debt' : ''}>{formatMoney(p.balance.overdue)}</dd>
+                <dt>Çek/senet riski</dt>
+                <dd>{formatMoney(p.balance.chequeRisk)}</dd>
                 <dt>Bakiye</dt>
                 <dd className={Number(p.balance.balance) > 0 ? 'debt' : ''}>
                   {formatMoney(p.balance.balance)} {Number(p.balance.balance) > 0 ? '(borçlu)' : Number(p.balance.balance) < 0 ? '(alacaklı)' : ''}
@@ -256,6 +261,7 @@ export default function PartyDetailPage() {
             </section>
           </div>
 
+          {(finance || hasRole('SATIS')) && <PartyFinancePanel party={p} onChange={reload} />}
           {editor && (finance || p.partyRole !== 'SUPPLIER') && <Statement partyId={id} reloadKey={reloadKey} />}
           {finance && p.active && <ManualTransactionForm partyId={id} onSaved={reload} />}
         </>

@@ -110,6 +110,61 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 }
 ```
 
+## Finans — kasa, banka, tahsilat, ödeme, çek/senet (S7)
+
+Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi ve açık faturalar SATIS'a da açık.
+
+| Metot | Endpoint | Parametreler | Açıklama |
+|---|---|---|---|
+| GET | `/api/v1/treasury-accounts` | — | Kasa ve banka hesapları, güncel bakiyeleriyle |
+| POST / PUT | `/api/v1/treasury-accounts` · `/{id}` | gövde: `code`, `name`, `accountType` (`CASH`\|`BANK`), `currencyCode`, `bankName`, `branchName`, `iban` | Hesap; bankada IBAN (mod 97) doğrulanır ve tekildir |
+| POST | `/api/v1/treasury-accounts/{id}/deactivate` · `/activate` | — | Bakiyesi sıfır olmayan hesap pasife alınamaz |
+| GET | `/api/v1/treasury-accounts/{id}/statement` | `from`, `to` | Ekstre: devreden, hareketler, yürüyen bakiye (FIN-09) |
+| POST | `/api/v1/treasury-accounts/{id}/movements` | gövde: `movementType` (`EXPENSE`\|`INCOME`\|`OPENING`), `movementDate`, `amount`, `description` | Masraf / gelir / açılış. Kasa eksiye düşemez → `422` |
+| POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount` | Virman (aynı para birimi) |
+| GET | `/api/v1/payments` | `direction`, `status`, `partyId`, `page`, `size` | Tahsilat ve ödeme fişleri |
+| GET | `/api/v1/payments/{id}` | — | Fiş, kapamalar, kapanmamış tutar |
+| POST | `/api/v1/payments` | gövde: `PaymentRequest` | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
+| POST | `/api/v1/payments/{id}/allocations` | gövde: `allocations[]` veya `auto: true` | Kalan tutarı faturalara kapat |
+| DELETE | `/api/v1/payments/{id}/allocations/{allocationId}` | — | Kapamayı kaldır |
+| POST | `/api/v1/payments/{id}/cancel` | `reason` | İptal: kapamalar kalkar, cari ve kasa/banka ters kaydı, çek/senet geri alınır |
+| GET | `/api/v1/parties/{id}/open-invoices` | `direction` (`COLLECTION`\|`PAYMENT`) | Kapanmamış faturalar, en eski vade önce (FIN-05) |
+| GET | `/api/v1/finance/aging` | `direction`, `asOf` | Yaşlandırma: vadesi gelmemiş, 1–30, 31–60, 61–90, 90+ (RAP-03) |
+| GET | `/api/v1/cheques` | `direction` (`RECEIVED`\|`ISSUED`), `status`, `dueBefore`, `partyId` | Portföy ve vade listesi |
+| POST | `/api/v1/cheques/{id}/deposit` · `/collect` · `/bounce` · `/return` · `/pay` | gövde: `accountId`, `date`, `note` | Bankaya ver · tahsil (kasa/banka girişi) · karşılıksız (cari yeniden borçlanır) · müşteriye iade · kendi çekimizi öde |
+| GET / POST | `/api/v1/parties/{id}/reconciliations` | gövde: `periodEnd` | Mutabakat listesi / dönem sonu bakiyesiyle gönder (CAR-09) |
+| POST | `/api/v1/reconciliations/{id}/respond` | gövde: `confirmed`, `counterpartyBalance`, `note` | Karşı tarafın onayı / itirazı |
+
+**Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı aşamaz; fatura satırı kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
+
+**Örnek istek:** `POST /api/v1/payments` (çekle tahsilat, en eski vadeden otomatik kapama)
+
+```json
+{
+  "direction": "COLLECTION",
+  "method": "CHEQUE",
+  "partyId": 12,
+  "paymentDate": "2027-03-15",
+  "amount": 500.00,
+  "document": { "serialNo": "A-102938", "bankName": "Ziraat", "dueDate": "2027-04-30" },
+  "autoAllocate": true
+}
+```
+
+**Örnek yanıt (kısaltılmış):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 7, "paymentNo": "THS2027000000007", "direction": "COLLECTION", "method": "CHEQUE", "status": "POSTED",
+    "amount": 500.00, "chequeId": 3, "chequeSerialNo": "A-102938",
+    "allocatedAmount": 500.00, "unallocatedAmount": 0.00,
+    "allocations": [ { "invoiceNo": "EAR2027000000011", "amount": 360.00 }, { "invoiceNo": "EAR2027000000014", "amount": 140.00 } ]
+  }
+}
+```
+
 ## Gelen faturalar — `/api/v1/inbox` (S6)
 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |

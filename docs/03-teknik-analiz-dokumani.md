@@ -104,7 +104,7 @@ com.sau.erp
 ├── invoice          Satış faturası, tutar hesabı, numara serisi, UBL-TR, mock entegratör, iade (S5)
 ├── inbox            Gelen kutusu, UBL okuma, kontroller, onay akışı, alış faturası (S6)
 ├── attachment       Dosya yükleme / indirme
-├── finance          Kasa, banka, tahsilat, çek (S7)
+├── finance          Kasa/banka, tahsilat/ödeme, fatura kapama, çek/senet, yaşlandırma, mutabakat (S7)
 ├── report           Raporlar, aktarım (S9)
 └── migration        Veri geçişi (S9)
 ```

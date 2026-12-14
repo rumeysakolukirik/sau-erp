@@ -370,6 +370,11 @@ public class InvoiceLifecycleService {
     // ------------------------------------------------------------------ yardımcılar
 
     private void reverse(Invoice inv, String description, Long userId) {
+        Integer allocations = jdbc.queryForObject("select count(*) from payment_allocation where invoice_id = ?",
+                Integer.class, inv.getId());
+        if (allocations != null && allocations > 0) {
+            throw new BusinessException("Faturaya tahsilat/ödeme kapatılmış; önce kapamayı kaldırın (BR-10)");
+        }
         LocalDate today = LocalDate.now(TR);
         List<Long> lineIds = inv.getLines().stream().map(InvoiceLine::getId).toList();
         int stock = stockService.reverseInvoiceMovements(lineIds, today, description, userId);
