@@ -8,7 +8,7 @@ Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşi
 |---|---|
 | Backend | Java 21, Spring Boot 3, Spring Data JPA, Flyway, Log4j2 |
 | Web | React (Vite), React Router |
-| Mobil | React Native (Expo) |
+| Mobil | React Native (Expo SDK 58) — [mobile/README.md](mobile/README.md) |
 | Veritabanı | PostgreSQL 16 |
 | Kimlik | Keycloak + OpenLDAP (SSO, 2FA, rol bazlı yetki) |
 | İş akışı | jBPM |
@@ -73,6 +73,7 @@ Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-tekni
 ```
 backend/    Spring Boot API (Java 21, Maven)
 frontend/   React (Vite)
+mobile/     React Native (Expo)
 docs/       Analiz dokümanları
 docker-compose.yml
 .github/workflows/ci.yml
@@ -91,4 +92,5 @@ docker-compose.yml
 | S6 — Fatura kabul (gelen kutusu, onay akışı) | ✅ |
 | S7 — Finans (kasa, banka, tahsilat, ödeme, çek/senet, kapama, mutabakat) | ✅ |
 | S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
+| S10 — Mobil uygulama (React Native) | ✅ |
 | S9 — Raporlar, mali müşavir aktarımı, veri geçişi | ⏳ sıradaki |

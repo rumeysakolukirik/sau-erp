@@ -55,7 +55,9 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      KC_HOSTNAME: http://localhost:8180  # Token'lardaki "iss"; backend bunu doğrular
+      # Token'lardaki "iss"; backend bunu doğrular. Gerçek telefonla denemek için .env'de
+      # KEYCLOAK_PUBLIC_URL=http://<bilgisayarın-ağ-IP'si>:8180 verin (mobile/.env ile aynı).
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
     ports:
@@ -79,7 +81,7 @@ services:
       DB_USER: ${DB_USER:-erp}
       DB_PASSWORD: ${DB_PASSWORD:-erp}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
-      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/erp
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/erp
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/erp/protocol/openid-connect/certs
       ERP_STORAGE_DIR: /data/files
       TZ: Europe/Istanbul

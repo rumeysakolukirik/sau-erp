@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "SAÜ ERP",
+    "slug": "sau-erp",
+    "scheme": "erp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "tr.edu.sau.erp",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Ürün barkodunu okutmak için kamera kullanılır."
+      }
+    },
+    "android": {
+      "package": "tr.edu.sau.erp",
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      ["expo-camera", { "cameraPermission": "Ürün barkodunu okutmak için kamera kullanılır." }]
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:8080",
+      "keycloakUrl": "http://localhost:8180",
+      "keycloakRealm": "erp",
+      "keycloakClientId": "erp-mobile"
+    }
+  }
+}

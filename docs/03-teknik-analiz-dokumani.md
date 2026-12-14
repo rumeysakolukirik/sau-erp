@@ -58,7 +58,7 @@ flowchart LR
 | İş akışı | Durum makinesi (`ApprovalWorkflow`; jBPM'e geçilebilir) | S6 | ✅ |
 | Loglama | Log4j2 (ECS JSON) → Kafka → Data Prepper → OpenSearch | S8 | ✅ |
 | İzleme | Micrometer Tracing (OpenTelemetry) + OTLP metrik → OTel Collector → Data Prepper → OpenSearch | S8 | ✅ |
-| Mobil | React Native (Expo) | S10 | ⏳ |
+| Mobil | React Native (Expo SDK 58), React Navigation 7 | S10 | ✅ |
 | CI | GitHub Actions | S1 | ✅ |
 
 ## 2. Backend Mimarisi
@@ -200,7 +200,7 @@ frontend/src
 - **Routing:** React Router 6; modül başına üst rota (`/cari`, `/stok`, `/fatura`…).
 - **State:** Oturum ve kullanıcı bilgisi Context API'de; sayfa verisi bileşen içinde (`useApi`). Redux gerekmez.
 - **API:** Yalnızca `api/client.js` üzerinden. Geliştirmede Vite proxy, container'da nginx `/api` → `backend:8080` yönlendirmesi yapar; tarayıcı tek origin gördüğü için CORS gerekmez.
-- **Mobil (S10):** `api/client.js` mantığı ve ekran akışları React Native'e taşınır; aynı REST uç noktaları ve aynı Keycloak istemcisi (PKCE) kullanılır.
+- **Mobil (S10):** `mobile/` — Expo SDK 58 + React Navigation 7. Aynı REST uç noktaları ve yanıt sözleşmesi; Keycloak `erp-mobile` istemcisiyle PKCE (sistem tarayıcısı, 2FA dahil), refresh token güvenli depoda. Ekranlar: ana sayfa (bekleyen işler), cari + tahsilat, ürün/stok + barkod okutma (kamera), satış faturaları, gelen fatura kabul/ret/yönetici onayı. Rol kuralları web ile aynı. Telefonla denemek için Keycloak'ın genel adresi `KEYCLOAK_PUBLIC_URL` ile ayarlanır (token `iss` değeri hem web hem mobilde aynı olmalı). Ayrıntı: `mobile/README.md`.
 
 ## 5. Güvenlik (S2)
 
