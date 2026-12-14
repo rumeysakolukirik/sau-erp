@@ -19,13 +19,13 @@ public enum MigrationEntity {
             List.of("U-001", "A4 Fotokopi Kağıdı", "MAL", "ADET", "20", "8690000000017", "95,50", "120,00", "TRY", "E", "50")),
     PARTY_OPENING("Cari açılış bakiyeleri", "Net bakiye (TL) = Σ borç×kur − Σ alacak×kur",
             List.of("cari_kod*", "tarih*", "vade", "borc", "alacak", "para_birimi", "kur", "aciklama"),
-            List.of("M-001", "31.12.2026", "31.01.2027", "15000,00", "", "TRY", "1", "Eski sistem devir bakiyesi")),
+            List.of("M-001", "30.11.2026", "31.01.2027", "15000,00", "", "TRY", "1", "Eski sistem devir bakiyesi")),
     STOCK_OPENING("Stok açılış miktarları", "Toplam miktar",
             List.of("urun_kod*", "depo_kod*", "tarih*", "miktar*", "birim_maliyet"),
-            List.of("U-001", "MERKEZ", "31.12.2026", "250", "95,50")),
+            List.of("U-001", "MERKEZ", "30.11.2026", "250", "95,50")),
     TREASURY_OPENING("Kasa/banka açılış bakiyeleri", "Toplam tutar (eksi = borçlu banka hesabı)",
             List.of("hesap_kod*", "tarih*", "tutar*", "aciklama"),
-            List.of("KASA-01", "31.12.2026", "12500,00", "Devir"));
+            List.of("KASA-01", "30.11.2026", "12500,00", "Devir"));
 
     private final String label;
     private final String controlTotal;

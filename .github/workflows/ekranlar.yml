@@ -1,0 +1,67 @@
+# Ekran turu: tüm sistemi ayağa kaldırır, demo verisini yükler, gerçek tarayıcıyla (Playwright)
+# her ekranın görüntüsünü alır; konsol hatası, başarısız API isteği ve hata kutularını raporlar.
+# Görüntüler "ekran-goruntuleri" artifact'inde, rapor iş özetinde.
+name: Ekran turu
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'e2e/**'
+      - 'demo-data/**'
+      - '.github/workflows/ekranlar.yml'
+
+jobs:
+  screenshots:
+    name: Ekran görüntüleri (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build frontend
+      - name: Servisler bekleniyor
+        run: |
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:8080/actuator/health/readiness > /dev/null \
+              && curl -sf http://localhost:8180/realms/erp/.well-known/openid-configuration > /dev/null \
+              && curl -sf http://localhost:3000/ > /dev/null && exit 0
+            sleep 5
+          done
+          echo "Servisler hazır olmadı"; exit 1
+      - name: Yalnızca bu turda 2FA'yı kapat (TOTP kurulumu otomatik turda yapılamaz)
+        run: |
+          ADMIN=$(curl -s -X POST http://localhost:8180/realms/master/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
+            | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+          MFA=$(curl -s -H "Authorization: Bearer $ADMIN" http://localhost:8180/admin/realms/erp/roles/MFA_REQUIRED)
+          for ROLE in YONETICI MUHASEBE; do
+            curl -s -o /dev/null -w "$ROLE: %{http_code}\n" -X DELETE -H "Authorization: Bearer $ADMIN" \
+              -H 'Content-Type: application/json' -d "[$MFA]" \
+              "http://localhost:8180/admin/realms/erp/roles/$ROLE/composites"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Ekran turu
+        working-directory: e2e
+        run: npx playwright test
+      - name: Rapor
+        if: always()
+        run: cat e2e/ekranlar/RAPOR.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-goruntuleri
+          path: |
+            e2e/ekranlar/
+            e2e/test-results/
+          if-no-files-found: ignore
+      - name: Hata olursa loglar
+        if: failure()
+        run: docker compose logs --tail=120 backend keycloak frontend

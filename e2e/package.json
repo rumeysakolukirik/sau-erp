@@ -1,0 +1,11 @@
+{
+  "name": "erp-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ekranlar": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
