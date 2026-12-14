@@ -63,16 +63,19 @@ public class PartyService {
     private final EInvoiceRegistryClient eInvoiceRegistry;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public PartyService(PartyRepository partyRepository, PartyTransactionRepository transactionRepository,
                         CurrencyRepository currencyRepository, EInvoiceRegistryClient eInvoiceRegistry,
-                        CurrentUserService currentUser, AuditService audit) {
+                        CurrentUserService currentUser, AuditService audit,
+                        org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.partyRepository = partyRepository;
         this.transactionRepository = transactionRepository;
         this.currencyRepository = currencyRepository;
         this.eInvoiceRegistry = eInvoiceRegistry;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.jdbc = jdbc;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -121,13 +124,12 @@ public class PartyService {
     }
 
     /**
-     * Risk kontrolü (BR-16, CAR-07). Satış faturası onayında (S5) çağrılır.
-     * Not: portföydeki vadesi gelmemiş müşteri çekleri S7'de hesaba katılacak.
+     * Risk kontrolü (BR-16, CAR-07): bakiye + vadesi gelmemiş müşteri çekleri. Satış faturası onayında çağrılır.
      */
     public BalanceDto riskAfter(Long partyId, BigDecimal additionalAmountTry) {
         Party party = find(partyId);
         BigDecimal balance = transactionRepository.balanceTry(partyId).add(additionalAmountTry);
-        return toBalance(party.getRiskLimit(), balance);
+        return toBalance(party.getRiskLimit(), balance, chequeRiskTry(partyId), overdueTry(partyId));
     }
 
     /**
@@ -159,6 +161,47 @@ public class PartyService {
     }
 
     // ------------------------------------------------------------------ belge hareketleri
+
+    /** Tahsilat/ödeme için cari: aktif olmalı (BR-15). */
+    public Party requireActive(Long id) {
+        Party party = find(id);
+        if (!party.isActive()) {
+            throw new BusinessException("Pasif cariye işlem yapılamaz: " + party.getCode() + " (BR-15)");
+        }
+        return party;
+    }
+
+    /** Tahsilat (alacak) veya ödeme (borç) cari hareketi. */
+    @Transactional
+    public void postPayment(Long partyId, Long paymentId, LocalDate date,
+                            com.sau.erp.party.domain.TransactionSource source, String description,
+                            BigDecimal debit, BigDecimal credit, String currency, BigDecimal rate, Long userId) {
+        transactionRepository.save(PartyTransaction.forPayment(partyId, paymentId, date, source, description,
+                debit, credit, currency, rate, userId));
+    }
+
+    /** İptal edilen tahsilat/ödemenin cari hareketlerini ters kayıtla geri alır. */
+    @Transactional
+    public int reversePayment(Long paymentId, LocalDate date, String description, Long userId) {
+        var originals = transactionRepository.findByPaymentIdAndSourceTypeNot(paymentId,
+                com.sau.erp.party.domain.TransactionSource.REVERSAL);
+        originals.forEach(t -> transactionRepository.save(t.reversal(date, description, userId)));
+        return originals.size();
+    }
+
+    /** Çekten doğan cari hareket (karşılıksız çek). */
+    @Transactional
+    public void postCheque(Long partyId, Long chequeId, LocalDate date, String description, BigDecimal debit,
+                           BigDecimal credit, String currency, Long userId) {
+        transactionRepository.save(PartyTransaction.forCheque(partyId, chequeId, date, description, debit, credit,
+                currency, BigDecimal.ONE, userId));
+    }
+
+    /** Belirli tarih itibarıyla TL bakiye (mutabakat). */
+    public BigDecimal balanceAsOf(Long partyId, LocalDate asOf) {
+        find(partyId);
+        return transactionRepository.balanceTryAsOf(partyId, asOf);
+    }
 
     /** Fatura onayında cari hareket yazar (satış → borç, iade → alacak). */
     @Transactional
@@ -306,15 +349,44 @@ public class PartyService {
     private BalanceDto balanceOf(Party party) {
         return party.getId() == null
                 ? toBalance(party.getRiskLimit(), BigDecimal.ZERO)
-                : toBalance(party.getRiskLimit(), transactionRepository.balanceTry(party.getId()));
+                : toBalance(party.getRiskLimit(), transactionRepository.balanceTry(party.getId()),
+                chequeRiskTry(party.getId()), overdueTry(party.getId()));
     }
 
     /** Bakiye ve risk limitinden kullanılabilir riski hesaplar (BR-16). */
     public static BalanceDto toBalance(BigDecimal riskLimit, BigDecimal balance) {
-        BigDecimal exposure = balance.max(BigDecimal.ZERO);
+        return toBalance(riskLimit, balance, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public static BalanceDto toBalance(BigDecimal riskLimit, BigDecimal balance, BigDecimal chequeRisk,
+                                       BigDecimal overdue) {
+        BigDecimal exposure = balance.max(BigDecimal.ZERO).add(chequeRisk);
         BigDecimal available = riskLimit == null ? null : riskLimit.subtract(exposure);
         boolean exceeded = available != null && available.signum() < 0;
-        return new BalanceDto(balance, riskLimit, available, exceeded);
+        return new BalanceDto(balance, overdue, chequeRisk, riskLimit, available, exceeded);
+    }
+
+    /** Vadesi geçmiş açık satış faturaları (TL; kapama düşülmüş). */
+    private BigDecimal overdueTry(Long partyId) {
+        BigDecimal v = jdbc.queryForObject("""
+                select coalesce(sum((i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate), 0)
+                from invoice i
+                left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a
+                       on a.invoice_id = i.id
+                where i.party_id = ? and i.direction = 'SALES' and i.invoice_type <> 'IADE'
+                  and i.status in ('APPROVED','SENT','DELIVERED','ACCEPTED','ERROR') and i.due_date < current_date
+                """, BigDecimal.class, partyId);
+        return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    /** Carinin verdiği, henüz tahsil edilmemiş ve vadesi geçmemiş çek/senetler (TL). */
+    private BigDecimal chequeRiskTry(Long partyId) {
+        BigDecimal v = jdbc.queryForObject("""
+                select coalesce(sum(c.amount), 0) from cheque c
+                where c.party_id = ? and c.direction = 'RECEIVED'
+                  and c.status in ('PORTFOLIO','IN_BANK','ENDORSED') and c.due_date >= current_date
+                """, BigDecimal.class, partyId);
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     /** Satış rolü (yönetici/muhasebe değilse) yalnızca müşteri kartı yönetebilir. */

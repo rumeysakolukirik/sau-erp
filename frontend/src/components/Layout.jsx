@@ -12,7 +12,10 @@ const MENU = [
   { to: '/stok/depolar', label: 'Depolar' },
   { to: '/faturalar', label: 'Satış Faturaları', roles: ['MUHASEBE', 'SATIS', 'YONETICI'] },
   { to: '/gelen-kutusu', label: 'Gelen Faturalar', roles: ['MUHASEBE', 'YONETICI', 'DEPO'] },
-  { to: '/finans', label: 'Finans', roles: ['MUHASEBE', 'YONETICI'], disabled: true },
+  { to: '/finans/fisler', label: 'Tahsilat / Ödeme', roles: ['MUHASEBE', 'YONETICI', 'SATIS'] },
+  { to: '/finans/hesaplar', label: 'Kasa ve Banka', roles: ['MUHASEBE', 'YONETICI'] },
+  { to: '/finans/cekler', label: 'Çek ve Senet', roles: ['MUHASEBE', 'YONETICI'] },
+  { to: '/finans/yaslandirma', label: 'Yaşlandırma', roles: ['MUHASEBE', 'YONETICI'] },
   { to: '/raporlar', label: 'Raporlar', disabled: true },
   { to: '/tanimlar', label: 'Tanımlar' },
 ];

@@ -73,3 +73,35 @@ export const CHECK_NAMES = {
   PRODUCT_MATCH: 'Ürün eşleşmesi',
   DEADLINE: 'Yanıt süresi',
 };
+
+export const PAYMENT_DIRECTIONS = { COLLECTION: 'Tahsilat', PAYMENT: 'Ödeme' };
+export const PAYMENT_METHODS = {
+  CASH: 'Nakit',
+  BANK_TRANSFER: 'Havale/EFT',
+  CREDIT_CARD: 'Kredi kartı',
+  CHEQUE: 'Çek',
+  PROMISSORY_NOTE: 'Senet',
+};
+export const ACCOUNT_TYPES = { CASH: 'Kasa', BANK: 'Banka' };
+export const TREASURY_TYPES = {
+  COLLECTION: 'Tahsilat',
+  PAYMENT: 'Ödeme',
+  TRANSFER_IN: 'Virman giriş',
+  TRANSFER_OUT: 'Virman çıkış',
+  CHEQUE_COLLECT: 'Çek tahsili',
+  CHEQUE_PAY: 'Çek ödemesi',
+  EXPENSE: 'Masraf',
+  INCOME: 'Gelir',
+  OPENING: 'Açılış',
+  REVERSAL: 'Ters kayıt',
+};
+export const CHEQUE_STATUSES = {
+  PORTFOLIO: 'Portföyde',
+  ENDORSED: 'Ciro edildi',
+  IN_BANK: 'Bankada (tahsilde)',
+  COLLECTED: 'Tahsil edildi',
+  ISSUED: 'Verildi',
+  PAID: 'Ödendi',
+  BOUNCED: 'Karşılıksız',
+  RETURNED: 'İade',
+};

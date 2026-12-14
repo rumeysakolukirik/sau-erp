@@ -49,6 +49,9 @@ public class PartyTransaction {
     @Column(name = "payment_id")
     private Long paymentId;
 
+    @Column(name = "cheque_id")
+    private Long chequeId;
+
     @Column(length = 500)
     private String description;
 
@@ -125,6 +128,26 @@ public class PartyTransaction {
         return t;
     }
 
+    /** Tahsilat/ödemeden doğan hareket (payment_id ile bağlı). */
+    public static PartyTransaction forPayment(Long partyId, Long paymentId, LocalDate txnDate, TransactionSource source,
+                                              String description, BigDecimal debit, BigDecimal credit,
+                                              String currencyCode, BigDecimal exchangeRate, Long createdBy) {
+        PartyTransaction t = of(partyId, txnDate, null, source, description, debit, credit, currencyCode,
+                exchangeRate, createdBy);
+        t.paymentId = paymentId;
+        return t;
+    }
+
+    /** Çekten doğan hareket (ör. karşılıksız çıkan müşteri çeki cariyi yeniden borçlandırır). */
+    public static PartyTransaction forCheque(Long partyId, Long chequeId, LocalDate txnDate, String description,
+                                             BigDecimal debit, BigDecimal credit, String currencyCode,
+                                             BigDecimal exchangeRate, Long createdBy) {
+        PartyTransaction t = of(partyId, txnDate, null, TransactionSource.CHEQUE, description, debit, credit,
+                currencyCode, exchangeRate, createdBy);
+        t.chequeId = chequeId;
+        return t;
+    }
+
     /** Bu hareketi tersine çeviren kayıt (borç ↔ alacak). Kaynak belge bağlantısı korunur. */
     public PartyTransaction reversal(LocalDate date, String description, Long userId) {
         PartyTransaction t = new PartyTransaction(partyId, date, dueDate, TransactionSource.REVERSAL, description,
@@ -132,6 +155,7 @@ public class PartyTransaction {
         t.reversalOfId = id;
         t.invoiceId = invoiceId;
         t.paymentId = paymentId;
+        t.chequeId = chequeId;
         return t;
     }
 

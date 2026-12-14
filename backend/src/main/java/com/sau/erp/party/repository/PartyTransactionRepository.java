@@ -24,5 +24,14 @@ public interface PartyTransactionRepository extends JpaRepository<PartyTransacti
     List<PartyTransaction> findByInvoiceIdAndSourceTypeNot(Long invoiceId,
                                                            com.sau.erp.party.domain.TransactionSource excluded);
 
+    List<PartyTransaction> findByPaymentIdAndSourceTypeNot(Long paymentId,
+                                                           com.sau.erp.party.domain.TransactionSource excluded);
+
+    @Query("""
+            select coalesce(sum(t.debitTry - t.creditTry), 0) from PartyTransaction t
+            where t.partyId = :partyId and t.txnDate <= :asOf
+            """)
+    BigDecimal balanceTryAsOf(@Param("partyId") Long partyId, @Param("asOf") LocalDate asOf);
+
     List<PartyTransaction> findByPartyIdAndTxnDateBetweenOrderByTxnDateAscIdAsc(Long partyId, LocalDate from, LocalDate to);
 }

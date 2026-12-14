@@ -7,6 +7,13 @@ import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
 import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
+import AccountStatementPage from './pages/finance/AccountStatementPage.jsx';
+import AccountsPage from './pages/finance/AccountsPage.jsx';
+import AgingPage from './pages/finance/AgingPage.jsx';
+import ChequesPage from './pages/finance/ChequesPage.jsx';
+import PaymentDetailPage from './pages/finance/PaymentDetailPage.jsx';
+import PaymentFormPage from './pages/finance/PaymentFormPage.jsx';
+import PaymentListPage from './pages/finance/PaymentListPage.jsx';
 import InboxDetailPage from './pages/inbox/InboxDetailPage.jsx';
 import InboxListPage from './pages/inbox/InboxListPage.jsx';
 import InboxManualPage from './pages/inbox/InboxManualPage.jsx';
@@ -47,6 +54,13 @@ export default function App() {
         <Route path="gelen-kutusu/e-fatura" element={<InboxReceivePage />} />
         <Route path="gelen-kutusu/yeni" element={<InboxManualPage />} />
         <Route path="gelen-kutusu/:id" element={<InboxDetailPage />} />
+        <Route path="finans/fisler" element={<PaymentListPage />} />
+        <Route path="finans/fisler/yeni" element={<PaymentFormPage />} />
+        <Route path="finans/fisler/:id" element={<PaymentDetailPage />} />
+        <Route path="finans/hesaplar" element={<AccountsPage />} />
+        <Route path="finans/hesaplar/:id" element={<AccountStatementPage />} />
+        <Route path="finans/cekler" element={<ChequesPage />} />
+        <Route path="finans/yaslandirma" element={<AgingPage />} />
         <Route path="irsaliyeler" element={<DespatchListPage />} />
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />

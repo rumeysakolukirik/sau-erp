@@ -3,9 +3,10 @@ package com.sau.erp.party.dto;
 import java.math.BigDecimal;
 
 /**
- * Cari bakiye özeti (TL). balance > 0: cari bize borçlu. availableRisk, risk limiti tanımlıysa
- * limit - max(bakiye, 0) olarak hesaplanır; limit yoksa null (sınırsız).
- * Vadesi geçmiş bakiye, fatura kapama (S7) ile birlikte eklenecek.
+ * Cari bakiye özeti (TL). balance > 0: cari bize borçlu. overdue: vadesi geçmiş açık satış faturaları.
+ * chequeRisk: carinin verdiği, vadesi gelmemiş/tahsil edilmemiş çek ve senetler (BR-16).
+ * availableRisk = riskLimit − (max(bakiye, 0) + chequeRisk); limit yoksa null (sınırsız).
  */
-public record BalanceDto(BigDecimal balance, BigDecimal riskLimit, BigDecimal availableRisk, boolean riskExceeded) {
+public record BalanceDto(BigDecimal balance, BigDecimal overdue, BigDecimal chequeRisk, BigDecimal riskLimit,
+                         BigDecimal availableRisk, boolean riskExceeded) {
 }
