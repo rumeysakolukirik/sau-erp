@@ -162,6 +162,10 @@ public class InvoiceService {
         if (type == InvoiceType.IADE) {
             throw ValidationFailedException.of("invoiceType", "Fatura tipi İade yapılamaz");
         }
+        // İrsaliyedeki mal o cariye teslim edildi; fatura başka cariye kesilemez
+        if (!inv.getDespatchIds().isEmpty() && !inv.getPartyId().equals(req.partyId())) {
+            throw ValidationFailedException.of("partyId", "İrsaliyeden oluşturulan faturada cari değiştirilemez");
+        }
         Map<Long, DespatchLineForInvoice> allowed = inv.getDespatchIds().isEmpty() ? Map.of()
                 : despatchService.linesForInvoicing(inv.getDespatchIds()).stream()
                 .collect(Collectors.toMap(DespatchLineForInvoice::despatchLineId, Function.identity()));
@@ -225,6 +229,8 @@ public class InvoiceService {
                 .collect(Collectors.toMap(InvoiceLine::getId, Function.identity()));
         List<InvoiceLine> lines = new ArrayList<>();
         List<FieldViolation> errors = new ArrayList<>();
+        // Aynı orijinal satır talepte birden çok kez geçebilir: önceki satırlarda istenen miktar da düşülür
+        Map<Long, BigDecimal> requestedSoFar = new HashMap<>();
         for (int i = 0; i < req.lines().size(); i++) {
             ReturnRequest.Line r = req.lines().get(i);
             InvoiceLine ol = originalLines.get(r.originalLineId());
@@ -232,12 +238,14 @@ public class InvoiceService {
                 errors.add(new FieldViolation("lines[" + i + "].originalLineId", "Satır bu faturaya ait değil"));
                 continue;
             }
-            BigDecimal returnable = ol.getQuantity().subtract(lineRepository.returnedQuantity(ol.getId(), 0L));
+            BigDecimal returnable = ol.getQuantity().subtract(lineRepository.returnedQuantity(ol.getId(), 0L))
+                    .subtract(requestedSoFar.getOrDefault(ol.getId(), BigDecimal.ZERO));
             if (r.quantity().compareTo(returnable) > 0) {
                 errors.add(new FieldViolation("lines[" + i + "].quantity", "En fazla "
-                        + returnable.stripTrailingZeros().toPlainString() + " iade edilebilir"));
+                        + returnable.max(BigDecimal.ZERO).stripTrailingZeros().toPlainString() + " iade edilebilir"));
                 continue;
             }
+            requestedSoFar.merge(ol.getId(), r.quantity(), BigDecimal::add);
             lines.add(new InvoiceLine(ol.getProductId(), ol.getDescription(), r.quantity(), ol.getUnitId(),
                     ol.getUnitPrice(), ol.getDiscountRate(), ol.getVatRate(), ol.getWithholdingCode(),
                     ol.getWithholdingRate(), ol.getExemptionCode(), null, ol.getId()));

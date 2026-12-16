@@ -328,6 +328,14 @@ public class InvoiceLifecycleService {
                 if (inv.getDocumentKind() == DocumentKind.E_INVOICE && E_INVOICE_DELIVERED.contains(from)) {
                     throw new BusinessException("Alıcıya iletilmiş e-Fatura iptal edilemez; iade faturası düzenleyin");
                 }
+                // İade edilen kısım zaten geri alındı; asıl fatura da ters kaydedilirse stok ve cari iki kez düzelir
+                Integer activeReturns = jdbc.queryForObject("""
+                        select count(*) from invoice
+                        where original_invoice_id = ? and status not in ('CANCELLED', 'REJECTED')
+                        """, Integer.class, inv.getId());
+                if (activeReturns != null && activeReturns > 0) {
+                    throw new BusinessException("Faturaya bağlı iade faturası var; önce iadeyi iptal edin veya taslağı silin");
+                }
                 reverse(inv, "İptal: " + inv.getInvoiceNo(), userId);
             }
         }
@@ -406,13 +414,20 @@ public class InvoiceLifecycleService {
         return latest;
     }
 
+    /** İade miktarı orijinal satır bazında toplanarak kontrol edilir; aynı satır iadede birden çok kez geçebilir. */
     private void revalidateReturnQuantities(Invoice inv) {
+        Map<Long, BigDecimal> totals = new LinkedHashMap<>();
+        Map<Long, Integer> firstLineNo = new HashMap<>();
         for (InvoiceLine l : inv.getLines()) {
-            InvoiceLine original = lineRepository.findById(l.getOriginalLineId()).orElseThrow();
+            totals.merge(l.getOriginalLineId(), l.getQuantity(), BigDecimal::add);
+            firstLineNo.putIfAbsent(l.getOriginalLineId(), l.getLineNo());
+        }
+        for (Map.Entry<Long, BigDecimal> e : totals.entrySet()) {
+            InvoiceLine original = lineRepository.findById(e.getKey()).orElseThrow();
             BigDecimal returnable = original.getQuantity().subtract(lineRepository.returnedQuantity(original.getId(), inv.getId()));
-            if (l.getQuantity().compareTo(returnable) > 0) {
-                throw new BusinessException("Satır " + l.getLineNo() + ": en fazla "
-                        + returnable.stripTrailingZeros().toPlainString() + " iade edilebilir");
+            if (e.getValue().compareTo(returnable) > 0) {
+                throw new BusinessException("Satır " + firstLineNo.get(e.getKey()) + ": en fazla "
+                        + returnable.max(BigDecimal.ZERO).stripTrailingZeros().toPlainString() + " iade edilebilir");
             }
         }
     }

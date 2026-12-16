@@ -228,6 +228,49 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.error.details[0].message", containsString("2")));
     }
 
+    /**
+     * Hata avı 2026-12-16: aynı orijinal satır iade talebinde iki kez yazılınca her satır tek başına
+     * kontrol edildiği için toplam iade, satılan miktarı aşabiliyordu (3 satılıp 2+2 = 4 iade).
+     */
+    @Test
+    void ayni_satir_iade_talebinde_tekrarlaninca_toplam_miktar_asilamaz() throws Exception {
+        long c = customer("INV-IA2", "4829157365");
+        long inv = draft(c, "2049-03-01", 3, null);
+        String approved = body(action(inv, "approve"));
+        long lineId = ((Number) JsonPath.read(approved, "$.data.lines[0].id")).longValue();
+        assertThat(stock()).isEqualTo(47.0);
+
+        post("/api/v1/invoices/" + inv + "/returns", Map.of("issueDate", "2049-03-05",
+                "lines", List.of(Map.of("originalLineId", lineId, "quantity", 2),
+                        Map.of("originalLineId", lineId, "quantity", 2))), SATIS)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("lines[1].quantity"))
+                .andExpect(jsonPath("$.error.details[0].message", containsString("1")));
+
+        // Toplamı satılan miktarı aşmayan bölünmüş iade kabul edilir ve onaylanır
+        long ret = id(post("/api/v1/invoices/" + inv + "/returns", Map.of("issueDate", "2049-03-05",
+                "lines", List.of(Map.of("originalLineId", lineId, "quantity", 2),
+                        Map.of("originalLineId", lineId, "quantity", 1))), SATIS)
+                .andExpect(status().isCreated()));
+        action(ret, "approve").andExpect(jsonPath("$.data.status").value("APPROVED"));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+
+        // Hata avı 2026-12-16: iadesi olan e-Arşiv faturası iptal edilirse stok/cari iki kez geri alınıyordu (stok 53)
+        action(inv, "cancel")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.message", containsString("iade")));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+
+        // Önce iade iptal edilirse asıl fatura iptal edilebilir; sonuç yine açılış durumu
+        action(ret, "cancel").andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(stock()).isEqualTo(47.0);
+        action(inv, "cancel").andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+    }
+
     @Test
     void irsaliyeden_fatura_stoku_tekrar_dusmez_ve_irsaliyeyi_faturalandi_yapar() throws Exception {
         long c = customer("INV-IR", "5647382912");
@@ -242,6 +285,20 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.lines[0].despatchLineId").isNumber())
                 .andExpect(jsonPath("$.data.lines[0].quantity").value(4.0)));
+
+        // Hata avı 2026-12-16: irsaliyeden gelen taslakta cari değiştirilemez (A'ya teslim edilen mal B'ye faturalanmasın)
+        String draftJson = body(mvc.perform(get("/api/v1/invoices/" + inv).with(SATIS)));
+        long other = customer("INV-IR2", "7391045287");
+        Map<String, Object> changed = new HashMap<>();
+        changed.put("partyId", other);
+        changed.put("issueDate", "2046-03-02");
+        changed.put("version", JsonPath.read(draftJson, "$.data.version"));
+        changed.put("lines", List.of(Map.of("productId", product, "quantity", 4,
+                "despatchLineId", JsonPath.read(draftJson, "$.data.lines[0].despatchLineId"))));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/invoices/" + inv)
+                        .with(SATIS).contentType(MediaType.APPLICATION_JSON).content(toJson(changed)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("partyId"));
 
         action(inv, "approve").andExpect(status().isOk());
         assertThat(stock()).as("irsaliyede düşen stok faturada tekrar düşmez").isEqualTo(46.0);
