@@ -66,6 +66,65 @@ jobs:
       - name: Paket boyutu
         run: du -sh dist && ls dist/_expo/static/js/android | head
 
+  kubernetes:
+    name: Kubernetes (kind kümesine kurulum)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Araçlar (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+      - uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: erp
+          config: infra/ci/kind-config.yaml
+      - name: Ingress (nginx)
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
+          kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
+          kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=120s || true
+      - name: İmajlar
+        run: |
+          docker build -q -t erp-backend:latest backend
+          docker build -q -t erp-frontend:latest --build-arg VITE_KEYCLOAK_URL=http://keycloak.erp.localtest.me frontend
+      - run: infra/ci/verify-k8s.sh
+      - name: Hata olursa küme durumu
+        if: failure()
+        run: |
+          kubectl -n erp get all,pvc,ingress
+          kubectl -n erp describe pods | tail -n 120
+          for d in backend keycloak openldap frontend; do echo "== $d"; kubectl -n erp logs deploy/$d --tail=80 --all-containers || true; done
+          kubectl -n erp logs statefulset/postgres --tail=40 || true
+
+  performance:
+    name: Performans (k6 yük testi)
+    needs: [backend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build backend
+      - name: Backend ve Keycloak bekleniyor
+        run: |
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:8080/actuator/health/readiness > /dev/null \
+              && curl -sf http://localhost:8180/realms/erp/.well-known/openid-configuration > /dev/null && exit 0
+            sleep 5
+          done
+          echo "Servisler hazır olmadı"; exit 1
+      - name: k6 (30 istek/sn, 60 sn)
+        run: docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD":/src -w /src/perf/k6 grafana/k6:1.8.3 run erp-load.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-sonuc
+          path: perf/k6/sonuc.json
+          if-no-files-found: ignore
+      - name: Hata olursa loglar
+        if: failure()
+        run: docker compose logs --tail=150 backend keycloak
+
   identity:
     name: Kimlik (Keycloak + OpenLDAP)
     runs-on: ubuntu-latest

@@ -6,6 +6,7 @@ import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
+import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { formatDate, formatMoney, LEGAL_TYPES, PARTY_ROLES, TXN_SOURCES } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -15,6 +16,7 @@ function Statement({ partyId, reloadKey }) {
   const [range, setRange] = useState({ from: yearStart(), to: today() });
   const [applied, setApplied] = useState(range);
   const st = useApi(() => api.get(`/parties/${partyId}/statement`, applied), [partyId, applied.from, applied.to, reloadKey]);
+  const v = useVirtualRows(st.data?.lines.length ?? 0);
 
   return (
     <section className="card">
@@ -34,6 +36,8 @@ function Statement({ partyId, reloadKey }) {
       </div>
       <DataState {...st}>
         {st.data && (
+          <>
+          <div {...v.scrollProps}>
           <table>
             <thead>
               <tr>
@@ -51,7 +55,8 @@ function Statement({ partyId, reloadKey }) {
                 <td colSpan={6}>Devreden bakiye</td>
                 <td className="num">{formatMoney(st.data.openingBalance)}</td>
               </tr>
-              {st.data.lines.map((l) => (
+              {v.pad('top', 7)}
+              {st.data.lines.slice(v.start, v.end).map((l) => (
                 <tr key={l.id}>
                   <td>{formatDate(l.txnDate)}</td>
                   <td>{formatDate(l.dueDate)}</td>
@@ -62,6 +67,7 @@ function Statement({ partyId, reloadKey }) {
                   <td className="num">{formatMoney(l.balance)}</td>
                 </tr>
               ))}
+              {v.pad('bottom', 7)}
             </tbody>
             <tfoot>
               <tr>
@@ -72,6 +78,9 @@ function Statement({ partyId, reloadKey }) {
               </tr>
             </tfoot>
           </table>
+          </div>
+          {v.enabled && <p className="virtual-note">{st.data.lines.length.toLocaleString('tr-TR')} hareket — hızlı kaydırma için yalnızca görünen satırlar çiziliyor.</p>}
+          </>
         )}
       </DataState>
     </section>

@@ -28,6 +28,6 @@ public record InvoiceRequest(
         @Pattern(regexp = "[A-Z]{3}") String currencyCode,
         @DecimalMin("0.000001") BigDecimal exchangeRate,
         @Size(max = 2000) String notes,
-        @NotEmpty @Valid List<InvoiceLineRequest> lines,
+        @NotEmpty @Size(max = 500) @Valid List<InvoiceLineRequest> lines,
         Integer version) {
 }

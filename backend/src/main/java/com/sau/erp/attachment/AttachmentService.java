@@ -61,6 +61,7 @@ public class AttachmentService {
         if (!ALLOWED.contains(type)) {
             throw ValidationFailedException.of("file", "İzin verilen türler: PDF, XML, PNG, JPEG");
         }
+        checkSignature(file, type);
         LocalDate today = LocalDate.now();
         Path dir = root.resolve(String.valueOf(today.getYear())).resolve(String.format("%02d", today.getMonthValue()));
         Path target = dir.resolve(UUID.randomUUID().toString());
@@ -93,5 +94,43 @@ public class AttachmentService {
         } catch (IOException e) {
             throw new NotFoundException("Dosya içeriği", a.getId());
         }
+    }
+
+    /**
+     * Tarayıcının bildirdiği türe güvenilmez: dosyanın ilk baytları türle uyuşmalı (PDF "%PDF", PNG imzası,
+     * JPEG FFD8FF, XML "<"). Aksi halde ör. "fatura.pdf" adıyla HTML/script yüklenebilirdi.
+     */
+    static void checkSignature(MultipartFile file, String type) {
+        byte[] head = new byte[8];
+        int n;
+        try (InputStream in = file.getInputStream()) {
+            n = in.readNBytes(head, 0, head.length);
+        } catch (IOException e) {
+            throw new IllegalStateException("Dosya okunamadı", e);
+        }
+        boolean ok = switch (type) {
+            case "application/pdf" -> startsWith(head, n, '%', 'P', 'D', 'F');
+            case "image/png" -> startsWith(head, n, 0x89, 'P', 'N', 'G');
+            case "image/jpeg" -> startsWith(head, n, 0xFF, 0xD8, 0xFF);
+            default -> isXml(head, n);
+        };
+        if (!ok) {
+            throw ValidationFailedException.of("file", "Dosya içeriği bildirilen türle (" + type + ") uyuşmuyor");
+        }
+    }
+
+    private static boolean startsWith(byte[] head, int n, int... sig) {
+        if (n < sig.length) return false;
+        for (int i = 0; i < sig.length; i++) {
+            if ((head[i] & 0xFF) != sig[i]) return false;
+        }
+        return true;
+    }
+
+    private static boolean isXml(byte[] head, int n) {
+        int i = 0;
+        if (n >= 3 && (head[0] & 0xFF) == 0xEF && (head[1] & 0xFF) == 0xBB && (head[2] & 0xFF) == 0xBF) i = 3;  // UTF-8 BOM
+        while (i < n && (head[i] == ' ' || head[i] == '\n' || head[i] == '\r' || head[i] == '\t')) i++;
+        return i < n && head[i] == '<';
     }
 }

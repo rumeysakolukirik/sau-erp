@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Ürün/hizmet kartı (STK-01, STK-04). */
@@ -64,7 +63,7 @@ public class ProductService {
     public PageResponse<ProductSummaryDto> search(String q, ProductType type, Boolean active, int page, int size) {
         var types = type == null ? EnumSet.allOf(ProductType.class) : EnumSet.of(type);
         List<Boolean> actives = active == null ? List.of(true, false) : List.of(active);
-        String pattern = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.forLanguageTag("tr")) + "%";
+        String pattern = com.sau.erp.common.text.SearchPatterns.contains(q);
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("code"));
         return PageResponse.of(repository.search(types, actives, pattern, pageable), ProductSummaryDto::from);
     }

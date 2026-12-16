@@ -21,15 +21,15 @@ public interface PartyRepository extends JpaRepository<Party, Long> {
 
     Optional<Party> findFirstByTaxIdAndIdNot(String taxId, Long id);
 
-    /** q: küçük harfli "%...%" deseni; boş arama için "%". */
+    /** q: {@link com.sau.erp.common.text.SearchPatterns#contains} deseni; boş arama için "%". */
     @Query("""
             select p from Party p
             where p.partyRole in :roles
               and p.active in :actives
-              and (lower(p.code) like :q
-                   or lower(coalesce(p.title, '')) like :q
-                   or lower(concat(coalesce(p.firstName, ''), ' ', coalesce(p.lastName, ''))) like :q
-                   or p.taxId like :q)
+              and (lower(p.code) like :q escape '!'
+                   or lower(coalesce(p.title, '')) like :q escape '!'
+                   or lower(concat(coalesce(p.firstName, ''), ' ', coalesce(p.lastName, ''))) like :q escape '!'
+                   or p.taxId like :q escape '!')
             """)
     Page<Party> search(@Param("roles") Collection<PartyRole> roles,
                        @Param("actives") Collection<Boolean> actives,

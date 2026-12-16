@@ -34,13 +34,13 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             select p from Product p join fetch p.unit
             where p.productType in :types
               and p.active in :actives
-              and (lower(p.code) like :q or lower(p.name) like :q or coalesce(p.barcode, '') like :q)
+              and (lower(p.code) like :q escape '!' or lower(p.name) like :q escape '!' or coalesce(p.barcode, '') like :q escape '!')
             """,
             countQuery = """
             select count(p) from Product p
             where p.productType in :types
               and p.active in :actives
-              and (lower(p.code) like :q or lower(p.name) like :q or coalesce(p.barcode, '') like :q)
+              and (lower(p.code) like :q escape '!' or lower(p.name) like :q escape '!' or coalesce(p.barcode, '') like :q escape '!')
             """)
     Page<Product> search(@Param("types") Collection<ProductType> types,
                          @Param("actives") Collection<Boolean> actives,

@@ -107,8 +107,22 @@ public class MigrationService {
 
         try {
             Long id = tx.execute(s -> {
-                Long batchId = saveBatch(entity, name, sha, false, "IMPORTED", records.size(), records.size(), p, null, userId);
-                apply(entity, p, batchId, userId);
+                // Aynı anda iki aktarım (ör. iki sekmeden aynı dosya) birbirini görmeden açılış kaydı çoğaltmasın:
+                // aktarımlar sıraya girer, kilit alındıktan sonra tekrar kontrolü ve doğrulama yeniden yapılır.
+                lock();
+                Integer again = jdbc.queryForObject("select count(*) from migration_batch where file_sha256 = ? "
+                        + "and entity = ? and status = 'IMPORTED'", Integer.class, sha, entity.name());
+                if (again != null && again > 0) {
+                    throw new BusinessException(ErrorCode.CONFLICT, "Bu dosya az önce başka bir oturumda aktarıldı");
+                }
+                Prepared fresh = prepare(entity, records);
+                if (!fresh.errors.isEmpty()) {
+                    RowError e = fresh.errors.get(0);
+                    throw new BusinessException(ErrorCode.CONFLICT, "Veriler doğrulamadan sonra değişti (satır "
+                            + e.rowNo() + ": " + e.message() + "). Yeniden doğrulayın.");
+                }
+                Long batchId = saveBatch(entity, name, sha, false, "IMPORTED", records.size(), records.size(), fresh, null, userId);
+                apply(entity, fresh, batchId, userId);
                 BigDecimal target = targetTotal(entity, batchId);
                 if (target.compareTo(p.sourceTotal) != 0) {
                     throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "Mutabakat tutmadı: dosya "
@@ -137,6 +151,7 @@ public class MigrationService {
         Long userId = currentUser.currentUserId();
         try {
             tx.executeWithoutResult(s -> {
+                lock();
                 Map<String, Object> b = jdbc.queryForList("select entity, status from migration_batch where id = ? for update", id)
                         .stream().findFirst().orElseThrow(() -> new NotFoundException("Aktarım paketi", id));
                 if (!"IMPORTED".equals(b.get("status"))) {
@@ -160,6 +175,11 @@ public class MigrationService {
         }
         log.info("Veri geçişi paketi geri alındı: #{}", id);
         return get(id);
+    }
+
+    /** Aktarım ve geri almaları sıraya sokan transaction kilidi (PostgreSQL advisory lock). */
+    private void lock() {
+        jdbc.queryForList("select pg_advisory_xact_lock(?)", 7_215_903_001L);
     }
 
     private void checkRollbackSafe(MigrationEntity entity, Long id) {
