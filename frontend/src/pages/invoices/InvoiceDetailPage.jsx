@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
@@ -7,38 +7,56 @@ import { useApi } from '../../hooks/useApi.js';
 import {
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
-
-const today = () => new Date().toISOString().slice(0, 10);
+import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
 
 function ReturnForm({ invoice, onDone }) {
   const navigate = useNavigate();
   const [qty, setQty] = useState({});
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(localIsoDate());
   const [message, setMessage] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const check = useMemo(() => buildReturnLines(invoice.lines, qty), [invoice.lines, qty]);
+  const preview = useMemo(() => returnPreview(invoice.lines, qty), [invoice.lines, qty]);
+  const hasErrors = Object.keys(check.errors).length > 0;
 
   const submit = async (e) => {
     e.preventDefault();
-    const lines = Object.entries(qty)
-      .filter(([, q]) => Number(q) > 0)
-      .map(([originalLineId, q]) => ({ originalLineId: Number(originalLineId), quantity: Number(q) }));
+    if (hasErrors) return;
+    if (check.empty) {
+      setMessage('En az bir kalem için iade miktarı giriniz');
+      return;
+    }
+    setSaving(true);
     try {
-      const ret = await api.post(`/invoices/${invoice.id}/returns`, { issueDate: date, lines });
+      const ret = await api.post(`/invoices/${invoice.id}/returns`, { issueDate: date, lines: check.lines });
       navigate(`/faturalar/${ret.id}`);
     } catch (err) {
       setMessage([err.message, ...(err.details ?? []).map((d) => d.message)].join(' · '));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <section className="card">
+    <section className="card" aria-labelledby="return-form-title">
       <div className="page-head">
-        <h2>İade faturası oluştur</h2>
-        <button type="button" className="link-button" onClick={onDone}>
-          Kapat
-        </button>
+        <h2 id="return-form-title">İade faturası oluştur</h2>
+        <div className="actions">
+          <button type="button" className="link-button" onClick={() => setQty(fullReturnQuantities(invoice.lines))}>
+            Tümünü iade et
+          </button>
+          <button type="button" className="link-button" onClick={onDone}>
+            Kapat
+          </button>
+        </div>
       </div>
-      {message && <div className="alert">{message}</div>}
-      <form onSubmit={submit}>
+      {message && (
+        <div className="alert" role="alert">
+          {message}
+        </div>
+      )}
+      <form onSubmit={submit} noValidate>
         <table>
           <thead>
             <tr>
@@ -55,16 +73,56 @@ function ReturnForm({ invoice, onDone }) {
                   {formatQty(l.quantity)} {l.unitCode}
                 </td>
                 <td className="num">
-                  <input type="number" min="0" step="0.0001" value={qty[l.id] ?? ''} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />
+                  <input
+                    type="number"
+                    min="0"
+                    max={l.quantity}
+                    step="0.0001"
+                    aria-label={`${l.description} iade miktarı`}
+                    aria-invalid={check.errors[l.id] ? 'true' : undefined}
+                    aria-describedby={check.errors[l.id] ? `return-err-${l.id}` : undefined}
+                    value={qty[l.id] ?? ''}
+                    onChange={(e) => {
+                      setMessage(null);
+                      setQty({ ...qty, [l.id]: e.target.value });
+                    }}
+                  />
+                  {check.errors[l.id] && (
+                    <div id={`return-err-${l.id}`} className="field-error">
+                      {check.errors[l.id]}
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {!check.empty && (
+          <dl className="dl totals" aria-live="polite" style={{ marginTop: '.75rem' }}>
+            <dt>Matrah</dt>
+            <dd className="num">{formatMoney(preview.net)}</dd>
+            <dt>KDV</dt>
+            <dd className="num">{formatMoney(preview.vat)}</dd>
+            {preview.withholding > 0 && (
+              <>
+                <dt>Tevkifat</dt>
+                <dd className="num">−{formatMoney(preview.withholding)}</dd>
+              </>
+            )}
+            <dt>
+              <b>Tahmini iade tutarı</b>
+            </dt>
+            <dd className="num">
+              <b>
+                {formatMoney(preview.payable)} {invoice.currencyCode}
+              </b>
+            </dd>
+          </dl>
+        )}
         <div className="actions" style={{ marginTop: '.75rem' }}>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <button type="submit" className="primary">
-            İade taslağı oluştur
+          <input type="date" aria-label="İade tarihi" value={date} onChange={(e) => setDate(e.target.value)} />
+          <button type="submit" className="primary" disabled={saving || hasErrors}>
+            {saving ? 'Oluşturuluyor…' : 'İade taslağı oluştur'}
           </button>
         </div>
       </form>
