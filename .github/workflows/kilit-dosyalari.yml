@@ -1,0 +1,27 @@
+# GEÇİCİ: package-lock.json dosyalarını üretir (geliştirme makinesinde Node yok). Dosyalar depoya
+# eklendikten sonra bu iş akışı silinir.
+name: Kilit dosyalarını üret
+on:
+  push:
+    branches: [araclar/kilit-dosyalari]
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: package-lock.json üret
+        run: |
+          for d in frontend mobile e2e; do
+            echo "== $d"
+            (cd $d && npm install --package-lock-only --no-audit --no-fund && npm ci --no-audit --no-fund --ignore-scripts > /dev/null && echo "npm ci OK")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kilit-dosyalari
+          path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+            e2e/package-lock.json
