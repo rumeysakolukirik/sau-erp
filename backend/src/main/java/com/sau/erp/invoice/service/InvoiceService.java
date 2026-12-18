@@ -49,7 +49,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -100,12 +99,21 @@ public class InvoiceService {
 
     // ------------------------------------------------------------------ sorgular
 
-    public PageResponse<InvoiceSummaryDto> search(String q, InvoiceStatus status, Long partyId, int page, int size) {
+    /** Tarih filtresi verilmediğinde kullanılan uçlar (PostgreSQL'de null tarih parametresi tür belirsizliği yaratır). */
+    static final LocalDate SEARCH_MIN_DATE = LocalDate.of(1900, 1, 1);
+    static final LocalDate SEARCH_MAX_DATE = LocalDate.of(9999, 12, 31);
+
+    public PageResponse<InvoiceSummaryDto> search(String q, InvoiceStatus status, Long partyId, LocalDate from,
+                                                  LocalDate to, int page, int size) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw ValidationFailedException.of("from", "Başlangıç tarihi bitiş tarihinden sonra olamaz");
+        }
         var statuses = status == null ? EnumSet.allOf(InvoiceStatus.class) : EnumSet.of(status);
-        String pattern = q == null || q.isBlank() ? "" : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+        String pattern = com.sau.erp.common.text.SearchPatterns.contains(q);
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("issueDate"), Sort.Order.desc("id")));
-        var result = repository.search(InvoiceDirection.SALES, statuses, partyId == null ? 0L : partyId, pattern, pageable);
+        var result = repository.search(InvoiceDirection.SALES, statuses, partyId == null ? 0L : partyId,
+                from != null ? from : SEARCH_MIN_DATE, to != null ? to : SEARCH_MAX_DATE, pattern, pageable);
         Map<Long, Party> parties = partyService.findByIds(result.getContent().stream().map(Invoice::getPartyId).toList());
         return PageResponse.of(result, i -> {
             Party p = parties.get(i.getPartyId());

@@ -14,6 +14,7 @@ import com.sau.erp.invoice.service.InvoiceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 /**
  * Satış faturası. Yetki (İş Analiz §3.2): taslak SATIS ve MUHASEBE; onay, gönderim ve iptal
@@ -52,14 +55,16 @@ public class InvoiceController {
 
     @GetMapping
     @PreAuthorize(READERS)
-    @Operation(summary = "Satış faturaları (sayfalı)")
+    @Operation(summary = "Satış faturaları (sayfalı): fatura no / cari arama, durum, cari ve fatura tarihi aralığı")
     public ApiResponse<PageResponse<InvoiceSummaryDto>> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) InvoiceStatus status,
             @RequestParam(required = false) Long partyId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(service.search(q, status, partyId, page, size));
+        return ApiResponse.ok(service.search(q, status, partyId, from, to, page, size));
     }
 
     @GetMapping("/{id}")
