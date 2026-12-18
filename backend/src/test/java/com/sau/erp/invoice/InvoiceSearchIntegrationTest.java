@@ -72,8 +72,13 @@ class InvoiceSearchIntegrationTest extends IntegrationTestBase {
         mvc.perform(get("/api/v1/invoices").param("from", "2052-01-01").param("to", "2052-01-31").with(SATIS))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[*].id", containsInAnyOrder((int) ocak, (int) ofisOcak)));
-        mvc.perform(get("/api/v1/invoices").param("from", "2052-02-01").with(SATIS))
+        // Tek uçlu aralık (testler veritabanını paylaştığı için cari ile sınırlanır; başka testler ileri yıllar kullanır)
+        mvc.perform(get("/api/v1/invoices").param("partyId", String.valueOf(kirtasiye)).param("from", "2052-02-01")
+                        .with(SATIS))
                 .andExpect(jsonPath("$.data.items[*].id", containsInAnyOrder((int) subat)));
+        mvc.perform(get("/api/v1/invoices").param("partyId", String.valueOf(kirtasiye)).param("to", "2052-01-31")
+                        .with(SATIS))
+                .andExpect(jsonPath("$.data.items[*].id", containsInAnyOrder((int) ocak)));
 
         // Cari unvanıyla Türkçe harf duyarsız arama: "kırtasiye" büyük harfli "KIRTASİYE" unvanını bulur
         mvc.perform(get("/api/v1/invoices").param("q", "kırtasiye").param("from", "2052-01-01")
