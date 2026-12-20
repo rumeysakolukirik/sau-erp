@@ -188,12 +188,30 @@ public class PartyService {
         return originals.size();
     }
 
-    /** Çekten doğan cari hareket (karşılıksız çek). */
+    /**
+     * Çekten doğan cari hareket (karşılıksız çek). Döviz çekinde TL karşılığı, çeki cariye bağlayan
+     * tahsilattaki kurla hesaplanır; böylece karşılıksız kayıt tahsilatın düşürdüğü tutarı aynen geri getirir.
+     */
     @Transactional
     public void postCheque(Long partyId, Long chequeId, LocalDate date, String description, BigDecimal debit,
                            BigDecimal credit, String currency, Long userId) {
+        BigDecimal rate = "TRY".equals(currency) ? BigDecimal.ONE : chequeRate(partyId, chequeId);
         transactionRepository.save(PartyTransaction.forCheque(partyId, chequeId, date, description, debit, credit,
-                currency, BigDecimal.ONE, userId));
+                currency, rate, userId));
+    }
+
+    /** Çeki cariden alan (veya cariye veren) ilk ödeme fişinin kuru; bulunamazsa 1. */
+    private BigDecimal chequeRate(Long partyId, Long chequeId) {
+        List<BigDecimal> rates = jdbc.queryForList("""
+                select p.exchange_rate from payment p
+                where p.cheque_id = ? and p.party_id = ?
+                order by p.id limit 1
+                """, BigDecimal.class, chequeId, partyId);
+        if (rates.isEmpty() || rates.get(0) == null) {
+            log.warn("Çek {} için kur bulunamadı, 1 kabul edildi (cari={})", chequeId, partyId);
+            return BigDecimal.ONE;
+        }
+        return rates.get(0);
     }
 
     /** Belirli tarih itibarıyla TL bakiye (mutabakat). */
@@ -378,14 +396,21 @@ public class PartyService {
         return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
-    /** Carinin verdiği, henüz tahsil edilmemiş ve vadesi geçmemiş çek/senetler (TL). */
+    /**
+     * Carinin verdiği, henüz tahsil edilmemiş ve vadesi geçmemiş çek/senetler (TL).
+     * Döviz çeki, cariden alındığı tahsilat fişinin kuruyla TL'ye çevrilir (bakiye de o kurla düşmüştür).
+     */
     private BigDecimal chequeRiskTry(Long partyId) {
         BigDecimal v = jdbc.queryForObject("""
-                select coalesce(sum(c.amount), 0) from cheque c
+                select coalesce(sum(c.amount * case when c.currency_code = 'TRY' then 1 else coalesce(
+                           (select p.exchange_rate from payment p
+                            where p.cheque_id = c.id and p.party_id = c.party_id
+                            order by p.id limit 1), 1) end), 0)
+                from cheque c
                 where c.party_id = ? and c.direction = 'RECEIVED'
                   and c.status in ('PORTFOLIO','IN_BANK','ENDORSED') and c.due_date >= current_date
                 """, BigDecimal.class, partyId);
-        return v == null ? BigDecimal.ZERO : v;
+        return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     /** Satış rolü (yönetici/muhasebe değilse) yalnızca müşteri kartı yönetebilir. */
