@@ -40,6 +40,19 @@ check() {   # check <açıklama> <host> <yol> <beklenen-http-kodu> [içerik]
 check "web sayfası"            erp.localtest.me          /                                          200 '<div id="root">'
 check "API token istiyor"     erp.localtest.me          /api/v1/definitions/currencies             401
 check "Keycloak OIDC keşfi"    keycloak.erp.localtest.me /realms/erp/.well-known/openid-configuration 200 'keycloak.erp.localtest.me/realms/erp'
+
+# Web arayüzü güvenlik başlıkları (frontend/nginx.conf). React Router yolu da index.html ile aynı başlıkları almalı.
+for path in / /cari/1; do
+  headers=$(curl -s -D - -o /dev/null -H "Host: erp.localtest.me" "http://localhost$path" | tr -d '\r')
+  for h in 'X-Frame-Options: SAMEORIGIN' 'X-Content-Type-Options: nosniff' \
+           'Referrer-Policy: strict-origin-when-cross-origin' "Content-Security-Policy: frame-ancestors 'self'"; do
+    echo "$headers" | grep -qi "^$h" || { echo "HATA: $path yanıtında '$h' başlığı yok"; echo "$headers"; exit 1; }
+  done
+  if echo "$headers" | grep -qiE '^Server: nginx/[0-9]'; then
+    echo "HATA: $path yanıtı nginx sürümünü gösteriyor"; exit 1
+  fi
+done
+echo "OK  web arayüzü güvenlik başlıkları"
 kubectl -n $NS exec deploy/backend -- bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf "GET /actuator/health/readiness HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" >&3 && cat <&3' | grep -q '"UP"' \
   && echo "OK  backend hazır (readiness UP, Flyway migration'ları uygulandı)"
 echo "Kubernetes kurulumu doğrulandı."
