@@ -1,20 +1,51 @@
-# ERP — Web Tabanlı Ticari Yönetim Uygulaması
+# SAU ERP — Web ve Mobil Ticari Yönetim Uygulaması
 
-Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşiv), fatura kabul, cari takip, stok ve finans yönetimi.
+[![CI](https://github.com/rumeysakolukirik/sau-erp/actions/workflows/ci.yml/badge.svg)](https://github.com/rumeysakolukirik/sau-erp/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot 3](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F) ![React](https://img.shields.io/badge/React-18-61DAFB) ![React Native](https://img.shields.io/badge/React%20Native-Expo-000) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791) ![Keycloak](https://img.shields.io/badge/Keycloak-26-4D4D4D)
+
+Küçük ve orta ölçekli bir işletmenin fatura, cari, stok ve finans süreçlerini yöneten uçtan uca bir ERP uygulaması. Sakarya Üniversitesi 2026-2027 dönem projesidir; analiz dokümanlarından Kubernetes kurulumuna kadar tüm aşamaları kapsar.
+
+> **In English:** A full-stack ERP for invoicing (Turkish e-Invoice / e-Archive), accounts, inventory and finance. Spring Boot 3 (Java 21) REST API, React web app and React Native mobile app, with Keycloak + LDAP SSO and TOTP 2FA, role-based access, PostgreSQL with Flyway migrations, logs and traces shipped through Kafka and OpenTelemetry to OpenSearch, GitHub Actions CI, Playwright screen tests, k6 load tests and Kubernetes manifests.
+
+## Öne Çıkanlar
+
+- **İş kapsamı:** satış faturası ve e-Fatura / e-Arşiv gönderimi (mock entegratör), gelen fatura kutusu ve tutara göre onay akışı, cari kartlar ve ekstre, stok ve irsaliye, kasa / banka / tahsilat / ödeme / çek-senet, raporlar ve yönetici panosu, CSV ile veri geçişi.
+- **Güvenlik:** Keycloak + OpenLDAP ile tek oturum (OIDC), yönetici ve muhasebe rollerine zorunlu TOTP 2FA, JWT ile rol bazlı yetkilendirme, denetim kaydı (audit), UBL XML ayrıştırmada XXE koruması.
+- **Gözlemlenebilirlik:** Log4j2 ECS JSON logları Kafka üzerinden, OpenTelemetry trace ve metrikleri OTel Collector üzerinden OpenSearch'e akar. Her hata mesajındaki iz numarasıyla isteğin logu ve trace'i bulunur.
+- **Kalite ve DevOps:** GitHub Actions'ta backend, web, mobil ve Kubernetes (kind) işleri; Playwright ile gerçek tarayıcıda ekran turu; k6 yük testi; Flyway ile sürümlenmiş veritabanı şeması.
+- **Dokümantasyon:** iş analizi, veritabanı şeması (ER), teknik analiz, API listesi ve CI/CD dokümanları `docs/` altında.
+
+## Mimari
+
+```mermaid
+flowchart LR
+    WEB[React Web] -- REST + JWT --> API[Spring Boot API]
+    MOB[React Native] -- REST + JWT --> API
+    WEB -. OIDC .-> KC[Keycloak]
+    MOB -. OIDC .-> KC
+    KC --> LDAP[(OpenLDAP)]
+    API --> DB[(PostgreSQL)]
+    API --> MOCK[Mock e-Fatura entegratörü]
+    API -- loglar --> KAFKA[Kafka] --> OS[(OpenSearch)]
+    API -- trace / metrik --> OTEL[OTel Collector] --> OS
+```
+
+Ayrıntılar için [Teknik Analiz Dokümanı](docs/03-teknik-analiz-dokumani.md).
 
 ## Teknoloji Yığını
 
 | Katman | Teknoloji |
 |---|---|
-| Backend | Java 21, Spring Boot 3, Spring Data JPA, Flyway, Log4j2 |
-| Web | React (Vite), React Router |
-| Mobil | React Native (Expo SDK 58) — [mobile/README.md](mobile/README.md) |
+| Backend | Java 21, Spring Boot 3.5, Spring Data JPA (Hibernate), Flyway, Log4j2 |
+| Web | React 18, React Router 6, Vite |
+| Mobil | React Native (Expo SDK 58), React Navigation 7 ([mobile/README.md](mobile/README.md)) |
 | Veritabanı | PostgreSQL 16 |
-| Kimlik | Keycloak + OpenLDAP (SSO, 2FA, rol bazlı yetki) |
-| İş akışı | jBPM |
-| Loglama | Log4j2 → Kafka → OpenSearch |
-| İzleme | OpenTelemetry → OpenSearch |
-| Çalıştırma | Docker Compose |
+| Kimlik | Keycloak 26 + OpenLDAP (OIDC, TOTP 2FA, rol bazlı yetki) |
+| İş akışı | Durum makinesi tabanlı onay akışı (jBPM'e geçişe hazır arayüz) |
+| Loglama ve izleme | Log4j2 → Kafka → OpenSearch, OpenTelemetry → OpenSearch |
+| Test | JUnit 5, Spring Boot Test, Vitest, Playwright, k6 |
+| Çalıştırma | Docker Compose, Kubernetes (Kustomize, kind) |
+| CI | GitHub Actions |
 
 ## Dokümanlar
 
@@ -72,12 +103,15 @@ Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-tekni
 ## Proje Yapısı
 
 ```
-backend/    Spring Boot API (Java 21, Maven)
-frontend/   React (Vite)
-mobile/     React Native (Expo)
-docs/       Analiz dokümanları
-docker-compose.yml
-.github/workflows/ci.yml
+backend/     Spring Boot API (Java 21, Maven), modül bazlı paketler: invoice, inbox, party, stock, finance, report...
+frontend/    React web uygulaması (Vite)
+mobile/      React Native mobil uygulama (Expo)
+infra/       Keycloak realm, OpenLDAP kullanıcıları, gözlemlenebilirlik ayarları
+k8s/         Kubernetes manifestleri
+e2e/         Playwright ekran turu
+perf/        k6 yük testleri
+demo-data/   Veri geçişi için örnek CSV dosyaları
+docs/        Analiz ve tasarım dokümanları
 ```
 
 ## Durum
