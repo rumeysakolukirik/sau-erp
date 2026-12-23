@@ -156,7 +156,7 @@ function ManualTransactionForm({ partyId, onSaved }) {
           <input value={form.description} onChange={set('description')} maxLength={500} />
         </Field>
         <div className="wide">
-          <button type="submit" className="primary">
+          <button type="submit">
             Hareketi kaydet
           </button>
         </div>
@@ -267,7 +267,7 @@ export default function PartyDetailPage() {
           <div className="grid">
             <section className="card">
               <h2>Adresler</h2>
-              {p.addresses.length === 0 && <p className="muted">Adres yok.</p>}
+              {p.addresses.length === 0 && <p className="muted">Adres yok. Düzenle ekranından ekleyebilirsiniz.</p>}
               {p.addresses.map((a) => (
                 <p key={a.id}>
                   <b>{a.addressType === 'BILLING' ? 'Fatura' : 'Sevk'}</b>
@@ -279,7 +279,7 @@ export default function PartyDetailPage() {
             </section>
             <section className="card">
               <h2>İletişim kişileri</h2>
-              {p.contacts.length === 0 && <p className="muted">Kişi yok.</p>}
+              {p.contacts.length === 0 && <p className="muted">Kişi yok. Düzenle ekranından ekleyebilirsiniz.</p>}
               {p.contacts.map((c) => (
                 <p key={c.id}>
                   <b>{c.fullName}</b> {c.jobTitle && `· ${c.jobTitle}`}

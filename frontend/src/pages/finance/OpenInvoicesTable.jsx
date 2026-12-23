@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, INVOICE_TYPES } from '../../utils/format.js';
+import { formatAmount, formatDate, formatMoney, INVOICE_TYPES } from '../../utils/format.js';
 
 /** Açık faturalar; amounts verilirse her satıra kapama tutarı girilebilir. */
 export default function OpenInvoicesTable({ rows, amounts, onChange }) {
@@ -26,7 +26,7 @@ export default function OpenInvoicesTable({ rows, amounts, onChange }) {
               {formatDate(r.dueDate)} {r.overdueDays > 0 && `(${r.overdueDays} gün geçti)`}
             </td>
             <td className="num">
-              {formatMoney(r.payableAmount)} {r.currencyCode}
+              {formatAmount(r.payableAmount, r.currencyCode)}
             </td>
             <td className="num">{formatMoney(r.openAmount)}</td>
             {amounts && (

@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, formatQty, MOVEMENT_TYPES, PRODUCT_TYPES } from '../../utils/format.js';
+import { formatAmount, formatUnit, formatDate, formatMoney, formatQty, MOVEMENT_TYPES, PRODUCT_TYPES } from '../../utils/format.js';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -61,14 +61,14 @@ export default function ProductDetailPage() {
                 <dt>Tür</dt>
                 <dd>{PRODUCT_TYPES[p.productType]}</dd>
                 <dt>Birim</dt>
-                <dd>{p.unitName} ({p.unitCode})</dd>
+                <dd>{p.unitName}</dd>
                 <dt>KDV</dt>
                 <dd>%{Number(p.vatRate)}</dd>
                 <dt>Barkod</dt>
                 <dd>{p.barcode ?? '—'}</dd>
                 <dt>Alış / Satış</dt>
                 <dd>
-                  {formatMoney(p.purchasePrice)} / {formatMoney(p.salesPrice)} {p.currencyCode}
+                  {formatMoney(p.purchasePrice)} / {formatAmount(p.salesPrice, p.currencyCode)}
                 </dd>
               </dl>
             </section>
@@ -81,11 +81,11 @@ export default function ProductDetailPage() {
                   <dl className="dl">
                     <dt>Toplam</dt>
                     <dd className={p.belowMinimum ? 'debt' : ''}>
-                      {formatQty(p.totalQuantity)} {p.unitCode}
+                      {formatQty(p.totalQuantity)} {formatUnit(p.unitCode)}
                       {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}
                     </dd>
                     <dt>Minimum</dt>
-                    <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${p.unitCode}`}</dd>
+                    <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
                     {cost.data && (
                       <>
                         <dt>Ortalama maliyet</dt>

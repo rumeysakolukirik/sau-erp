@@ -1,6 +1,6 @@
 import { api } from '../api/client.js';
 import { useApi } from '../hooks/useApi.js';
-import { formatDate, formatQty } from '../utils/format.js';
+import { formatUnit, formatDate, formatQty } from '../utils/format.js';
 import Field from './Field.jsx';
 
 /** Gelen malın partisi ve tarihi (BR-30). */
@@ -28,7 +28,7 @@ export function LotSelect({ productId, warehouseId, value, onChange, empty, incl
       <option value="">{empty}</option>
       {lots.data?.map((l) => (
         <option key={l.lotId} value={l.lotId}>
-          {l.lotNo} · {formatDate(l.expiryDate)} · {formatQty(l.quantity)} {l.unitCode}
+          {l.lotNo} · {formatDate(l.expiryDate)} · {formatQty(l.quantity)} {formatUnit(l.unitCode)}
         </option>
       ))}
     </select>

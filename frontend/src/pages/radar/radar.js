@@ -1,6 +1,6 @@
 /** Kaçak Radarı ekranının sözlükleri ve hesapları. */
 export const CATEGORIES = {
-  LOSS: { label: 'Olası kayıp', hint: 'Fiyat farkı veya zararına satış', icon: 'trend', tone: 'bad' },
+  LOSS: { label: 'Olası kayıp', hint: 'Fiyat farkı, zararına satış, tarihi geçecek mal', icon: 'trend', tone: 'bad' },
   AT_RISK: { label: 'Risk altındaki tutar', hint: 'Henüz kaybedilmedi, işlem bekliyor', icon: 'alert', tone: 'warn' },
   TIED_UP: { label: 'Bağlı para', hint: 'Satılmayan stokta duruyor', icon: 'box', tone: '' },
 };

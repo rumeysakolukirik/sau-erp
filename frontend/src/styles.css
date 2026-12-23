@@ -114,6 +114,7 @@ tfoot th { border-top: 2px solid var(--border); }
 .dl dd { margin: 0; }
 .debt { color: var(--danger); font-weight: 600; }
 .info { background: #e7f3ea; color: #1a6b34; padding: .75rem; border-radius: 6px; margin-bottom: 1rem; }
+.info.waiting { background: #fff7e0; color: #7a4d00; }
 .alert { margin-bottom: 1rem; }
 .muted-badge { background: #eee; color: var(--muted); }
 

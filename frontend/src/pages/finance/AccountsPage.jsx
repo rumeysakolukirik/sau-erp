@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { ACCOUNT_TYPES, fieldErrors, formatMoney } from '../../utils/format.js';
+import { formatAmount, ACCOUNT_TYPES, fieldErrors, formatMoney } from '../../utils/format.js';
 
 const EMPTY = { code: '', name: '', accountType: 'CASH', currencyCode: 'TRY', bankName: '', branchName: '', iban: '' };
 
@@ -122,7 +122,7 @@ export default function AccountsPage() {
                   <td>{ACCOUNT_TYPES[a.accountType]}</td>
                   <td>{a.accountType === 'BANK' ? `${a.bankName} · ${a.iban}` : '—'}</td>
                   <td className={`num ${Number(a.balance) < 0 ? 'debt' : ''}`}>
-                    {formatMoney(a.balance)} {a.currencyCode}
+                    {formatAmount(a.balance, a.currencyCode)}
                   </td>
                 </tr>
               ))}

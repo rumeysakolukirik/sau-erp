@@ -1,5 +1,5 @@
 // Transfer ekranlarının saf mantığı: hesap cümleleri ve süreç adımları.
-import { formatDateTime, formatMoney, formatQty, ROLE_LABELS } from '../../utils/format.js';
+import { formatDateTime, formatMoney, formatQty, formatUnit, ROLE_LABELS } from '../../utils/format.js';
 
 const RESULTS = { ONAY: 'Onayladı', RED: 'Reddetti', SEVK: 'Sevk etti', TESLIM: 'Teslim aldı', ACIKLANDI: 'Açıkladı' };
 
@@ -41,7 +41,7 @@ export function calculationRows(transfer) {
 
 export function savingText(transfer) {
   const c = transfer.calculation;
-  const unit = transfer.lines[0].unitCode;
+  const unit = formatUnit(transfer.lines[0].unitCode);
   return `${formatQty(transfer.lines[0].quantity)} ${unit} × ${formatMoney(c.unitCost)} ₺ maliyet = ${formatMoney(c.savedTry)} ₺ kurtarılır. `
     + `Taşıma masrafı ${formatMoney(c.transportCostTry)} ₺.`;
 }

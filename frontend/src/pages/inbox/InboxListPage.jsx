@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, INBOX_SOURCES, INBOX_STATUSES, PROFILES } from '../../utils/format.js';
+import { formatAmount, formatDate, INBOX_SOURCES, INBOX_STATUSES, PROFILES } from '../../utils/format.js';
 
 function Deadline({ row }) {
   if (row.daysLeft === null || row.daysLeft === undefined) return <span className="muted">—</span>;
@@ -109,7 +109,7 @@ export default function InboxListPage() {
                     </td>
                     <td>{formatDate(d.issueDate)}</td>
                     <td className="num">
-                      {formatMoney(d.payableAmount)} {d.currencyCode}
+                      {formatAmount(d.payableAmount, d.currencyCode)}
                     </td>
                     <td>
                       <Deadline row={d} />
