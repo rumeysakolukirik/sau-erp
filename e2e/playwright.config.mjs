@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Uçtan uca ekran turu: docker compose ile ayağa kalkmış sisteme karşı çalışır (bkz. README).
+// Uçtan uca ekran turu: docker compose ile ayağa kalkmış sisteme karşı çalışır (bkz. docs/06-kurulum.md).
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.mjs',
