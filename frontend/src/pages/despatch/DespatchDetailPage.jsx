@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { DESPATCH_DIRECTIONS, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
 
 export default function DespatchDetailPage() {
   const { id } = useParams();
@@ -81,7 +81,7 @@ export default function DespatchDetailPage() {
           <section className="card">
             <dl className="dl">
               <dt>Yön</dt>
-              <dd>{DESPATCH_DIRECTIONS[d.direction]}</dd>
+              <dd>{DESPATCH_DIRECTIONS[d.direction]}{d.purpose !== 'SALE' && ` · ${DESPATCH_PURPOSES[d.purpose]}, fatura beklenmez`}</dd>
               <dt>Cari</dt>
               <dd>
                 <Link to={`/cari/${d.partyId}`}>{d.partyCode}</Link> · {d.partyName}

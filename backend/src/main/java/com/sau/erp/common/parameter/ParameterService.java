@@ -22,6 +22,15 @@ public class ParameterService {
     public static final String MAX_DAYS_AFTER_DESPATCH = "invoice.maxDaysAfterDespatch";
     public static final String UNINVOICED_DESPATCH_DAYS = "desk.uninvoicedDespatchDays";
     public static final String REMINDER_DUE_DAYS = "reminder.dueDays";
+    public static final String RADAR_PRICE_RISE = "radar.priceRisePercent";
+    public static final String RADAR_MONTHLY_INCREASE = "radar.monthlyPriceIncreasePercent";
+    public static final String RADAR_MIN_PRICE_IMPACT = "radar.minPriceImpactTry";
+    public static final String RADAR_IDLE_DAYS = "radar.idleReceivableDays";
+    public static final String RADAR_DEAD_STOCK_DAYS = "radar.deadStockDays";
+    public static final String RADAR_DEADLINE_DAYS = "radar.deadlineDays";
+    public static final String RADAR_DUPLICATE_DAYS = "radar.duplicateDays";
+    public static final String RADAR_RESOLVE_DAYS = "radar.resolveDays";
+    public static final String RADAR_SECOND_PERSON_LIMIT = "radar.falseAlarmSecondPersonTry";
 
     private static final ZoneId TR = ZoneId.of("Europe/Istanbul");
 

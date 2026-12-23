@@ -9,6 +9,7 @@ import Icon from './Icon.jsx';
 const ICONS = {
   INBOX: 'inbox', UNINVOICED_DESPATCH: 'truck', DRAFT_INVOICE: 'invoice', SEND_ERROR: 'alert', CHEQUE: 'cheque',
   OVERDUE: 'coins', REMINDER_DRAFT: 'mail', FAILED_EMAIL: 'mail', DRAFT_DESPATCH: 'truck', LOW_STOCK: 'box',
+  RADAR: 'radar', RADAR_MISSED: 'alert',
 };
 const VISIBLE = 8;
 
@@ -27,7 +28,7 @@ export default function WorkItems() {
         {list.length === 0 && <p className="empty">Bugün sizi bekleyen iş yok.</p>}
         <ul className="work-items">
           {list.slice(0, VISIBLE).map((i) => (
-            <li key={`${i.type}${i.link}`}>
+            <li key={`${i.type}${i.title}${i.link}`}>
               <Link to={i.link}>
                 <span className={`kpi-icon ${i.legalDeadline ? (i.legalDeadline <= today ? 'bad' : 'warn') : ''}`}>
                   <Icon name={ICONS[i.type]} size={18} />

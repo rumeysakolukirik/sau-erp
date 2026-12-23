@@ -244,3 +244,17 @@ a.kpi:hover { border-color: #b9c9ea; transform: translateY(-1px); transition: tr
 .card.narrow { max-width: 640px; }
 .stack { display: flex; flex-direction: column; gap: .9rem; }
 .stack p { margin: 0; }
+
+/* Sprint 13: Kaçak Radarı */
+.kpi-button { text-align: left; }
+.kpi-button.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.radar-actions { align-items: center; }
+.notice { background: var(--warn-soft); color: var(--warn); padding: .75rem; border-radius: 6px; margin: 0 0 1rem; }
+.notice ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.dl + .notice { margin-top: 1rem; }
+.rf-watching { background: #eee; color: var(--muted); }
+.rf-open { background: var(--danger-bg); color: var(--danger); }
+.rf-in_review { background: var(--warn-soft); color: var(--warn); }
+.rf-resolved { background: var(--success-soft); color: #1a6b34; }
+.rf-false_alarm { background: #eee; color: var(--muted); }
+.selected-row td { background: var(--accent-soft); }

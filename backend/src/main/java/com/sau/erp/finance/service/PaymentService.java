@@ -259,7 +259,21 @@ public class PaymentService {
         if (p.getStatus() != Payment.Status.POSTED) {
             throw new BusinessException("İptal edilmiş fişte kapama yapılamaz");
         }
-        allocate(p, req.allocations(), Boolean.TRUE.equals(req.auto()), currentUser.currentUserId());
+        Long userId = currentUser.currentUserId();
+        allocate(p, req.allocations(), Boolean.TRUE.equals(req.auto()), userId);
+        audit.record("PAYMENT", id, "ALLOCATE", null, Map.of("auto", Boolean.TRUE.equals(req.auto())), userId);
+        return toDto(p, true);
+    }
+
+    /** Avans işareti (KR-07): henüz faturası olmayan, bilerek açıkta bırakılan tahsilat. */
+    @Transactional
+    public PaymentDto markAdvance(Long id, boolean advance) {
+        Payment p = find(id);
+        if (p.getStatus() != Payment.Status.POSTED || p.getDirection() != PaymentDirection.COLLECTION) {
+            throw new BusinessException("Yalnızca iptal edilmemiş tahsilat avans olarak işaretlenir");
+        }
+        p.markAdvance(advance);
+        audit.record("PAYMENT", id, advance ? "MARK_ADVANCE" : "UNMARK_ADVANCE", null, null, currentUser.currentUserId());
         return toDto(p, true);
     }
 
@@ -417,7 +431,7 @@ public class PaymentService {
         return new PaymentDto(p.getId(), p.getPaymentNo(), p.getDirection(), p.getMethod(), p.getStatus(), p.getPartyId(),
                 party == null ? null : party.getCode(), party == null ? null : party.displayName(), p.getAccountId(),
                 accountCode, p.getChequeId(), chequeSerial, p.getPaymentDate(), p.getAmount(), p.getCurrencyCode(),
-                p.getExchangeRate(), allocated, p.getAmount().subtract(allocated), p.getDescription(), dtoAllocations,
+                p.getExchangeRate(), allocated, p.getAmount().subtract(allocated), p.isAdvance(), p.getDescription(), dtoAllocations,
                 p.getCreatedAt());
     }
 

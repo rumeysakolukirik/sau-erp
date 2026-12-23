@@ -132,6 +132,26 @@ function ReturnForm({ invoice, onDone }) {
   );
 }
 
+/** Maliyet altı satış uyarısı (MAL-03). Satış rolüne sunucu tutar göndermez. */
+function CostWarning({ check, draft }) {
+  if (!check?.belowCost) return null;
+  return (
+    <div className="notice" role="status">
+      <b>{draft ? 'Bu fatura maliyetin altında satış içeriyor.' : 'Bu faturada maliyetin altında satış var.'}</b>
+      {check.totalDifferenceTry !== undefined && ` Toplam fark ${formatMoney(check.totalDifferenceTry)} ₺.`}
+      <ul>
+        {check.lines.map((l) => (
+          <li key={l.lineNo}>
+            {l.description}
+            {l.kind && `: satış ${formatMoney(l.unitPriceTry)} ₺, ${l.kind === 'BELOW_AVERAGE'
+              ? `ortalama maliyet ${formatMoney(l.averageCost)} ₺` : `son alış ${formatMoney(l.lastPurchasePrice)} ₺ (yerine koyma zararı)`}, fark ${formatMoney(l.differenceTry)} ₺`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function InvoiceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -142,6 +162,7 @@ export default function InvoiceDetailPage() {
   const [showReturn, setShowReturn] = useState(false);
   const [mailTo, setMailTo] = useState(null);   // null: form kapalı
   const invoice = useApi(() => api.get(`/invoices/${id}`), [id, reload]);
+  const costCheck = useApi(() => api.get(`/invoices/${id}/cost-check`), [id, reload]);
   const inv = invoice.data;
 
   const drafter = hasRole('SATIS') || hasRole('MUHASEBE');
@@ -284,6 +305,7 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          <CostWarning check={costCheck.data} draft={inv.status === 'DRAFT'} />
           {inv.disputedAt && <div className="alert">İtirazlı fatura: {inv.disputeNote}. Vade hatırlatması gönderilmez.</div>}
           {mailTo !== null && (
             <SendEmailForm title="Faturayı PDF ekiyle gönder" defaultTo={mailTo} onClose={() => setMailTo(null)}

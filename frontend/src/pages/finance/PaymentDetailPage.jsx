@@ -38,9 +38,15 @@ export default function PaymentDetailPage() {
             <h1>
               {PAYMENT_DIRECTIONS[p.direction]} {p.paymentNo}{' '}
               {p.status === 'CANCELLED' && <span className="badge muted-badge">İptal</span>}
+              {p.advance && <span className="badge">Avans</span>}
             </h1>
             <div className="actions">
               <Link className="button" to="/finans/fisler">‹ Liste</Link>
+              {canEdit && p.status === 'POSTED' && p.direction === 'COLLECTION' && (p.advance || Number(p.unallocatedAmount) > 0) && (
+                <button type="button" onClick={() => act(() => api.put(`/payments/${id}/advance?value=${!p.advance}`))}>
+                  {p.advance ? 'Avans işaretini kaldır' : 'Avans olarak işaretle'}
+                </button>
+              )}
               {canEdit && p.status === 'POSTED' && (
                 <button type="button" onClick={() => {
                   const reason = window.prompt('İptal gerekçesi');

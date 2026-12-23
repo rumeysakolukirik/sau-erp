@@ -11,4 +11,10 @@ public record StockMovementDto(Long id, LocalDate movementDate, MovementType mov
                                Long productId, String productCode, String productName,
                                Long warehouseId, String warehouseCode, BigDecimal quantity, BigDecimal unitCost,
                                String description, Long despatchLineId, UUID transferGroup) {
+
+    /** Satış rolü maliyeti görmez (MAL-03). */
+    public StockMovementDto withoutCost() {
+        return new StockMovementDto(id, movementDate, movementType, productId, productCode, productName, warehouseId,
+                warehouseCode, quantity, null, description, despatchLineId, transferGroup);
+    }
 }

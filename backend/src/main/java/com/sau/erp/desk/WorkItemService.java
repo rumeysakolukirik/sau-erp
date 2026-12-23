@@ -3,13 +3,16 @@ package com.sau.erp.desk;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.common.text.TrFormat;
+import com.sau.erp.radar.RadarRule;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -71,6 +74,10 @@ public class WorkItemService {
         }
         if (accounting || manager) {
             items.addAll(failedEmails(today, manager));
+            items.addAll(radarFindings(roles, today));
+        }
+        if (manager) {
+            items.addAll(missedRadarScan());
         }
         if (warehouse) {
             items.addAll(draftDespatches(today));
@@ -102,7 +109,7 @@ public class WorkItemService {
                         + "sum((l.quantity - l.invoiced_quantity) * pr.sales_price) filter (where pr.currency_code = 'TRY') as amount "
                         + "from despatch d join party p on p.id = d.party_id join despatch_line l on l.despatch_id = d.id "
                         + "join product pr on pr.id = l.product_id "
-                        + "where d.direction = 'OUT' and d.status = 'APPROVED' and d.despatch_date <= ? "
+                        + "where d.direction = 'OUT' and d.status = 'APPROVED' and d.purpose = 'SALE' and d.despatch_date <= ? "
                         + "and l.quantity > l.invoiced_quantity "
                         + "group by d.id, d.despatch_no, d.despatch_date, p.title, p.first_name, p.last_name "
                         + "order by d.despatch_date limit " + PER_TYPE,
@@ -170,6 +177,40 @@ public class WorkItemService {
                 (rs, n) -> new WorkItem("FAILED_EMAIL", "Gönderilemeyen e-posta var",
                         rs.getLong("cnt") + " e-posta üç denemede de gitmedi", null, null,
                         since(rs.getObject("since", LocalDate.class), today), "/e-postalar?durum=FAILED"));
+    }
+
+    /**
+     * Sorumlusu bu rol olan radar bulguları. KR-01, KR-06 ve KR-10 zaten yukarıdaki listelerde (faturasız irsaliye, vadesi
+     * geçmiş alacak, gelen fatura) olduğu için tekrarlanmaz; ölü stok (KR-08) günlük iş değildir, yalnızca radarda durur.
+     * Küçük fiyat bulguları haftada bir, pazartesi tek satırda hatırlatılır.
+     */
+    private List<WorkItem> radarFindings(Set<String> roles, LocalDate today) {
+        String[] assigned = roles.toArray(String[]::new);
+        List<WorkItem> items = new ArrayList<>(jdbc.query("select id, rule_code, detail, amount_try, "
+                        + "(first_seen_at at time zone 'Europe/Istanbul')::date as since from radar_finding "
+                        + "where status in ('OPEN','IN_REVIEW') and not minor and rule_code in ('KR-02','KR-03','KR-04','KR-07') "
+                        + "and assigned_role = any(?) order by amount_try desc limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("RADAR", "Radar: " + RadarRule.ofCode(rs.getString("rule_code")).title(),
+                        rs.getString("detail"), null, rs.getBigDecimal("amount_try"),
+                        since(rs.getObject("since", LocalDate.class), today), "/radar?bulgu=" + rs.getLong("id")),
+                (Object) assigned));
+        if (today.getDayOfWeek() == DayOfWeek.MONDAY) {
+            items.addAll(jdbc.query("select count(*) as cnt, sum(amount_try) as amount from radar_finding "
+                            + "where minor and status in ('OPEN','IN_REVIEW','WATCHING') and assigned_role = any(?) having count(*) > 0",
+                    (rs, n) -> new WorkItem("RADAR", "Haftalık özet: küçük fiyat farkları", rs.getLong("cnt")
+                            + " bulgu alt sınırın altında", null, rs.getBigDecimal("amount"), 0, "/radar?kucuk=1"),
+                    (Object) assigned));
+        }
+        return items;
+    }
+
+    /** Gece taraması çalışmadıysa yönetici hem ana sayfada hem sabah özetinde görür. */
+    private List<WorkItem> missedRadarScan() {
+        return jdbc.query("select max(finished_at) as last from radar_scan where status = 'SUCCESS' "
+                        + "having max(finished_at) is null or max(finished_at) < now() - interval '26 hours'",
+                (rs, n) -> new WorkItem("RADAR_MISSED", "Kaçak Radarı taraması çalışmadı", rs.getTimestamp("last") == null
+                        ? "Henüz başarılı tarama yok" : "Son başarılı tarama " + TrFormat.date(rs.getTimestamp("last").toInstant()
+                        .atZone(ZoneId.of("Europe/Istanbul")).toLocalDate()), null, null, 0, "/radar"));
     }
 
     private List<WorkItem> draftDespatches(LocalDate today) {

@@ -6,6 +6,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.parameter.ParameterService;
+import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.domain.StockMovement;
@@ -79,12 +80,18 @@ public class StockService {
     public PageResponse<StockMovementDto> movements(Long productId, Long warehouseId, int page, int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         if (productId != null) {
-            return PageResponse.of(movementRepository.movementsOfProduct(productId, pageable), m -> m);
+            return PageResponse.of(movementRepository.movementsOfProduct(productId, pageable), this::visible);
         }
         if (warehouseId != null) {
-            return PageResponse.of(movementRepository.movementsOfWarehouse(warehouseId, pageable), m -> m);
+            return PageResponse.of(movementRepository.movementsOfWarehouse(warehouseId, pageable), this::visible);
         }
         throw ValidationFailedException.of("productId", "Ürün veya depo seçilmelidir");
+    }
+
+    private StockMovementDto visible(StockMovementDto m) {
+        boolean seesCost = currentUser.hasRole(Roles.DEPO) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.YONETICI);
+        return seesCost ? m : m.withoutCost();
     }
 
     // ------------------------------------------------------------------ komutlar

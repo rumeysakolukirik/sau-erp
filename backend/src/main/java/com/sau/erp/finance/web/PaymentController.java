@@ -80,6 +80,13 @@ public class PaymentController {
         return ApiResponse.ok(service.removeAllocation(id, allocationId));
     }
 
+    @PutMapping("/payments/{id}/advance")
+    @PreAuthorize(FinanceRoles.WRITE)
+    @Operation(summary = "Tahsilatı avans olarak işaretle veya işareti kaldır (KR-07)")
+    public ApiResponse<PaymentDto> markAdvance(@PathVariable Long id, @RequestParam boolean value) {
+        return ApiResponse.ok(service.markAdvance(id, value));
+    }
+
     @PostMapping("/payments/{id}/cancel")
     @PreAuthorize(FinanceRoles.WRITE)
     @Operation(summary = "Fişi iptal et (kapama kaldırılır, ters kayıt)")

@@ -89,6 +89,16 @@ test('ekran turu', async ({ page }) => {
   await shot('24-parametre-merkezi', '/parametreler', 'Parametre Merkezi');
   await shot('25-e-postalar', '/e-postalar', 'E-postalar');
   await shot('26-bildirim-ayarlari', '/bildirimler', 'Bildirim ayarlarım');
+  await shot('27-kacak-radari', '/radar', 'Kaçak Radarı', async () => {
+    await page.getByRole('button', { name: 'Sessiz zam' }).first().click();
+    await page.getByText('Önerilen adım').waitFor();
+  });
+  await shot('28-raporlar-karlilik', '/raporlar', 'Raporlar: kârlılık', async () => {
+    await page.getByRole('button', { name: 'Kârlılık' }).click();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(400);
+  });
+  if (data.cheap) await shot('29-maliyet-alti-uyarisi', `/faturalar/${data.cheap.id}`, 'Fatura detayı: maliyet altı satış uyarısı');
 });
 
 test.afterAll(() => {
