@@ -11,6 +11,7 @@ import com.sau.erp.finance.domain.Cheque;
 import com.sau.erp.finance.domain.ChequeDirection;
 import com.sau.erp.finance.domain.ChequeMovement;
 import com.sau.erp.finance.domain.ChequeStatus;
+import com.sau.erp.finance.domain.Payment;
 import com.sau.erp.finance.domain.PaymentDirection;
 import com.sau.erp.finance.domain.TreasuryAccount;
 import com.sau.erp.finance.domain.TreasuryMovementType;
@@ -18,6 +19,8 @@ import com.sau.erp.finance.dto.ChequeActionRequest;
 import com.sau.erp.finance.dto.ChequeDto;
 import com.sau.erp.finance.repository.ChequeMovementRepository;
 import com.sau.erp.finance.repository.ChequeRepository;
+import com.sau.erp.finance.repository.PaymentAllocationRepository;
+import com.sau.erp.finance.repository.PaymentRepository;
 import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.service.PartyService;
 import com.sau.erp.user.service.CurrentUserService;
@@ -56,15 +59,20 @@ public class ChequeService {
     private final PartyService partyService;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final PaymentRepository payments;
+    private final PaymentAllocationRepository allocations;
 
     public ChequeService(ChequeRepository cheques, ChequeMovementRepository movements, TreasuryService treasury,
-                         PartyService partyService, CurrentUserService currentUser, AuditService audit) {
+                         PartyService partyService, CurrentUserService currentUser, AuditService audit,
+                         PaymentRepository payments, PaymentAllocationRepository allocations) {
         this.cheques = cheques;
         this.movements = movements;
         this.treasury = treasury;
         this.partyService = partyService;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.payments = payments;
+        this.allocations = allocations;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -170,7 +178,11 @@ public class ChequeService {
         return get(id);
     }
 
-    /** Karşılıksız: müşteri yeniden borçlanır (tahsilatla düşen alacak geri gelir). */
+    /**
+     * Karşılıksız: müşteri yeniden borçlanır (tahsilatla düşen alacak geri gelir). Çekin tahsilat fişinin
+     * fatura kapamaları da kaldırılır; aksi halde cari borçlu olduğu halde fatura "ödendi" görünür,
+     * açık faturalar ve yaşlandırmada çıkmaz, yeni tahsilat da o faturaya kapatılamazdı.
+     */
     @Transactional
     public ChequeDto bounce(Long id, ChequeActionRequest req) {
         Cheque c = find(id);
@@ -182,7 +194,14 @@ public class ChequeService {
         partyService.postCheque(c.getPartyId(), c.getId(), date(req), "Karşılıksız çek/senet " + c.getSerialNo(),
                 c.getAmount(), BigDecimal.ZERO, c.getCurrencyCode(), userId);
         transition(c, ChequeStatus.BOUNCED, date(req), null, null, note(req, "Karşılıksız"), userId);
-        audit.record("CHEQUE", id, "BOUNCE", null, Map.of("amount", c.getAmount()), userId);
+        BigDecimal released = BigDecimal.ZERO;
+        for (Payment p : payments.findByChequeIdAndDirectionAndStatus(c.getId(), PaymentDirection.COLLECTION,
+                Payment.Status.POSTED)) {
+            released = released.add(allocations.allocatedFromPayment(p.getId()));
+            allocations.deleteByPaymentId(p.getId());
+        }
+        audit.record("CHEQUE", id, "BOUNCE", null, Map.of("amount", c.getAmount(), "releasedAllocation", released),
+                userId);
         log.warn("Karşılıksız çek: {} cari={} tutar={}", c.getSerialNo(), c.getPartyId(), c.getAmount());
         return get(id);
     }

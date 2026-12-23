@@ -137,7 +137,10 @@ public class PaymentService {
         }, partyId);
     }
 
-    /** Alacak (COLLECTION) veya borç (PAYMENT) yaşlandırması, TL, cari bazında (RAP-03). */
+    /**
+     * Alacak (COLLECTION) veya borç (PAYMENT) yaşlandırması, TL, cari bazında (RAP-03). Geçmiş bir tarih
+     * itibarıyla istendiğinde yalnızca o tarihe kadar yapılmış tahsilat/ödemelerin kapamaları düşülür.
+     */
     public List<AgingRowDto> aging(PaymentDirection direction, LocalDate asOf) {
         LocalDate day = asOf != null ? asOf : LocalDate.now();
         String filter = direction == PaymentDirection.COLLECTION
@@ -148,7 +151,10 @@ public class PaymentService {
                 select i.party_id, coalesce(i.due_date, i.issue_date) as due,
                        (i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate as open_try
                 from invoice i
-                left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a
+                left join (select pa.invoice_id, sum(pa.amount) allocated
+                           from payment_allocation pa join payment p on p.id = pa.payment_id
+                           where p.payment_date <= ?
+                           group by pa.invoice_id) a
                        on a.invoice_id = i.id
                 where i.status in """ + POSTED_STATUSES + " and " + filter + " " + """
                   and i.payable_amount > coalesce(a.allocated, 0) and i.issue_date <= ?
@@ -159,7 +165,7 @@ public class PaymentService {
             long days = ChronoUnit.DAYS.between(rs.getObject("due", LocalDate.class), day);
             int bucket = days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4;
             b[bucket] = b[bucket].add(rs.getBigDecimal("open_try"));
-        }, day);
+        }, day, day);
         Map<Long, Party> parties = partyService.findByIds(rows.keySet());
         List<AgingRowDto> result = new ArrayList<>();
         rows.forEach((partyId, b) -> {
@@ -258,6 +264,11 @@ public class PaymentService {
         Payment p = find(id);
         if (p.getStatus() != Payment.Status.POSTED) {
             throw new BusinessException("İptal edilmiş fişte kapama yapılamaz");
+        }
+        if (p.getChequeId() != null && cheques.findById(p.getChequeId())
+                .map(c -> c.getStatus() == ChequeStatus.BOUNCED || c.getStatus() == ChequeStatus.RETURNED)
+                .orElse(false)) {
+            throw new BusinessException("Çek/senedi karşılıksız çıkmış fiş faturaya kapatılamaz");
         }
         allocate(p, req.allocations(), Boolean.TRUE.equals(req.auto()), currentUser.currentUserId());
         return toDto(p, true);
