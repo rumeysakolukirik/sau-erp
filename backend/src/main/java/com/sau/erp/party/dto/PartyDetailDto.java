@@ -25,11 +25,13 @@ public record PartyDetailDto(
     public record Contact(Long id, String fullName, String jobTitle, String phone, String email) {
     }
 
+    /** balance null ise kullanıcı finans bilgisini göremez (BR-28); risk limiti de verilmez. */
     public static PartyDetailDto from(Party p, BalanceDto balance) {
         return new PartyDetailDto(
                 p.getId(), p.getCode(), p.getPartyRole(), p.getLegalType(),
                 p.getTitle(), p.getFirstName(), p.getLastName(), p.displayName(),
-                p.getTaxId(), p.getTaxOffice(), p.getCurrencyCode(), p.getPaymentTermDays(), p.getRiskLimit(),
+                p.getTaxId(), p.getTaxOffice(), p.getCurrencyCode(), p.getPaymentTermDays(),
+                balance == null ? null : p.getRiskLimit(),
                 p.isEInvoiceRegistered(), p.getEInvoiceAlias(), p.getEInvoiceCheckedAt(),
                 p.getEmail(), p.getPhone(), p.getNotes(), p.isActive(), p.getVersion(),
                 p.getAddresses().stream().map(a -> new Address(a.getId(), a.getAddressType(), a.getAddressLine(),

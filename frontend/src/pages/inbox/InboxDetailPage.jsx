@@ -7,8 +7,9 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
-  CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, PROFILES,
+  CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
+import RejectForm from './RejectForm.jsx';
 
 const ICON = { PASS: '✓', WARN: '!', FAIL: '✗' };
 
@@ -18,6 +19,7 @@ export default function InboxDetailPage() {
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState(null);
   const [xml, setXml] = useState(null);
+  const [rejecting, setRejecting] = useState(false);
   const [register, setRegister] = useState({ warehouseId: '', receiveStock: true });
   const doc = useApi(() => api.get(`/inbox/${id}`), [id, reload]);
   const warehouses = useApi(() => api.get('/warehouses'));
@@ -38,9 +40,10 @@ export default function InboxDetailPage() {
     }
   };
 
-  const reject = () => {
-    const reason = window.prompt('Ret gerekçesi (zorunlu)');
-    if (reason && reason.trim()) run('reject', { reason });
+  const reject = async (body) => {
+    await api.post(`/inbox/${id}/reject`, body);
+    setRejecting(false);
+    setReload((r) => r + 1);
   };
 
   const showXml = async () => {
@@ -89,13 +92,14 @@ export default function InboxDetailPage() {
                 </button>
               )}
               {open && (d.status !== 'PENDING_APPROVAL' ? clerk || manager : manager) && (
-                <button type="button" onClick={reject}>
+                <button type="button" onClick={() => setRejecting(true)}>
                   Reddet
                 </button>
               )}
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          {rejecting && open && <RejectForm document={d} onReject={reject} onClose={() => setRejecting(false)} />}
           {d.status === 'PENDING_APPROVAL' && (
             <div className="info">
               Onay limiti ({formatMoney(d.approvalLimit)} TL) aşıldığı için yönetici onayı bekleniyor
@@ -148,6 +152,12 @@ export default function InboxDetailPage() {
                   <>
                     <dt>Ret gerekçesi</dt>
                     <dd>{d.rejectReason}</dd>
+                  </>
+                )}
+                {d.objectionMethod && (
+                  <>
+                    <dt>İtiraz</dt>
+                    <dd>{OBJECTION_METHODS[d.objectionMethod]} · {d.objectionReference} · {formatDate(d.objectionDate)}</dd>
                   </>
                 )}
                 {d.decidedAt && (

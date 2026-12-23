@@ -428,6 +428,36 @@ POST /api/v1/migration/PARTY?dryRun=true   (file=cari.csv)
   "errors": [ { "rowNo": 3, "field": "vkn_tckn", "message": "Geçerli bir VKN giriniz (10 hane, kontrol hanesi tutmalı)" } ] } }
 ```
 
+## Parametre Merkezi, Bugün Masası ve e-posta (S12)
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/parameters?asOf=` | YON, MUH | Parametreler; `asOf` verilirse o günkü değerler (PRM-01, BR-23) |
+| GET | `/parameters/{key}/history` | YON, MUH | Değişiklik geçmişi (PRM-02) |
+| PUT | `/parameters/{key}` | YON | `{value, validFrom?, note?}`; tür ve aralık denetlenir, geçmiş tarih verilemez |
+| GET | `/work-items` | Tümü | Role göre iş listesi; sıra: yasal süre, TL etkisi, bekleme süresi (BGN-01). Depoya tutar verilmez |
+| GET | `/invoices/{id}/pdf` | MUH, SAT, YON | Fatura PDF görüntüsü (FKS-12) |
+| GET | `/parties/{id}/statement/pdf?from=&to=` | MUH, SAT, YON | Ekstre PDF'i |
+| POST | `/invoices/{id}/email` | MUH, SAT, YON | `{to, note?}`; faturayı PDF ekiyle sıraya alır, `202` (EPS-01) |
+| POST | `/parties/{id}/statement/email?from=&to=` | MUH, SAT, YON | `{to, note?}`; ekstreyi sıraya alır, `202` |
+| GET | `/invoices/{id}/emails`, `/parties/{id}/emails` | MUH, SAT, YON | Gönderimler ve sonuçları |
+| GET | `/emails?status=&page=&size=`, `/emails/{id}` | MUH, YON | Giden e-postalar; çalışan bildirimlerini yalnızca YON görür |
+| PUT | `/emails/{id}` | MUH, YON | Taslağı düzenle `{to, subject, body}` |
+| POST | `/emails/{id}/approve` · `/cancel` · `/retry` | MUH, YON | Taslağı onayla · göndermekten vazgeç · hatalıyı yeniden dene |
+| POST | `/emails/reminders/prepare?day=` | MUH, YON | Vade hatırlatma taslaklarını şimdi hazırla (normalde her gün 08:00, EPS-02) |
+| GET, PUT | `/me/notifications` | Tümü | Kendi bildirim adresim ve aboneliklerim (EPS-03) |
+| POST | `/me/notifications/test` · `/summary` | Tümü | Kendime deneme e-postası · bugünün özeti (dakikada bir) |
+| POST, DELETE | `/invoices/{id}/dispute` | MUH, YON | İtirazlı işaretle `{note}` / kaldır; itirazlıya hatırlatma gitmez (BR-24) |
+
+**E-posta kuyruğu:** e-posta, işi yapan işlemle aynı transaction'da `email_message` tablosuna yazılır ve 15 saniyede bir çalışan görevle
+SMTP üzerinden gönderilir. Posta sunucusu kapalıysa iş durmaz; 1 ve 5 dakika sonra yeniden denenir, üçüncü hatada `FAILED` olur ve
+Bugün Masası'na düşer. `event_key` aynı olay için ikinci e-postayı, `FOR UPDATE SKIP LOCKED` iki uygulama kopyasının aynı kaydı almasını engeller.
+
+**Değişen kurallar:** `invoice.selfApprovalLimitTry` üstündeki satış faturasını hazırlayan onaylayamaz, `403` (BR-26) · e-Arşiv iptali alıcıya
+iletildikten sonra `invoice.eArchiveCancelDays` günle sınırlı, `422` (BR-17) · ticari fatura yanıt süresi `inbox.commercialResponseDays`
+parametresinden okunur (BR-11) · temel e-Faturanın reddi `objectionMethod` (`KEP`, `NOTER`, `TAAHHUTLU_MEKTUP`), `objectionReference` ve
+`objectionDate` ister, `400` (BR-25) · DEPO rolüne cari kartta `balance` ve `riskLimit` dönmez (BR-28).
+
 ## Sistem
 
 | Metot | Endpoint | Açıklama |

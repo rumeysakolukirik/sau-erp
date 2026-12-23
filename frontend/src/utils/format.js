@@ -105,3 +105,34 @@ export const CHEQUE_STATUSES = {
   BOUNCED: 'Karşılıksız',
   RETURNED: 'İade',
 };
+
+export const EMAIL_KINDS = {
+  APPROVAL_REQUEST: 'Onay isteği',
+  APPROVAL_RESULT: 'Onay sonucu',
+  DAILY_SUMMARY: 'Günlük özet',
+  INVOICE: 'Fatura',
+  STATEMENT: 'Cari ekstre',
+  DUE_REMINDER: 'Vade hatırlatma',
+  TEST: 'Deneme',
+};
+export const EMAIL_STATUSES = {
+  DRAFT: 'Onay bekliyor',
+  PENDING: 'Sırada',
+  SENDING: 'Gönderiliyor',
+  SENT: 'Gönderildi',
+  FAILED: 'Gönderilemedi',
+  CANCELLED: 'İptal',
+};
+export const OBJECTION_METHODS = { KEP: 'KEP', NOTER: 'Noter', TAAHHUTLU_MEKTUP: 'Taahhütlü mektup' };
+
+/** Parametre değerini okunur yazar: true → Açık, 50000 → 50.000, "-3,1" → "3 gün önce, 1 gün sonra". */
+export function formatParameter(type, value) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (type === 'BOOLEAN') return value === 'true' ? 'Açık' : 'Kapalı';
+  if (type === 'INTEGER' || type === 'DECIMAL') return qty.format(Number(value));
+  if (type === 'DAY_LIST') {
+    return value.split(',').map(Number)
+      .map((d) => (d === 0 ? 'vade günü' : d < 0 ? `${-d} gün önce` : `${d} gün sonra`)).join(', ');
+  }
+  return PROFILES[value] ?? value;
+}

@@ -3,6 +3,8 @@
 #     http://localhost:3000              web (Keycloak girişine yönlendirir)
 #     http://localhost:8080/swagger-ui   API
 #     http://localhost:8180              Keycloak (yönetim: admin / admin)
+#     http://localhost:8025              mailpit: giden e-postaların düştüğü sahte posta kutusu
+#                                        (gerçek adrese göndermek için .env.example'daki MAIL_* ayarları)
 #
 # Sonraki sprintlerde eklenecek servisler (profillerle, ihtiyaç olunca açılır):
 #   S6  jbpm                                       (profil: workflow)
@@ -74,6 +76,13 @@ services:
       timeout: 5s
       retries: 30
 
+  mailpit:
+    # Sahte posta kutusu: gerçek hesap tanımlanmadıkça giden her e-posta burada görünür, dışarı çıkmaz.
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   backend:
     build: ./backend
     environment:
@@ -84,6 +93,14 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/erp
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/erp/protocol/openid-connect/certs
       ERP_STORAGE_DIR: /data/files
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_STARTTLS_REQUIRED: ${MAIL_STARTTLS_REQUIRED:-false}
+      MAIL_REDIRECT_TO: ${MAIL_REDIRECT_TO:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
       TZ: Europe/Istanbul
     ports:
       - "8080:8080"

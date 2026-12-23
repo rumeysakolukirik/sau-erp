@@ -47,6 +47,9 @@ export const MENU = [
     title: 'Sistem',
     items: [
       { to: '/veri-gecisi', label: 'Veri Geçişi', icon: 'upload', roles: ['MUHASEBE', 'YONETICI'] },
+      { to: '/e-postalar', label: 'E-postalar', icon: 'mail', roles: ['MUHASEBE', 'YONETICI'] },
+      { to: '/parametreler', label: 'Parametre Merkezi', icon: 'sliders', roles: ['MUHASEBE', 'YONETICI'] },
+      { to: '/bildirimler', label: 'Bildirim Ayarlarım', icon: 'bell' },
       { to: '/tanimlar', label: 'Tanımlar', icon: 'settings' },
     ],
   },

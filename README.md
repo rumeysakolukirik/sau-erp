@@ -41,6 +41,18 @@ docker compose up -d --build
 | http://localhost:8080/swagger-ui | API belgesi |
 | http://localhost:8080/actuator/health | Sağlık kontrolü |
 | http://localhost:8180 | Keycloak yönetim konsolu (`admin` / `admin`) |
+| http://localhost:8025 | Sahte posta kutusu (mailpit): uygulamanın gönderdiği e-postalar |
+
+### Gerçek e-posta gönderimi
+
+Varsayılan kurulumda e-postalar dışarı çıkmaz, mailpit'e düşer. Gmail'den göndermek için:
+
+1. `cp .env.example .env` (dosya zaten varsa `.env.example` içindeki `MAIL_*` bloğunu kopyalayın).
+2. Google hesabında 2 Adımlı Doğrulama açıkken [uygulama şifresi](https://support.google.com/accounts/answer/185833) üretin.
+3. `.env` içindeki `MAIL_*` satırlarını açıp doldurun. `.env` git'e girmez; şifreyi başka dosyaya yazmayın.
+4. `docker compose up -d --build backend`, ardından uygulamada **Bildirim Ayarlarım** sayfasına gerçek adresinizi yazıp "Deneme e-postası gönder"e basın.
+
+`MAIL_REDIRECT_TO` doluyken müşterilere gidenler dahil tüm e-postalar yalnızca o adrese gider; demo verisiyle çalışırken açık bırakın.
 
 ### Deneme kullanıcıları (yalnızca geliştirme)
 
