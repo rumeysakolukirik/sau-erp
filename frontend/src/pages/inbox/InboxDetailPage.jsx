@@ -9,6 +9,8 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import ProcessSteps from '../../components/ProcessSteps.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
+  formatAmount,
+  formatUnit,
   CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
 import { approvalSteps } from './approvalSteps.js';
@@ -106,7 +108,7 @@ export default function InboxDetailPage() {
           {message && <div className="alert">{message}</div>}
           {rejecting && open && <RejectForm document={d} onReject={reject} onClose={() => setRejecting(false)} />}
           {d.status === 'PENDING_APPROVAL' && (
-            <div className="info">
+            <div className="info waiting">
               Onay limiti ({formatMoney(d.approvalLimit)} TL) aşıldığı için yönetici onayı bekleniyor
               {d.approvalRequestedAt && ` · ${new Date(d.approvalRequestedAt).toLocaleString('tr-TR')}`}.
             </div>
@@ -152,7 +154,7 @@ export default function InboxDetailPage() {
                 <dd>
                   Matrah {formatMoney(d.taxExclusiveAmount)} · KDV {formatMoney(d.vatTotal)} ·{' '}
                   <b>
-                    {formatMoney(d.payableAmount)} {d.currencyCode}
+                    {formatAmount(d.payableAmount, d.currencyCode)}
                   </b>
                 </dd>
                 {d.rejectReason && (
@@ -261,7 +263,7 @@ export default function InboxDetailPage() {
                       {l.description} {l.sellerItemCode && <small className="muted">({l.sellerItemCode})</small>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatMoney(l.unitPrice)}</td>
                     <td className="num">{formatMoney(l.lineAmount)}</td>

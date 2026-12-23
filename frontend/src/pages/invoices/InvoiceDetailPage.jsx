@@ -7,6 +7,8 @@ import SendEmailForm from '../../components/SendEmailForm.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
+  formatAmount,
+  formatUnit,
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
 import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
@@ -72,7 +74,7 @@ function ReturnForm({ invoice, onDone }) {
               <tr key={l.id}>
                 <td>{l.description}</td>
                 <td className="num">
-                  {formatQty(l.quantity)} {l.unitCode}
+                  {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                 </td>
                 <td className="num">
                   <input
@@ -116,7 +118,7 @@ function ReturnForm({ invoice, onDone }) {
             </dt>
             <dd className="num">
               <b>
-                {formatMoney(preview.payable)} {invoice.currencyCode}
+                {formatAmount(preview.payable, invoice.currencyCode)}
               </b>
             </dd>
           </dl>
@@ -151,6 +153,12 @@ function CostWarning({ check, draft }) {
     </div>
   );
 }
+
+/** Onay notundaki belge türü ve senaryo kodlarını adıyla yazar. */
+const readableNote = (note) => {
+  const [kind, profile] = note.split(' / ');
+  return DOCUMENT_KINDS[kind] && PROFILES[profile] ? `${DOCUMENT_KINDS[kind]} · ${PROFILES[profile]} senaryo` : note;
+};
 
 export default function InvoiceDetailPage() {
   const { id } = useParams();
@@ -379,7 +387,7 @@ export default function InvoiceDetailPage() {
                 </dt>
                 <dd className="num">
                   <b>
-                    {formatMoney(inv.payableAmount)} {inv.currencyCode}
+                    {formatAmount(inv.payableAmount, inv.currencyCode)}
                   </b>
                 </dd>
                 {inv.currencyCode !== 'TRY' && (
@@ -416,7 +424,7 @@ export default function InvoiceDetailPage() {
                       {l.exemptionCode && <small className="muted"> · istisna {l.exemptionCode}</small>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatMoney(l.unitPrice)}</td>
                     <td className="num">{Number(l.discountRate) ? Number(l.discountRate) : ''}</td>
@@ -438,7 +446,7 @@ export default function InvoiceDetailPage() {
                 {inv.history.map((h, i) => (
                   <li key={i}>
                     <b>{INVOICE_STATUSES[h.toStatus]}</b> <small className="muted">{new Date(h.changedAt).toLocaleString('tr-TR')}</small>
-                    {h.note && <div className="muted">{h.note}</div>}
+                    {h.note && <div className="muted">{readableNote(h.note)}</div>}
                   </li>
                 ))}
               </ul>

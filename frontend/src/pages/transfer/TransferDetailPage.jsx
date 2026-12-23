@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import ProcessSteps from '../../components/ProcessSteps.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { DIFFERENCE_KINDS, formatDate, formatMoney, formatQty, TRANSFER_STATUSES } from '../../utils/format.js';
+import { formatUnit, DIFFERENCE_KINDS, formatDate, formatMoney, formatQty, TRANSFER_STATUSES } from '../../utils/format.js';
 import { calculationRows, savingText, transferSteps } from './transferView.js';
 
 /** Bölge müdürünün gördüğü hesap: kaç koli, neden, kaç TL. */
@@ -41,14 +41,14 @@ function Calculation({ transfer }) {
         </tbody>
       </table>
       <div className="kpis transfer-result">
-        <div className="kpi"><span className="kpi-body"><small>Önerilen transfer</small><strong>{formatQty(line.quantity)} {line.unitCode}</strong></span></div>
+        <div className="kpi"><span className="kpi-body"><small>Önerilen transfer</small><strong>{formatQty(line.quantity)} {formatUnit(line.unitCode)}</strong></span></div>
         <div className="kpi"><span className="kpi-body"><small>Elde kalacak miktar</small><strong>{formatQty(c.wasteBefore)} yerine {formatQty(c.wasteAfter)}</strong></span></div>
         <div className="kpi"><span className="kpi-body"><small>Kurtarılan tutar</small><strong>{formatMoney(c.savedTry)} ₺</strong></span></div>
       </div>
       <p className="muted">{savingText(transfer)}</p>
       {Number(c.wasteAfter) > 0 && (
         <p className="notice">
-          Transferden sonra {formatQty(c.wasteAfter)} {line.unitCode} yine elde kalır. Bu miktar için indirim yapmayı veya tedarikçiye iadeyi değerlendirin.
+          Transferden sonra {formatQty(c.wasteAfter)} {formatUnit(line.unitCode)} yine elde kalır. Bu miktar için indirim yapmayı veya tedarikçiye iadeyi değerlendirin.
         </p>
       )}
     </section>
@@ -68,7 +68,7 @@ function Receive({ transfer, run }) {
         run('receive', { lines: transfer.lines.map((l) => ({ lineId: l.id, quantity: counts[l.id] === '' ? null : Number(counts[l.id]) })) });
       }}>
         {transfer.lines.map((l) => (
-          <Field key={l.id} label={`${l.productName}${l.lotNo ? `, parti ${l.lotNo}` : ''} (gönderilen ${formatQty(l.quantity)} ${l.unitCode})`}>
+          <Field key={l.id} label={`${l.productName}${l.lotNo ? `, parti ${l.lotNo}` : ''} (gönderilen ${formatQty(l.quantity)} ${formatUnit(l.unitCode)})`}>
             <input type="number" min="0" max={l.quantity} step="0.0001" value={counts[l.id]}
               onChange={(e) => setCounts({ ...counts, [l.id]: e.target.value })} />
           </Field>
@@ -85,7 +85,7 @@ function Explain({ line, run }) {
   const [note, setNote] = useState('');
   return (
     <section className="card">
-      <h2>Eksik teslimi açıkla: {formatQty(line.missing)} {line.unitCode} {line.productName}</h2>
+      <h2>Eksik teslimi açıkla: {formatQty(line.missing)} {formatUnit(line.unitCode)} {line.productName}</h2>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); run('differences', { lineId: line.id, kind, note }); }}>
         <Field label="Nedeni" required>
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -200,7 +200,7 @@ export default function TransferDetailPage() {
                       <td><Link to={`/stok/urunler/${l.productId}`}>{l.productName}</Link></td>
                       <td>{l.lotNo ?? (t.status === 'APPROVED' ? 'Sevkte belirlenir' : '—')}</td>
                       <td>{formatDate(l.expiryDate)}</td>
-                      <td className="num">{formatQty(l.quantity)} {l.unitCode}</td>
+                      <td className="num">{formatQty(l.quantity)} {formatUnit(l.unitCode)}</td>
                       <td className="num">{formatQty(l.receivedQuantity)}</td>
                       <td>{l.missing > 0 && `${formatQty(l.missing)} eksik: ${l.differenceKind ? `${DIFFERENCE_KINDS[l.differenceKind]}, ${l.differenceNote}` : 'açıklama bekliyor'}`}</td>
                     </tr>

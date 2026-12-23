@@ -126,3 +126,4 @@ docker-compose.yml
 | S15 — E-postayla gelen faturaların kutuya alınması (IMAP) | ✅ |
 | S16 — Şube, bölge, parti ve SKT takibi | ✅ |
 | S17 — Gün sonu satışı, elde kalacak miktar ve şubeler arası transfer (jBPM) | ✅ |
+| S18 — Market zinciri örnek verisi ([market.mjs](e2e/market.mjs)) ve ekran düzeni | ✅ |

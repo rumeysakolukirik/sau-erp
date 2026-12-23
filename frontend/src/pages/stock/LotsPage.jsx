@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors, formatDate, formatQty, LOT_STATUSES } from '../../utils/format.js';
+import { formatUnit, fieldErrors, formatDate, formatQty, LOT_STATUSES } from '../../utils/format.js';
 
 const FILTERS = [
   ['', 'Tümü'],
@@ -48,7 +48,7 @@ function LotAction({ lot, kind, onDone, onCancel }) {
       {message && <div className="alert">{message}</div>}
       <form className="form-grid" onSubmit={submit}>
         {waste && (
-          <Field label={`Miktar (${lot.unitCode})`} required error={errors.quantity}>
+          <Field label={`Miktar (${formatUnit(lot.unitCode)})`} required error={errors.quantity}>
             <input type="number" min="0" step="0.0001" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
           </Field>
         )}
@@ -127,7 +127,7 @@ export default function LotsPage() {
                     <td><Link to={`/stok/urunler/${l.productId}`}>{l.productName}</Link></td>
                     <td>{l.lotNo}</td>
                     <td>{l.warehouseName}</td>
-                    <td className="num">{formatQty(l.quantity)} {l.unitCode}</td>
+                    <td className="num">{formatQty(l.quantity)} {formatUnit(l.unitCode)}</td>
                     <td>{formatDate(l.expiryDate)} <small className="muted">{l.expiryKind}</small></td>
                     <td className="num">{daysText(l.daysLeft)}</td>
                     <td><span className={`badge ${LOT_STATUSES[l.status][1]}`}>{LOT_STATUSES[l.status][0]}</span></td>

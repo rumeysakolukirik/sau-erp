@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-const API = process.env.API_URL ?? 'http://localhost:8080/api/v1';
+export const API = process.env.API_URL ?? 'http://localhost:8080/api/v1';
 const KC = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
 export const log = [];
 
@@ -18,14 +18,14 @@ export async function token(username, password = 'Sifre123!') {
   return (await res.json()).access_token;
 }
 
-function iban(seed) {
+export function iban(seed) {
   const bban = `000620${String(9_200_000_000_000_000n + BigInt(seed)).padStart(16, '0')}`;
   const check = 98n - (BigInt(`${bban}292700`) % 97n);
   return `TR${String(check).padStart(2, '0')}${bban}`;
 }
 
 const iso = (d) => d.toISOString().slice(0, 10);
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+export const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
 export async function seed() {
   // Rol ayrımı: yönetici veri geçişi yapar ve onaylar; muhasebe kasa/banka, tahsilat, gelen fatura girer;

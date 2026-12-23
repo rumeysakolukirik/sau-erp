@@ -2,6 +2,11 @@ const money = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximum
 
 export const formatMoney = (value) => (value === null || value === undefined ? '—' : money.format(Number(value)));
 
+const CURRENCY_SIGNS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
+/** Tutarı para birimi işaretiyle yazar: 72.720,00 ₺ */
+export const formatAmount = (value, currency = 'TRY') =>
+  (value === null || value === undefined ? '—' : `${formatMoney(value)} ${CURRENCY_SIGNS[currency] ?? currency}`);
+
 export const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('tr-TR') : '—');
 export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
@@ -23,6 +28,13 @@ export const TXN_SOURCES = {
 
 const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 });
 export const formatQty = (value) => (value === null || value === undefined ? '—' : qty.format(Number(value)));
+
+// Ürün kartındaki birim kodu ve e-Fatura'daki uluslararası karşılığı aynı adla gösterilir
+const UNIT_NAMES = {
+  ADET: 'adet', C62: 'adet', KG: 'kg', KGM: 'kg', LT: 'litre', LTR: 'litre', M: 'm', MTR: 'm', M2: 'm²', MTK: 'm²',
+  SAAT: 'saat', HUR: 'saat', KOLI: 'koli', CT: 'koli',
+};
+export const formatUnit = (code) => UNIT_NAMES[code] ?? code ?? '';
 
 export const PRODUCT_TYPES = { GOODS: 'Mal', SERVICE: 'Hizmet' };
 export const MOVEMENT_TYPES = {

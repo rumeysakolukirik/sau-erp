@@ -5,7 +5,7 @@ import { partyLabel, productLabel, searchParties, searchProducts } from '../../a
 import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors, formatMoney } from '../../utils/format.js';
+import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -286,7 +286,7 @@ export default function InvoiceFormPage() {
           </dt>
           <dd className="num">
             <b>
-              {formatMoney(totals.payable)} {form.currencyCode}
+              {formatAmount(totals.payable, form.currencyCode)}
             </b>
           </dd>
         </dl>

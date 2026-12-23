@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { CHEQUE_STATUSES, formatDate, formatMoney } from '../../utils/format.js';
+import { formatAmount, CHEQUE_STATUSES, formatDate, formatMoney } from '../../utils/format.js';
 
 /** Çek/senet portföyü ve vade listesi; satırdan işlem (bankaya ver, tahsil, karşılıksız, iade, öde). */
 export default function ChequesPage() {
@@ -87,7 +87,7 @@ export default function ChequesPage() {
                   <td className={c.daysToDue < 0 && ['PORTFOLIO', 'IN_BANK', 'ISSUED'].includes(c.status) ? 'debt' : ''}>
                     {formatDate(c.dueDate)} <small className="muted">({c.daysToDue} gün)</small>
                   </td>
-                  <td className="num">{formatMoney(c.amount)} {c.currencyCode}</td>
+                  <td className="num">{formatAmount(c.amount, c.currencyCode)}</td>
                   <td>{CHEQUE_STATUSES[c.status]}</td>
                   {canEdit && (
                     <td className="actions">

@@ -5,7 +5,7 @@ import { partyLabel, searchParties } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors, formatMoney } from '../../utils/format.js';
+import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -135,7 +135,7 @@ export default function PaymentFormPage() {
               <option value="">Kendi çekimizi vereceğim</option>
               {portfolio.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.serialNo} · {c.partyName} · {formatMoney(c.amount)} {c.currencyCode} · vade {c.dueDate}
+                  {c.serialNo} · {c.partyName} · {formatAmount(c.amount, c.currencyCode)} · vade {c.dueDate}
                 </option>
               ))}
             </select>

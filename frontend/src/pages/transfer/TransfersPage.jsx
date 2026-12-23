@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDateTime, formatMoney, formatQty, TRANSFER_STATUSES } from '../../utils/format.js';
+import { formatUnit, formatDateTime, formatMoney, formatQty, TRANSFER_STATUSES } from '../../utils/format.js';
 
 const FILTERS = [
   ['PROPOSED', 'Onay bekleyen öneriler'],
@@ -79,7 +79,7 @@ export default function TransfersPage() {
                     <td>{t.from.name}</td>
                     <td>{t.to.name}</td>
                     <td>
-                      {t.lines.slice(0, 2).map((l) => <div key={l.id}>{formatQty(l.quantity)} {l.unitCode} {l.productName}</div>)}
+                      {t.lines.slice(0, 2).map((l) => <div key={l.id}>{formatQty(l.quantity)} {formatUnit(l.unitCode)} {l.productName}</div>)}
                       {t.lines.length > 2 && <small className="muted">ve {t.lines.length - 2} satır daha</small>}
                     </td>
                     <td className="num">{t.calculation ? `${formatMoney(t.calculation.savedTry)} ₺` : ''}</td>

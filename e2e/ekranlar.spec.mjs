@@ -5,6 +5,7 @@
  */
 import { test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { seedMarket } from './market.mjs';
 import { log, seed } from './seed.mjs';
 
 const OUT = new URL('./ekranlar/', import.meta.url).pathname;
@@ -13,6 +14,7 @@ const report = [];
 
 test('ekran turu', async ({ page }) => {
   const data = await seed();
+  const market = await seedMarket();
   const api = (p) => `${process.env.API_URL ?? 'http://localhost:8080/api/v1'}${p}`;
   void api;
 
@@ -99,6 +101,17 @@ test('ekran turu', async ({ page }) => {
     await page.waitForTimeout(400);
   });
   if (data.cheap) await shot('29-maliyet-alti-uyarisi', `/faturalar/${data.cheap.id}`, 'Fatura detayı: maliyet altı satış uyarısı');
+
+  // Market zinciri senaryosu
+  await shot('30-partiler-ve-skt', '/stok/partiler', 'Partiler ve son kullanma tarihleri');
+  await shot('31-transferler', '/stok/transferler', 'Şubeler arası transferler');
+  if (market.proposal) await shot('32-transfer-onerisi', `/stok/transferler/${market.proposal.id}`, 'Transfer önerisi: hesap ve onay adımları');
+  if (market.milk) await shot('33-transfer-eksik-teslim', `/stok/transferler/${market.milk.id}`, 'Transfer: eksik teslim');
+  await shot('34-gun-sonu-satisi', '/stok/gun-sonu', 'Gün sonu satışı');
+  await shot('35-radar-elde-kalacak-mal', '/radar', 'Kaçak Radarı: tarihi geçecek mal', async () => {
+    await page.getByRole('button', { name: 'Tarihi yaklaşan stok' }).first().click();
+    await page.getByText('Önerilen adım').waitFor();
+  });
 });
 
 test.afterAll(() => {

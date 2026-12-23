@@ -9,7 +9,7 @@ export default function EmailHistory({ path, reloadKey }) {
     <section className="card">
       <h2>E-postalar</h2>
       {mails.error && <div className="alert">{mails.error.message}</div>}
-      {mails.data?.length === 0 && <p className="muted">Henüz e-posta gönderilmedi.</p>}
+      {mails.data?.length === 0 && <p className="muted">Henüz e-posta gönderilmedi. “E-posta gönder” düğmesiyle PDF ekli gönderebilirsiniz.</p>}
       <ul className="timeline">
         {mails.data?.map((m) => (
           <li key={m.id}>

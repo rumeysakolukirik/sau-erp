@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { formatUnit, DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
 
 export default function DespatchDetailPage() {
   const { id } = useParams();
@@ -116,7 +116,7 @@ export default function DespatchDetailPage() {
                       {l.lotNo && <div className="muted"><small>Parti {l.lotNo} · {formatDate(l.expiryDate)}{l.lotReason && ` · ${l.lotReason}`}</small></div>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatQty(l.invoicedQuantity)}</td>
                     <td>{l.movesStock ? 'Etkiler' : 'Etkilemez (hizmet)'}</td>
