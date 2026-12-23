@@ -131,7 +131,7 @@ export default function ProductDetailPage() {
                     {movements.data?.items.map((m) => (
                       <tr key={m.id}>
                         <td>{formatDate(m.movementDate)}</td>
-                        <td>{MOVEMENT_TYPES[m.movementType]}</td>
+                        <td>{MOVEMENT_TYPES[m.movementType]}{m.lotNo && <div className="muted"><small>Parti {m.lotNo}</small></div>}</td>
                         <td>{m.warehouseCode}</td>
                         <td>{m.description}</td>
                         <td className={`num ${Number(m.quantity) < 0 ? 'debt' : ''}`}>{formatQty(m.quantity)}</td>

@@ -16,6 +16,7 @@ import java.util.List;
 /**
  * İrsaliye taslağı. OUT (satış) irsaliyelerinde numara onayda otomatik verilir;
  * IN (alış) irsaliyelerinde tedarikçinin irsaliye numarası girilir (zorunlu). purpose boşsa SALE sayılır.
+ * Partiyle izlenen üründe alış satırına lotNo ve expiryDate yazılır; satış satırında lotId boşsa en yakın tarihli parti çıkar.
  */
 public record DespatchRequest(
         @NotNull DespatchDirection direction,
@@ -30,6 +31,8 @@ public record DespatchRequest(
         Integer version) {
 
     public record Line(@NotNull Long productId,
-                       @NotNull @DecimalMin("0.0001") @Digits(integer = 14, fraction = 4) BigDecimal quantity) {
+                       @NotNull @DecimalMin("0.0001") @Digits(integer = 14, fraction = 4) BigDecimal quantity,
+                       @Size(max = 50) String lotNo, LocalDate expiryDate,
+                       Long lotId, @Size(max = 300) String lotReason) {
     }
 }

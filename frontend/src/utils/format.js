@@ -5,7 +5,7 @@ export const formatMoney = (value) => (value === null || value === undefined ? '
 export const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('tr-TR') : '—');
 export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
-export const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo' };
+export const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo', BOLGE_MUDURU: 'Bölge müdürü' };
 export const PARTY_ROLES = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi', BOTH: 'Müşteri + Tedarikçi' };
 export const LEGAL_TYPES = { CORPORATE: 'Tüzel kişi', INDIVIDUAL: 'Gerçek kişi' };
 export const TXN_SOURCES = {
@@ -35,6 +35,17 @@ export const MOVEMENT_TYPES = {
   COUNT_ADJ: 'Sayım farkı',
   OPENING: 'Açılış',
   REVERSAL: 'Ters kayıt (iptal)',
+  WASTE: 'Fire (imha)',
+};
+export const WAREHOUSE_KINDS = { CENTRAL: 'Merkez deposu', BRANCH: 'Şube' };
+export const EXPIRY_KINDS = { STT: 'Son tüketim tarihi (STT)', TETT: 'Tavsiye edilen tüketim tarihi (TETT)' };
+/** Parti durumu: [yazı, rozet sınıfı]. Renk tek başına anlam taşımaz, yanında hep yazı vardır. */
+export const LOT_STATUSES = {
+  OK: ['Uygun', 'good'],
+  NEAR: ['Tarihi yaklaşıyor', 'warn'],
+  SEPARATED: ['Ayrıldı, karar bekliyor', 'warn'],
+  ALLOWED: ['Yönetici izniyle satılıyor', ''],
+  EXPIRED: ['Tarihi geçti, satılamaz', 'bad'],
 };
 export const DESPATCH_DIRECTIONS = { OUT: 'Satış (çıkış)', IN: 'Alış (giriş)' };
 export const DESPATCH_PURPOSES = { SALE: 'Satış', SAMPLE: 'Numune', CONSIGNMENT: 'Konsinye' };

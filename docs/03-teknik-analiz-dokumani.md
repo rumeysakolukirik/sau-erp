@@ -438,3 +438,12 @@ cd frontend && npm install && npm run dev
 - **CSV**: `CsvWriter` Türkçe Excel'in doğrudan açabileceği biçimde yazar (UTF-8 BOM, `;`, virgüllü ondalık, gg.aa.yyyy). `=`, `+`, `-`, `@` ile başlayan metinlerin başına `'` eklenir (CSV/formül enjeksiyonu). Mali müşavir paketi `ZipOutputStream` ile bellekte üretilir.
 - **Veri geçişi** (`migration` paketi): (1) dosya `CsvReader` ile okunur, ayraç başlıktan tespit edilir; (2) tüm satırlar veritabanına yazılmadan doğrulanır (kod/VKN tekilliği, kontrol haneleri, tanımlı birim/KDV/döviz, ikinci açılış engeli); (3) hata yoksa `TransactionTemplate` ile tek transaction'da yazılır; (4) dosyanın kontrol toplamı ile veritabanından okunan toplam karşılaştırılır, tutmazsa transaction geri alınır; (5) paket kaydı ve satır hataları her durumda ayrı transaction'da saklanır. Aynı dosya SHA-256 ile tanınır.
 - **Geri alma**: aktarılan kayıtlar `migration_batch_id` ile işaretlidir. Geri alma bu kayıtları siler (açılış kayıtları için ters kayıt yerine silme, çünkü paket "hiç aktarılmamış" sayılır). Kayıt başka belgede kullanılmışsa yabancı anahtar ihlali iş kuralı hatasına çevrilir; stok veya kasa bakiyesinin eksiye düşeceği durumlar önceden kontrol edilir.
+
+## Şube, bölge ve SKT (S16)
+
+- **Kim nereyi görür** (`BranchScope`): bölge müdürü kendi bölgesinin şubelerini, şubeye atanan depo çalışanı kendi şubesini görür. Rol jetondan (Keycloak), alan `app_user` tablosundan gelir. Bölgesi atanmamış bölge müdürü hiçbir şube görmez; eksik ayar fazla yetki vermez.
+- **Partisiz hareket olmaz** (BR-30): tarih takibi açık üründe alış faturası, alış irsaliyesi, açılış ve sayım parti ister. Kural tek yerdedir: `LotService.receive`.
+- **Çıkışta tarihi en yakın parti önce gider** (FEFO, `LotService.allocate`). Miktar bir partiye sığmazsa çıkış birden çok harekete bölünür. Başka parti seçilirse gerekçe zorunludur ve harekette saklanır.
+- **Tarihi geçen parti** (BR-29): STT geçtiyse satış durur, yalnızca imha edilir. TETT geçtiyse parti ayrılır; yönetici gerekçe yazarak satışa açabilir.
+- **Eşzamanlı çıkış:** ürün satırı `SELECT ... FOR UPDATE` ile kilitlenir. İkinci işlem birincinin bitmesini bekler ve kalan miktarı görür. `LotIntegrationTest`, 10 adetlik partiden aynı anda 8 kişinin 3'er adet çıkarmasını dener: üçü geçer, stok eksiye düşmez.
+- **Neden şubeden hızlı transfer yok?** Şubeden çıkış yetkili onayı ister (TRF-02).

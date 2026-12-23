@@ -113,6 +113,7 @@ export default function DespatchDetailPage() {
                     <td>{l.lineNo}</td>
                     <td>
                       <Link to={`/stok/urunler/${l.productId}`}>{l.productCode}</Link> · {l.productName}
+                      {l.lotNo && <div className="muted"><small>Parti {l.lotNo} · {formatDate(l.expiryDate)}{l.lotReason && ` · ${l.lotReason}`}</small></div>}
                     </td>
                     <td className="num">
                       {formatQty(l.quantity)} {l.unitCode}

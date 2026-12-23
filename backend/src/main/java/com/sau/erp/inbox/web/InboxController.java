@@ -38,14 +38,14 @@ import java.util.Map;
 
 /**
  * Fatura kabul — gelen kutusu (İş Analiz §5.5). Yetki: MUHASEBE belge girer, eşleştirir, kabul/ret eder
- * (limit içinde) ve aktarır; YONETICI limit üstünü onaylar/reddeder; DEPO yalnızca görüntüler.
+ * (limit içinde) ve aktarır; YONETICI limit üstünü onaylar/reddeder; merkez deposundaki DEPO yalnızca görüntüler.
  */
 @RestController
 @RequestMapping("/api/v1/inbox")
 @Tag(name = "Gelen Faturalar", description = "Gelen kutusu, kontroller, kabul/ret, alış faturasına aktarım")
 public class InboxController {
 
-    private static final String READERS = "hasAnyRole('MUHASEBE','YONETICI','DEPO')";
+    private static final String READERS = "hasAnyRole('MUHASEBE','YONETICI') or (hasRole('DEPO') and @branchScope.central)";
     private static final String CLERK = "hasRole('MUHASEBE')";
     private static final String DECIDERS = "hasAnyRole('MUHASEBE','YONETICI')";
 

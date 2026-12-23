@@ -34,7 +34,6 @@ import com.sau.erp.party.domain.PartyAddress;
 import com.sau.erp.party.domain.TransactionSource;
 import com.sau.erp.party.dto.BalanceDto;
 import com.sau.erp.party.service.PartyService;
-import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.service.DespatchService;
 import com.sau.erp.stock.service.ProductService;
@@ -222,9 +221,13 @@ public class InvoiceLifecycleService {
         for (InvoiceLine l : inv.getLines()) {
             Product p = l.getProductId() == null ? null : products.get(l.getProductId());
             if (p != null && p.movesStock() && l.getDespatchLineId() == null) {
-                stockService.recordInvoiceMovement(p.getId(), inv.getWarehouseId(), inv.getIssueDate(),
-                        isReturn ? MovementType.SALES_RETURN : MovementType.SALE,
-                        isReturn ? l.getQuantity() : l.getQuantity().negate(), l.getId(), desc, userId);
+                if (isReturn) {
+                    stockService.recordInvoiceReturn(p, inv.getWarehouseId(), inv.getIssueDate(), l.getQuantity(), l.getId(),
+                            l.getOriginalLineId(), originalDespatchLine(l), desc, userId);
+                } else {
+                    stockService.recordInvoiceSale(p, inv.getWarehouseId(), inv.getIssueDate(), l.getQuantity(), l.getId(),
+                            desc, userId);
+                }
             }
         }
         // Cari hareket (BR-08: belge dövizi + TL karşılığı)
@@ -459,6 +462,12 @@ public class InvoiceLifecycleService {
         int party = partyService.reverseInvoice(inv.getId(), today, description, userId);
         despatchService.applyInvoiced(despatchDeltas(inv, BigDecimal.ONE.negate()));
         log.info("Fatura ters kaydı: {} stok={} cari={}", inv.getInvoiceNo(), stock, party);
+    }
+
+    /** İade edilen satır irsaliyeyle çıktıysa o irsaliye satırı. */
+    private Long originalDespatchLine(InvoiceLine l) {
+        return l.getOriginalLineId() == null ? null
+                : lineRepository.findById(l.getOriginalLineId()).map(InvoiceLine::getDespatchLineId).orElse(null);
     }
 
     private Map<Long, BigDecimal> despatchDeltas(Invoice inv, BigDecimal sign) {

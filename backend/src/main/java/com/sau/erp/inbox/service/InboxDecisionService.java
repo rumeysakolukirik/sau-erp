@@ -6,6 +6,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
+import com.sau.erp.common.text.TrFormat;
 import com.sau.erp.definition.domain.UnitOfMeasure;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
 import com.sau.erp.inbox.domain.CheckCode;
@@ -30,7 +31,6 @@ import com.sau.erp.mail.NotificationService;
 import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.domain.TransactionSource;
 import com.sau.erp.party.service.PartyService;
-import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.service.ProductService;
 import com.sau.erp.stock.service.StockService;
@@ -212,12 +212,15 @@ public class InboxDecisionService {
         String desc = "Alış faturası " + d.getInvoiceNo() + " · " + party.getCode();
         int moved = 0;
         if (needsWarehouse) {
-            for (InvoiceLine line : inv.getLines()) {
+            for (int i = 0; i < inv.getLines().size(); i++) {
+                InvoiceLine line = inv.getLines().get(i);
                 Product p = line.getProductId() == null ? null : products.get(line.getProductId());
                 if (p != null && p.movesStock()) {
-                    stockService.recordInvoiceMovement(p.getId(), req.warehouseId(), d.getIssueDate(),
-                            MovementType.PURCHASE, line.getQuantity(), line.getId(), desc, userId);
-                    moved++;
+                    for (RegisterRequest.LineLot lot : lotsOf(p, req, d.getLines().get(i))) {
+                        stockService.recordPurchase(p, req.warehouseId(), d.getIssueDate(), lot.quantity(), line.getId(),
+                                lot.lotNo(), lot.expiryDate(), desc, userId);
+                        moved++;
+                    }
                 }
             }
         }
@@ -228,6 +231,25 @@ public class InboxDecisionService {
         audit.record("INBOX", id, "REGISTER", null, Map.of("purchaseInvoiceId", inv.getId(), "stockMovements", moved), userId);
         log.info("Alış faturası kaydedildi: gelen={} fatura={} cari={} stok hareketi={}", id, inv.getId(), party.getCode(), moved);
         return inboxService.toDetail(d);
+    }
+
+    /** Satırın partileri; miktarların toplamı fatura satırına eşit olmalıdır. */
+    private static List<RegisterRequest.LineLot> lotsOf(Product p, RegisterRequest req, InboxDocumentLine line) {
+        List<RegisterRequest.LineLot> lots = p.tracksExpiry() ? req.lotsOf(line.getId()) : List.of();
+        if (lots.size() <= 1) {
+            RegisterRequest.LineLot only = lots.isEmpty() ? null : lots.get(0);
+            if (only == null || only.quantity() == null) {
+                return List.of(new RegisterRequest.LineLot(line.getId(), only == null ? null : only.lotNo(),
+                        only == null ? null : only.expiryDate(), line.getQuantity()));
+            }
+        }
+        BigDecimal total = lots.stream().map(l -> l.quantity() == null ? BigDecimal.ZERO : l.quantity())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(line.getQuantity()) != 0) {
+            throw ValidationFailedException.of("lots", p.getCode() + ": partilerin toplamı "
+                    + TrFormat.quantity(total) + ", faturadaki miktar " + TrFormat.quantity(line.getQuantity()));
+        }
+        return lots;
     }
 
     /** Yanıt süresi dolmuş ticari faturaları kabul edilmiş sayar (BR-11). Zamanlanmış görev çağırır. */

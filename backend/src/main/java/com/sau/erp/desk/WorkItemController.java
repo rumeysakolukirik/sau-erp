@@ -2,6 +2,7 @@ package com.sau.erp.desk;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.security.Roles;
+import com.sau.erp.stock.service.BranchScope;
 import com.sau.erp.user.service.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,17 +23,19 @@ public class WorkItemController {
 
     private final WorkItemService service;
     private final CurrentUserService currentUser;
+    private final BranchScope scope;
 
-    public WorkItemController(WorkItemService service, CurrentUserService currentUser) {
+    public WorkItemController(WorkItemService service, CurrentUserService currentUser, BranchScope scope) {
         this.service = service;
         this.currentUser = currentUser;
+        this.scope = scope;
     }
 
     @GetMapping
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Bugün beni bekleyen işler (sıra: yasal süre, TL etkisi, bekleme süresi)")
     public ApiResponse<List<WorkItem>> list() {
         var roles = Roles.APP_ROLES.stream().filter(currentUser::hasRole).collect(Collectors.toSet());
-        return ApiResponse.ok(service.forRoles(roles, LocalDate.now(ZoneId.of("Europe/Istanbul"))));
+        return ApiResponse.ok(service.forUser(roles, scope.visibleWarehouses(), LocalDate.now(ZoneId.of("Europe/Istanbul"))));
     }
 }

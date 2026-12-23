@@ -54,6 +54,14 @@ public class AppUser {
     @Column(name = "last_roles", length = 100)
     private String lastRoles;
 
+    /** Bölge müdürünün bölgesi; yalnızca o bölgenin şubelerini görür (SUB-01). */
+    @Column(name = "region_id")
+    private Long regionId;
+
+    /** Şube çalışanının şubesi; boşsa merkez çalışanıdır. */
+    @Column(name = "warehouse_id")
+    private Long warehouseId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -83,6 +91,13 @@ public class AppUser {
         this.notifyDailySummary = dailySummary;
     }
 
+    public void assignScope(Long regionId, Long warehouseId) {
+        this.regionId = regionId;
+        this.warehouseId = warehouseId;
+    }
+
+    public Long getRegionId() { return regionId; }
+    public Long getWarehouseId() { return warehouseId; }
     public Long getId() { return id; }
     public UUID getKeycloakId() { return keycloakId; }
     public String getUsername() { return username; }

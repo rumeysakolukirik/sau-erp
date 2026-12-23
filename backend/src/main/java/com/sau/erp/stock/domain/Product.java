@@ -66,6 +66,15 @@ public class Product {
     @Column(name = "min_stock", precision = 18, scale = 4)
     private BigDecimal minStock;
 
+    /** Doluysa ürün parti ve tarihle izlenir (SKT-01). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "expiry_kind", length = 4)
+    private ExpiryKind expiryKind;
+
+    /** Bu ürüne özel uyarı süresi; boşsa expiry.warnDays parametresi geçerlidir. */
+    @Column(name = "expiry_warn_days")
+    private Integer expiryWarnDays;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
@@ -98,7 +107,7 @@ public class Product {
 
     public void apply(String code, String name, ProductType type, UnitOfMeasure unit, VatRate vatRate,
                       String barcode, BigDecimal purchasePrice, BigDecimal salesPrice, String currencyCode,
-                      boolean trackStock, BigDecimal minStock) {
+                      boolean trackStock, BigDecimal minStock, ExpiryKind expiryKind, Integer expiryWarnDays) {
         this.code = code;
         this.name = name;
         this.productType = type;
@@ -111,11 +120,18 @@ public class Product {
         // Hizmetler stok takip edilmez (STK-04, veritabanında da CHECK kısıtı var)
         this.trackStock = type == ProductType.GOODS && trackStock;
         this.minStock = this.trackStock ? minStock : null;
+        this.expiryKind = this.trackStock ? expiryKind : null;
+        this.expiryWarnDays = this.expiryKind == null ? null : expiryWarnDays;
     }
 
     /** Bu ürün stok hareketi üretir mi? */
     public boolean movesStock() {
         return productType == ProductType.GOODS && trackStock;
+    }
+
+    /** Hareketleri parti numarası ve tarihle mi tutulur? */
+    public boolean tracksExpiry() {
+        return expiryKind != null;
     }
 
     public void setActive(boolean active) {
@@ -139,6 +155,8 @@ public class Product {
     public String getCurrencyCode() { return currencyCode; }
     public boolean isTrackStock() { return trackStock; }
     public BigDecimal getMinStock() { return minStock; }
+    public ExpiryKind getExpiryKind() { return expiryKind; }
+    public Integer getExpiryWarnDays() { return expiryWarnDays; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
