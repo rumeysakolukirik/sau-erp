@@ -375,7 +375,7 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
         long c = customer("INV-BR26", "7123450014");
         Map<String, Object> body = new HashMap<>();
         body.put("partyId", c);
-        body.put("issueDate", "2061-03-01");
+        body.put("issueDate", "2093-03-01");
         body.put("warehouseId", warehouse);
         body.put("lines", List.of(Map.of("productId", product, "quantity", 1, "unitPrice", 60000)));
         long inv = id(post("/api/v1/invoices", body, MUHASEBE).andExpect(status().isCreated()));
@@ -391,7 +391,7 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
     @Test
     void earsiv_iptal_suresi_dolunca_iptal_edilemez() throws Exception {
         long c = customer("INV-BR17", "7123450022");
-        long inv = draft(c, "2062-03-01", 1, null);
+        long inv = draft(c, "2094-03-01", 1, null);
         action(inv, "approve").andExpect(jsonPath("$.data.documentKind").value("E_ARCHIVE"));
         action(inv, "send").andExpect(jsonPath("$.data.status").value("SENT"));
         jdbc.update("update invoice_status_history set changed_at = changed_at - interval '9 days' where invoice_id = ?", inv);
