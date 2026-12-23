@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useApi } from '../hooks/useApi.js';
@@ -11,11 +12,29 @@ const ICONS = {
   OVERDUE: 'coins', REMINDER_DRAFT: 'mail', FAILED_EMAIL: 'mail', MAIL_FILE: 'inbox', MAILBOX_ERROR: 'mail', DRAFT_DESPATCH: 'truck', LOW_STOCK: 'box',
   EXPIRED_LOT: 'calendar', TRANSFER: 'truck', RADAR: 'radar', RADAR_MISSED: 'alert',
 };
+// Satırdaki tek işlem düğmesi: işin bitirileceği ekranı açar
+const ACTIONS = {
+  INBOX: 'Karar ver', UNINVOICED_DESPATCH: 'Faturayı kes', DRAFT_INVOICE: 'Onaya bak', SEND_ERROR: 'Yeniden gönder', CHEQUE: 'Çeke git',
+  OVERDUE: 'Cariye git', REMINDER_DRAFT: 'Taslaklara bak', FAILED_EMAIL: 'E-postalara bak', MAIL_FILE: 'Dosyalara bak', MAILBOX_ERROR: 'Hataya bak',
+  DRAFT_DESPATCH: 'Onaya bak', LOW_STOCK: 'Ürüne git', EXPIRED_LOT: 'Partiye git', TRANSFER: 'Transferi aç', RADAR: 'Bulguyu aç', RADAR_MISSED: 'Radara git',
+};
 const VISIBLE = 8;
+
+function Due({ item, today }) {
+  if (!item.dueDate) return <small>{item.waitingDays > 0 ? `${item.waitingDays} gündür bekliyor` : 'Son tarih yok'}</small>;
+  const legal = Boolean(item.legalDeadline);
+  const past = item.dueDate < today;
+  return (
+    <small className={past || (legal && item.dueDate === today) ? 'debt' : legal ? 'warn-text' : ''}>
+      {past ? 'Süresi geçti:' : legal ? 'Yasal son gün' : 'Son tarih'} {formatDate(item.dueDate)}
+    </small>
+  );
+}
 
 /** Bugün Masası (BGN-01): role göre iş listesi. Sıra sunucudan gelir: yasal süre, TL etkisi, bekleme süresi. */
 export default function WorkItems() {
   const items = useApi(() => api.get('/work-items'));
+  const [all, setAll] = useState(false);
   const today = localIsoDate();
   const list = items.data ?? [];
   return (
@@ -27,9 +46,9 @@ export default function WorkItems() {
       <DataState {...items}>
         {list.length === 0 && <p className="empty">Bugün sizi bekleyen iş yok.</p>}
         <ul className="work-items">
-          {list.slice(0, VISIBLE).map((i) => (
+          {list.slice(0, all ? undefined : VISIBLE).map((i) => (
             <li key={`${i.type}${i.title}${i.link}`}>
-              <Link to={i.link}>
+              <div className="work-row">
                 <span className={`kpi-icon ${i.legalDeadline ? (i.legalDeadline <= today ? 'bad' : 'warn') : ''}`}>
                   <Icon name={ICONS[i.type]} size={18} />
                 </span>
@@ -39,15 +58,18 @@ export default function WorkItems() {
                 </span>
                 <span className="work-side">
                   {i.amountTry !== undefined && i.amountTry !== null && <b>{formatMoney(i.amountTry)} ₺</b>}
-                  {i.legalDeadline
-                    ? <small className={i.legalDeadline <= today ? 'debt' : 'warn-text'}>{i.legalDeadline < today ? 'süresi geçti' : `son gün ${formatDate(i.legalDeadline)}`}</small>
-                    : i.waitingDays > 0 && <small>{i.waitingDays} gündür</small>}
+                  <Due item={i} today={today} />
                 </span>
-              </Link>
+                <Link className="button" to={i.link} aria-label={`${ACTIONS[i.type]}: ${i.title}, ${i.detail}`}>{ACTIONS[i.type]}</Link>
+              </div>
             </li>
           ))}
         </ul>
-        {list.length > VISIBLE && <p className="muted">ve {list.length - VISIBLE} iş daha</p>}
+        {list.length > VISIBLE && (
+          <button type="button" className="link-button" onClick={() => setAll(!all)}>
+            {all ? 'Daha az göster' : `${list.length - VISIBLE} iş daha göster`}
+          </button>
+        )}
       </DataState>
     </section>
   );

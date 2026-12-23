@@ -196,7 +196,11 @@ class TransferIntegrationTest extends IntegrationTestBase {
         assertThat((String) f.get("detail")).contains("75 elde kalır");
         // Bölge müdürünün masasında durur
         mvc.perform(get("/api/v1/work-items").with(bolge)).andExpect(jsonPath("$.data[*].link",
-                hasItem("/stok/transferler/" + t.get("id").asLong())));
+                hasItem("/stok/transferler/" + t.get("id").asLong())))
+                // Son tarih bölge müdürünün 24 saatlik yanıt süresidir; yasal süre sayılmaz, sırayı değiştirmez
+                .andExpect(jsonPath("$.data[?(@.link == '/stok/transferler/" + t.get("id").asLong() + "')].dueDate",
+                        hasItem(LocalDate.now(ZoneId.of("Europe/Istanbul")).plusDays(1).toString())))
+                .andExpect(jsonPath("$.data[?(@.link == '/stok/transferler/" + t.get("id").asLong() + "')].legalDeadline").isEmpty());
     }
 
     @Test
