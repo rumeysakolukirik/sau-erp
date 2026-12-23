@@ -12,6 +12,7 @@ import com.sau.erp.party.service.PartyService;
 import com.sau.erp.stock.domain.Despatch;
 import com.sau.erp.stock.domain.DespatchDirection;
 import com.sau.erp.stock.domain.DespatchLine;
+import com.sau.erp.stock.domain.DespatchPurpose;
 import com.sau.erp.stock.domain.DespatchStatus;
 import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
@@ -317,6 +318,7 @@ public class DespatchService {
             return new DespatchLine(p.getId(), l.quantity(), p.getUnit().getId());
         }).toList();
         d.applyHeader(party.getId(), req.warehouseId(), req.despatchDate(), req.shippingAddressId(),
+                req.purpose() == null || !outgoing ? DespatchPurpose.SALE : req.purpose(),
                 req.description() == null || req.description().isBlank() ? null : req.description().trim());
         d.replaceLines(lines);
     }
@@ -331,7 +333,7 @@ public class DespatchService {
         }).toList();
         return new DespatchDetailDto(d.getId(), d.getDespatchNo(), d.getDirection(), d.getStatus(), d.getDespatchDate(),
                 d.getPartyId(), party == null ? null : party.getCode(), party == null ? null : party.displayName(),
-                w.getId(), w.getCode(), w.getName(), d.getShippingAddressId(), d.getDescription(), d.getVersion(),
+                w.getId(), w.getCode(), w.getName(), d.getShippingAddressId(), d.getPurpose(), d.getDescription(), d.getVersion(),
                 lines, d.getCreatedAt());
     }
 }

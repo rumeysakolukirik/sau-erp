@@ -35,6 +35,7 @@ export const MOVEMENT_TYPES = {
   REVERSAL: 'Ters kayıt (iptal)',
 };
 export const DESPATCH_DIRECTIONS = { OUT: 'Satış (çıkış)', IN: 'Alış (giriş)' };
+export const DESPATCH_PURPOSES = { SALE: 'Satış', SAMPLE: 'Numune', CONSIGNMENT: 'Konsinye' };
 export const DESPATCH_STATUSES = { DRAFT: 'Taslak', APPROVED: 'Onaylı', INVOICED: 'Faturalandı', CANCELLED: 'İptal' };
 
 /** API hata detaylarını { alan: mesaj } nesnesine çevirir. */

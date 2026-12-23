@@ -6,7 +6,7 @@ import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors } from '../../utils/format.js';
+import { DESPATCH_PURPOSES, fieldErrors } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -18,7 +18,7 @@ export default function DespatchFormPage() {
   const { hasRole } = useAuth();
   const canIn = hasRole('DEPO');
   const warehouses = useApi(() => api.get('/warehouses'));
-  const [form, setForm] = useState({ direction: 'OUT', despatchNo: '', party: null, warehouseId: '', despatchDate: today(), description: '', version: null });
+  const [form, setForm] = useState({ direction: 'OUT', despatchNo: '', party: null, warehouseId: '', despatchDate: today(), purpose: 'SALE', description: '', version: null });
   const [lines, setLines] = useState([{ product: null, quantity: '' }]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -34,6 +34,7 @@ export default function DespatchFormPage() {
           party: { id: d.partyId, code: d.partyCode, displayName: d.partyName },
           warehouseId: d.warehouseId,
           despatchDate: d.despatchDate,
+          purpose: d.purpose,
           description: d.description ?? '',
           version: d.version,
         });
@@ -55,6 +56,7 @@ export default function DespatchFormPage() {
       partyId: form.party?.id ?? null,
       warehouseId: Number(form.warehouseId) || null,
       despatchDate: form.despatchDate,
+      purpose: outgoing ? form.purpose : null,
       description: form.description || null,
       lines: lines.filter((l) => l.product).map((l) => ({ productId: l.product.id, quantity: Number(l.quantity) })),
       version: form.version,
@@ -115,6 +117,13 @@ export default function DespatchFormPage() {
         <Field label="Tarih" required error={errors.despatchDate}>
           <input type="date" value={form.despatchDate} onChange={set('despatchDate')} />
         </Field>
+        {outgoing && (
+          <Field label="Amaç" error={errors.purpose}>
+            <select value={form.purpose} onChange={set('purpose')}>
+              {Object.entries(DESPATCH_PURPOSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Açıklama" error={errors.description} wide>
           <input value={form.description} onChange={set('description')} maxLength={500} />
         </Field>

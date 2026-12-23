@@ -30,7 +30,7 @@ const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); retur
 export async function seed() {
   // Rol ayrımı: yönetici veri geçişi yapar ve onaylar; muhasebe kasa/banka, tahsilat, gelen fatura girer;
   // satış faturayı taslak olarak hazırlar (bkz. İş Analiz rol matrisi).
-  const tokens = { yonetici: await token('yonetici'), muhasebe: await token('muhasebe'), satis: await token('satis') };
+  const tokens = { yonetici: await token('yonetici'), muhasebe: await token('muhasebe'), satis: await token('satis'), depo: await token('depo') };
   let as = 'yonetici';
   const call = async (label, method, path, body, { form } = {}) => {
     const headers = { Authorization: `Bearer ${tokens[as]}`, Accept: 'application/json' };
@@ -117,5 +117,39 @@ export async function seed() {
       ],
     });
   }
-  return { invoices, m1 };
+  // Kaçak Radarı örnekleri: sessiz zam, benzer mükerrer, faturasız irsaliye, zararına satış, boşta tahsilat
+  const u3 = await product('U-003');
+  const [t1, t2] = suppliers;
+  const receive = (s, invoiceNo, ago, item, quantity, unitPrice) => call(`Gelen fatura ${invoiceNo}`, 'POST', '/inbox', {
+    source: 'PAPER', senderTaxId: s[6], senderTitle: s[3], invoiceNo, issueDate: daysAgo(ago), dueDate: daysAgo(ago - 30),
+    lines: [{ ...item, quantity, unitPrice, vatRate: 20 }],
+  });
+  const klasor = { description: 'Klasör Geniş Sırt', sellerItemCode: 'U-003' };
+  for (const [no, ago, quantity, price] of [['KLS2027000000101', 45, 100, 22.5], ['KLS2027000000205', 10, 200, 29]]) {
+    const doc = await receive(t1, no, ago, klasor, quantity, price);
+    if (!doc) continue;
+    await call(`Kabul ${no}`, 'POST', `/inbox/${doc.id}/accept`);
+    await call(`Alış kaydı ${no}`, 'POST', `/inbox/${doc.id}/register`, { warehouseId: merkez });
+  }
+  await receive(t2, 'NKL2027000000317', 6, { description: 'Şehir içi nakliye' }, 1, 7400);
+  await receive(t2, 'NKL2027000000371', 4, { description: 'Şehir içi nakliye' }, 1, 7400);
+  as = 'depo';
+  const despatch = await call('İrsaliye M-002', 'POST', '/despatches', {
+    direction: 'OUT', partyId: m2?.id, warehouseId: merkez, despatchDate: daysAgo(8), lines: [{ productId: u3?.id, quantity: 60 }],
+  });
+  if (despatch) await call('İrsaliye onayı', 'POST', `/despatches/${despatch.id}/approve`);
+  as = 'satis';
+  const cheap = await call('Maliyet altı fatura', 'POST', '/invoices', {
+    partyId: m2?.id, issueDate: daysAgo(0), dueDate: daysAgo(-30), warehouseId: merkez,
+    lines: [{ productId: u3?.id, quantity: 90, unitPrice: 17.5 }],
+  });
+  as = 'muhasebe';
+  if (cheap) await call('Fatura onayı (maliyet altı)', 'POST', `/invoices/${cheap.id}/approve`);
+  if (m4 && kasa) {
+    await call('Kapanmamış tahsilat M-004', 'POST', '/payments', {
+      direction: 'COLLECTION', method: 'CASH', partyId: m4.id, accountId: kasa.id, paymentDate: daysAgo(3), amount: 1500,
+    });
+  }
+  await call('Radar taraması', 'POST', '/radar/scan');
+  return { invoices, m1, cheap };
 }

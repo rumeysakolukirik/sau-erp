@@ -108,3 +108,5 @@ docker-compose.yml
 | S9 — Raporlar, yönetici panosu, mali müşavir paketi, veri geçişi ([demo-data](demo-data/README.md)) | ✅ |
 | S10 — Mobil uygulama (React Native) | ✅ |
 | S11 — Ekstralar: Kubernetes (kind), k6 yük testi, liste sanallaştırma, CI/CD dokümanı ([docs/05](docs/05-devops-ci-cd.md)) | ✅ |
+| S12 — Gerçek e-posta, Parametre Merkezi, Bugün Masası, PDF belgeler | ✅ |
+| S13 — Ağırlıklı ortalama maliyet, kârlılık raporu, Kaçak Radarı | ✅ |

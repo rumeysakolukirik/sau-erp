@@ -9,6 +9,7 @@ import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
 import PartyFormPage from './pages/parties/PartyFormPage.jsx';
 import PartyListPage from './pages/parties/PartyListPage.jsx';
 import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
+import RadarPage from './pages/radar/RadarPage.jsx';
 import AccountStatementPage from './pages/finance/AccountStatementPage.jsx';
 import AccountsPage from './pages/finance/AccountsPage.jsx';
 import AgingPage from './pages/finance/AgingPage.jsx';
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
         <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
+        <Route path="radar" element={<RadarPage />} />
         <Route path="raporlar" element={<ReportsPage />} />
         <Route path="veri-gecisi" element={<MigrationPage />} />
         <Route path="e-postalar" element={<EmailsPage />} />

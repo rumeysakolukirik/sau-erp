@@ -3,7 +3,12 @@
  * roles verilmeyen öğeyi tüm roller görür; grubun hiçbir öğesi görünmüyorsa grup başlığı da gizlenir.
  */
 export const MENU = [
-  { items: [{ to: '/', label: 'Ana Sayfa', icon: 'home', end: true }] },
+  {
+    items: [
+      { to: '/', label: 'Ana Sayfa', icon: 'home', end: true },
+      { to: '/radar', label: 'Kaçak Radarı', icon: 'radar', roles: ['MUHASEBE', 'YONETICI'] },
+    ],
+  },
   {
     title: 'Satış',
     items: [

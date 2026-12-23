@@ -1,6 +1,7 @@
 package com.sau.erp.stock.dto;
 
 import com.sau.erp.stock.domain.DespatchDirection;
+import com.sau.erp.stock.domain.DespatchPurpose;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -14,7 +15,7 @@ import java.util.List;
 
 /**
  * İrsaliye taslağı. OUT (satış) irsaliyelerinde numara onayda otomatik verilir;
- * IN (alış) irsaliyelerinde tedarikçinin irsaliye numarası girilir (zorunlu).
+ * IN (alış) irsaliyelerinde tedarikçinin irsaliye numarası girilir (zorunlu). purpose boşsa SALE sayılır.
  */
 public record DespatchRequest(
         @NotNull DespatchDirection direction,
@@ -23,6 +24,7 @@ public record DespatchRequest(
         @NotNull Long warehouseId,
         @NotNull LocalDate despatchDate,
         Long shippingAddressId,
+        DespatchPurpose purpose,
         @Size(max = 500) String description,
         @NotEmpty @Valid List<Line> lines,
         Integer version) {

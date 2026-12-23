@@ -306,7 +306,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/despatches/{id}/approve` | — | Onay: stok hareketleri oluşur; satış irsaliyesine `IRS<yıl><9 hane>` numarası verilir. Yetersiz stok → `422` | DEPO |
 | POST | `/api/v1/despatches/{id}/cancel` | — | Taslak doğrudan; onaylı irsaliye ters kayıtla iptal. Faturalanmış irsaliye iptal edilemez | DEPO |
 
-**Kurallar:** Satış irsaliyesi yalnızca müşteriye, alış irsaliyesi yalnızca tedarikçiye; pasif cari/ürün/depo kullanılamaz; alış irsaliyesinde tedarikçinin irsaliye numarası zorunlu ve tedarikçi bazında tekil; hizmet kalemleri stok hareketi üretmez; negatif stok `stock.allowNegative` parametresine bağlı (varsayılan kapalı).
+**Kurallar:** Satış irsaliyesi yalnızca müşteriye, alış irsaliyesi yalnızca tedarikçiye; pasif cari/ürün/depo kullanılamaz; alış irsaliyesinde tedarikçinin irsaliye numarası zorunlu ve tedarikçi bazında tekil; hizmet kalemleri stok hareketi üretmez; negatif stok `stock.allowNegative` parametresine bağlı (varsayılan kapalı); `purpose` (`SALE`, `SAMPLE`, `CONSIGNMENT`) satış irsaliyesinin amacıdır, numune ve konsinye için fatura beklenmez.
 
 **Örnek istek:** `POST /api/v1/despatches`
 
@@ -457,6 +457,26 @@ Bugün Masası'na düşer. `event_key` aynı olay için ikinci e-postayı, `FOR 
 iletildikten sonra `invoice.eArchiveCancelDays` günle sınırlı, `422` (BR-17) · ticari fatura yanıt süresi `inbox.commercialResponseDays`
 parametresinden okunur (BR-11) · temel e-Faturanın reddi `objectionMethod` (`KEP`, `NOTER`, `TAAHHUTLU_MEKTUP`), `objectionReference` ve
 `objectionDate` ister, `400` (BR-25) · DEPO rolüne cari kartta `balance` ve `riskLimit` dönmez (BR-28).
+
+## Maliyet ve Kaçak Radarı (S13)
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/products/{id}/cost` | MUH, YON | Ağırlıklı ortalama maliyet, son alış fiyatı, stok değeri (MAL-01) |
+| GET | `/invoices/{id}/cost-check` | MUH, SAT, YON | Maliyet altı satır uyarısı; SATIS yalnızca uyarıyı görür, tutarları görmez |
+| GET | `/reports/margins?from&to&groupBy=invoice\|product\|party` | MUH, YON | Kâr ve marj; maliyeti bilinmeyen satışlar ayrı sütunda |
+| GET | `/radar/summary` | MUH, YON | Sınıf toplamları (kayıp, risk, bağlı para ayrı), son tarama, yanlış alarm oranı, aylık kazanım |
+| GET | `/radar/findings?status&rule&category&includeMinor&page&size` | MUH, YON | Bulgular; `status` yoksa açık ve incelenenler, TL etkisine göre |
+| GET | `/radar/findings/{id}` | MUH, YON | Bulgu, kanıt belgesi ve önerilen adım |
+| POST | `/radar/scan` | MUH, YON | Taramayı şimdi çalıştırır |
+| POST | `/radar/findings/{id}/take` · `/resolve` · `/false-alarm` | MUH, YON | İncelemeye al · çözüldü (not ve kazanılan tutar) · yanlış alarm `{reason}` |
+| POST | `/radar/findings/{id}/false-alarm/decision?approved=` | MUH, YON | Yüksek tutarlı yanlış alarm için ikinci kişinin kararı |
+| POST | `/radar/findings/{id}/invoice-draft` | MUH | Faturalanmamış irsaliyeden fatura taslağı, `201` (RAD-10) |
+| PUT | `/payments/{id}/advance?value=` | MUH, YON | Tahsilatı avans olarak işaretler; KR-07 uyarmaz |
+
+**Kurallar:** KR-01, 02, 03, 04, 06, 07, 08 ve 10. KR-05 satın alma siparişini, KR-09 iskonto onayını gerektirdiği için yok.
+KR-10'un iptal süresi bölümü yalnızca itirazlı e-Arşiv faturalarına bakar. Tarama her gece 03:00'te ve belge onaylarından
+kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 
 ## Sistem
 

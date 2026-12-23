@@ -5,10 +5,10 @@ import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 
 const today = new Date();
-const iso = (d) => d.toISOString().slice(0, 10);
-const firstOfMonth = iso(new Date(today.getFullYear(), today.getMonth(), 1));
+const firstOfMonth = localIsoDate(new Date(today.getFullYear(), today.getMonth(), 1));
 
 const STATUS = {
   DRAFT: 'Taslak', APPROVED: 'Onaylı', SENT: 'Gönderildi', DELIVERED: 'Teslim edildi', ACCEPTED: 'Kabul edildi',
@@ -131,6 +131,68 @@ function VatReport({ range, onError }) {
   );
 }
 
+const MARGIN_LINKS = { invoice: '/faturalar/', product: '/stok/urunler/', party: '/cari/' };
+
+/** Kâr marjı (MAL-02). En düşük kâr üstte: önce sorunlu satışlar görünsün. */
+function MarginReport({ range }) {
+  const [groupBy, setGroupBy] = useState('product');
+  const rows = useApi(() => api.get('/reports/margins', { ...range, groupBy }), [range.from, range.to, groupBy]);
+  const total = (k) => rows.data.reduce((s, r) => s + Number(r[k]), 0);
+  return (
+    <section className="card">
+      <div className="page-head">
+        <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} aria-label="Gruplama">
+          <option value="product">Ürün bazında</option>
+          <option value="party">Müşteri bazında</option>
+          <option value="invoice">Fatura bazında</option>
+        </select>
+        <p className="muted">KDV hariç, TL. İadeler düşülür. Maliyeti bilinmeyen satışlar kâra katılmaz.</p>
+      </div>
+      <DataState {...rows}>
+        {rows.data && (
+          <table>
+            <thead>
+              <tr>
+                <th>{{ product: 'Ürün / hizmet', party: 'Müşteri', invoice: 'Fatura' }[groupBy]}</th>
+                <th className="num">Satış</th>
+                <th className="num">Maliyet</th>
+                <th className="num">Kâr</th>
+                <th className="num">Marj</th>
+                <th className="num">Maliyeti bilinmeyen satış</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.data.length === 0 && <tr><td colSpan={6} className="muted">Bu aralıkta kayıt yok</td></tr>}
+              {rows.data.map((r) => (
+                <tr key={`${r.key}-${r.label}`}>
+                  <td>{r.id ? <Link to={MARGIN_LINKS[groupBy] + r.id}>{r.key}</Link> : r.key} · {r.label}</td>
+                  <td className="num">{formatMoney(r.netAmount)}</td>
+                  <td className="num">{formatMoney(r.costAmount)}</td>
+                  <td className={`num ${Number(r.profit) < 0 ? 'debt' : ''}`}><b>{formatMoney(r.profit)}</b></td>
+                  <td className="num">{r.marginPercent === undefined ? '—' : `%${Number(r.marginPercent).toLocaleString('tr-TR')}`}</td>
+                  <td className="num">{Number(r.unknownCostNet) ? formatMoney(r.unknownCostNet) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+            {rows.data.length > 0 && (
+              <tfoot>
+                <tr>
+                  <th>Toplam</th>
+                  <th className="num">{formatMoney(total('netAmount'))}</th>
+                  <th className="num">{formatMoney(total('costAmount'))}</th>
+                  <th className="num">{formatMoney(total('profit'))}</th>
+                  <th />
+                  <th className="num">{formatMoney(total('unknownCostNet'))}</th>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        )}
+      </DataState>
+    </section>
+  );
+}
+
 function EInvoiceReport({ range }) {
   const r = useApi(() => api.get('/reports/einvoice-status', range), [range.from, range.to]);
   return (
@@ -184,11 +246,11 @@ export default function ReportsPage() {
   const finance = hasRole('MUHASEBE') || hasRole('YONETICI');
   const tabs = [
     ['sales', 'Satış'],
-    ...(finance ? [['purchases', 'Alış'], ['vat', 'KDV özeti'], ['einvoice', 'e-Fatura durumu']] : []),
+    ...(finance ? [['purchases', 'Alış'], ['margins', 'Kârlılık'], ['vat', 'KDV özeti'], ['einvoice', 'e-Fatura durumu']] : []),
   ];
   const [tab, setTab] = useState('sales');
   const [from, setFrom] = useState(firstOfMonth);
-  const [to, setTo] = useState(iso(today));
+  const [to, setTo] = useState(localIsoDate(today));
   const [error, setError] = useState(null);
   const range = { from, to };
 
@@ -215,6 +277,7 @@ export default function ReportsPage() {
       </div>
       {tab === 'sales' && <AmountReport path="/reports/sales" range={range} onError={setError} />}
       {tab === 'purchases' && <AmountReport path="/reports/purchases" range={range} onError={setError} />}
+      {tab === 'margins' && <MarginReport range={range} />}
       {tab === 'vat' && <VatReport range={range} onError={setError} />}
       {tab === 'einvoice' && <EInvoiceReport range={range} />}
     </>

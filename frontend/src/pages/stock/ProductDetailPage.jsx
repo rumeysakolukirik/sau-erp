@@ -16,6 +16,8 @@ export default function ProductDetailPage() {
   const [message, setMessage] = useState(null);
   const product = useApi(() => api.get(`/products/${id}`), [id, reload]);
   const movements = useApi(() => api.get('/stock/movements', { productId: id, page, size: 20 }), [id, page, reload]);
+  const seesCost = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const cost = useApi(() => (seesCost ? api.get(`/products/${id}/cost`) : Promise.resolve(null)), [id, seesCost, reload]);
   const p = product.data;
 
   const toggle = async () => {
@@ -84,6 +86,16 @@ export default function ProductDetailPage() {
                     </dd>
                     <dt>Minimum</dt>
                     <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${p.unitCode}`}</dd>
+                    {cost.data && (
+                      <>
+                        <dt>Ortalama maliyet</dt>
+                        <dd>{cost.data.averageCost === undefined ? 'Bilinmiyor' : `${formatMoney(cost.data.averageCost)} ₺`}</dd>
+                        <dt>Son alış</dt>
+                        <dd>{cost.data.lastPurchasePrice === undefined ? '—' : `${formatMoney(cost.data.lastPurchasePrice)} ₺`}</dd>
+                        <dt>Stok değeri</dt>
+                        <dd>{cost.data.stockValue === undefined ? '—' : `${formatMoney(cost.data.stockValue)} ₺`}</dd>
+                      </>
+                    )}
                   </dl>
                   <table>
                     <tbody>
