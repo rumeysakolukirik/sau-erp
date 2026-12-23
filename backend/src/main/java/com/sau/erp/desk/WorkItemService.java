@@ -44,7 +44,8 @@ public class WorkItemService {
         this.parameters = parameters;
     }
 
-    public List<WorkItem> forRoles(Set<String> roles, LocalDate today) {
+    /** @param warehouses kullanıcının görebildiği depolar; sınır yoksa null (BranchScope) */
+    public List<WorkItem> forUser(Set<String> roles, Set<Long> warehouses, LocalDate today) {
         boolean manager = roles.contains(Roles.YONETICI);
         boolean accounting = roles.contains(Roles.MUHASEBE);
         boolean sales = roles.contains(Roles.SATIS);
@@ -84,8 +85,15 @@ public class WorkItemService {
             items.addAll(missedRadarScan());
         }
         if (warehouse) {
-            items.addAll(draftDespatches(today));
-            items.addAll(lowStock());
+            items.addAll(draftDespatches(today, warehouses));
+            if (warehouses == null) {
+                items.addAll(lowStock()); // asgari stok şirket toplamıdır, şubenin işi değildir
+            }
+            items.addAll(expiredLots("l.expiry_kind = 'STT'", "Tarihi geçen ürün imha edilmeli", today, warehouses));
+        }
+        if (manager) {
+            items.addAll(expiredLots("l.expiry_kind = 'TETT' and l.sale_allowed_at is null",
+                    "Tavsiye edilen tarihi geçen ürün karar bekliyor", today, warehouses));
         }
         return items.stream().map(i -> finance ? i : i.withoutAmount()).sorted(ORDER).toList();
     }
@@ -232,11 +240,29 @@ public class WorkItemService {
                         .atZone(ZoneId.of("Europe/Istanbul")).toLocalDate()), null, null, 0, "/radar"));
     }
 
-    private List<WorkItem> draftDespatches(LocalDate today) {
+    /** Tarihi geçmiş ama hâlâ stokta duran partiler (BR-29). */
+    private List<WorkItem> expiredLots(String filter, String title, LocalDate today, Set<Long> warehouses) {
+        return jdbc.query("select l.id, l.lot_no, l.expiry_date, p.name, w.name as warehouse, u.code as unit, sum(m.quantity) as qty "
+                        + "from stock_lot l join stock_movement m on m.lot_id = l.id join product p on p.id = l.product_id "
+                        + "join unit u on u.id = p.unit_id join warehouse w on w.id = m.warehouse_id "
+                        + "where " + filter + " and l.expiry_date < ? and (? or w.id = any(?)) "
+                        + "group by l.id, p.name, w.id, u.code having sum(m.quantity) > 0 order by l.expiry_date limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("EXPIRED_LOT", title, rs.getString("name") + " · " + rs.getString("warehouse") + " · "
+                        + TrFormat.quantity(rs.getBigDecimal("qty")) + " " + rs.getString("unit") + " · parti "
+                        + rs.getString("lot_no"), null, null, since(rs.getObject("expiry_date", LocalDate.class), today),
+                        "/stok/partiler?parti=" + rs.getLong("id")),
+                today, warehouses == null, array(warehouses));
+    }
+
+    private static Long[] array(Set<Long> ids) {
+        return ids == null ? new Long[0] : ids.toArray(Long[]::new);
+    }
+
+    private List<WorkItem> draftDespatches(LocalDate today, Set<Long> warehouses) {
         return jdbc.query("select d.id, concat(" + PARTY_NAME + ", ' · ', d.despatch_no) as name, null::numeric as amount, "
                         + "d.despatch_date as since from despatch d join party p on p.id = d.party_id "
-                        + "where d.status = 'DRAFT' order by d.despatch_date limit " + PER_TYPE,
-                item("DRAFT_DESPATCH", "İrsaliye onay bekliyor", "/irsaliyeler/", today));
+                        + "where d.status = 'DRAFT' and (? or d.warehouse_id = any(?)) order by d.despatch_date limit " + PER_TYPE,
+                item("DRAFT_DESPATCH", "İrsaliye onay bekliyor", "/irsaliyeler/", today), warehouses == null, array(warehouses));
     }
 
     private List<WorkItem> lowStock() {

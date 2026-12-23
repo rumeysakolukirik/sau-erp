@@ -185,7 +185,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/inbox/{id}/recheck` | — | Kontrolleri yeniden çalıştır | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox/{id}/accept` | — | Kabul. Kontrol hatası (FAIL) varsa `422`; tutar onay limitini aşarsa ve kullanıcı yönetici değilse `PENDING_APPROVAL`; ticari faturada KABUL yanıtı gönderilir | MUHASEBE, YONETICI (onay bekleyende yalnız YONETICI) |
 | POST | `/api/v1/inbox/{id}/reject` | `{ "reason": "…" }` (zorunlu) | Ret; ticari faturada RED yanıtı; süre dolduysa `422` | MUHASEBE, YONETICI |
-| POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
+| POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true, "lots": [{ "lineId": 7, "lotNo": "P1", "expiryDate": "2027-01-10" }] }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
 | POST | `/api/v1/inbox/auto-accept-expired` | `asOf` (ISO tarih, isteğe bağlı) | Süresi dolan ticari faturaları (gelen + giden) kabul edilmiş say; günlük görev de çalıştırır | YONETICI |
 | POST | `/api/v1/attachments` | multipart `file` | Dosya yükle (PDF, XML, PNG, JPEG; ≤10 MB) → `201` | MUHASEBE, YONETICI |
 | GET | `/api/v1/attachments/{id}` | — | Dosyayı indir | MUHASEBE, YONETICI, DEPO |
@@ -277,7 +277,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
 |---|---|---|---|---|
 | GET | `/api/v1/warehouses` | — | Depolar | Tüm roller |
-| POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address` | Depo oluştur / güncelle | DEPO, YONETICI |
+| POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address`, `kind` (`CENTRAL`\|`BRANCH`), `regionId` (şubede zorunlu) | Depo veya şube oluştur / güncelle | DEPO (merkez), YONETICI |
 | POST | `/api/v1/warehouses/{id}/deactivate` · `/activate` | — | Pasif depoya hareket girilemez | DEPO, YONETICI |
 | GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama | Tüm roller |
 | GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı | Tüm roller |
@@ -288,6 +288,12 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/stock/movements` | `productId` veya `warehouseId`, `page`, `size` | Hareket geçmişi (belge izi: `despatchLineId`, `transferGroup`) | Tüm roller |
 | POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description` | Elle hareket → `201` | DEPO |
 | POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Depolar arası transfer (çıkış + giriş, aynı `transferGroup`) → `201` | DEPO |
+| GET | `/api/v1/stock/lots` | `productId`, `warehouseId`, `status` (`OK,NEAR,SEPARATED,ALLOWED,EXPIRED`) | Stoktaki partiler, tarihi en yakın olan önce (SKT-01) | Tüm roller, BOLGE_MUDURU |
+| POST | `/api/v1/stock/lots/waste` | gövde: `lotId`, `warehouseId`, `quantity`, `description` | İmha: fire hareketi (SKT-04) | DEPO |
+| POST | `/api/v1/stock/lots/{id}/allow-sale` | gövde: `note` | TETT'si geçen partiyi satışa açar; STT için `422` (BR-29) | YONETICI |
+| GET / POST | `/api/v1/regions` | gövde: `code`, `name` | Bölgeler | Okuma: tümü · Yazma: YONETICI |
+| GET | `/api/v1/regions/users` | — | Depo çalışanı ve bölge müdürlerinin gördüğü yer | YONETICI |
+| PUT | `/api/v1/regions/users/{userId}` | gövde: `regionId`, `warehouseId` | Bölge veya şube atar (SUB-01) | YONETICI |
 
 **Örnek yanıt:** `GET /api/v1/stock/balances?productId=7`
 

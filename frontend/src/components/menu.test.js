@@ -15,6 +15,13 @@ describe('menü', () => {
     expect(depo.flatMap((g) => g.items.map((m) => m.label))).toContain('Stok İşlemleri');
   });
 
+  it('bölge müdürü stok ekranlarını görür, cari ve belgeleri görmez', () => {
+    const labels = visibleMenu((r) => r === 'BOLGE_MUDURU').flatMap((g) => g.items.map((m) => m.label));
+    expect(labels).toContain('Partiler ve SKT');
+    expect(labels).not.toContain('Cari Hesaplar');
+    expect(labels).not.toContain('İrsaliyeler');
+  });
+
   it('yol: alt sayfada en uzun eşleşme, grup adı tekrarlanmaz', () => {
     expect(breadcrumb('/finans/hesaplar/5')).toEqual(['Finans', 'Kasa ve Banka']);
     expect(breadcrumb('/finans/yaslandirma')).toEqual(['Cari', 'Yaşlandırma']);

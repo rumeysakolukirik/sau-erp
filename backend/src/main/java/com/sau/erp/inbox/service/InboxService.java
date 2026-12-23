@@ -348,9 +348,9 @@ public class InboxService {
         String attachmentName = d.getAttachmentId() == null ? null : attachmentService.find(d.getAttachmentId()).getFileName();
         String purchaseNo = d.getPurchaseInvoiceId() == null ? null
                 : invoiceRepository.findById(d.getPurchaseInvoiceId()).map(i -> i.getInvoiceNo()).orElse(null);
-        Map<Long, String> productCodes = new HashMap<>();
+        Map<Long, com.sau.erp.stock.domain.Product> products = new HashMap<>();
         d.getLines().stream().map(InboxDocumentLine::getMatchedProductId).filter(Objects::nonNull).distinct()
-                .forEach(pid -> productCodes.put(pid, productService.find(pid).getCode()));
+                .forEach(pid -> products.put(pid, productService.find(pid)));
         BigDecimal amountTry = d.getPayableAmount() == null ? BigDecimal.ZERO
                 : d.getPayableAmount().multiply(d.getExchangeRate() == null ? BigDecimal.ONE : d.getExchangeRate());
         BigDecimal limit = workflow.approvalLimit();
@@ -364,10 +364,13 @@ public class InboxService {
                 d.getAssignedTo(), users.get(d.getAssignedTo()), amountTry.compareTo(limit) > 0, limit,
                 d.getApprovalRequestedAt(), d.getDecidedAt(), users.get(d.getDecidedBy()),
                 d.getPurchaseInvoiceId(), purchaseNo, d.getVersion(),
-                d.getLines().stream().map(l -> new InboxDetailDto.Line(l.getId(), l.getLineNo(), l.getDescription(),
-                        l.getSellerItemCode(), l.getQuantity(), l.getUnitCode(), l.getUnitPrice(), l.getLineAmount(),
-                        l.getVatRate(), l.getVatAmount(), l.getMatchedProductId(),
-                        productCodes.get(l.getMatchedProductId()))).toList(),
+                d.getLines().stream().map(l -> {
+                    var product = products.get(l.getMatchedProductId());
+                    return new InboxDetailDto.Line(l.getId(), l.getLineNo(), l.getDescription(), l.getSellerItemCode(),
+                            l.getQuantity(), l.getUnitCode(), l.getUnitPrice(), l.getLineAmount(), l.getVatRate(),
+                            l.getVatAmount(), l.getMatchedProductId(), product == null ? null : product.getCode(),
+                            product != null && product.tracksExpiry());
+                }).toList(),
                 d.getChecks().stream().map(c -> new InboxDetailDto.Check(c.getCheckCode(), c.getResult(), c.getMessage()))
                         .toList(), workflow.steps(d));
     }

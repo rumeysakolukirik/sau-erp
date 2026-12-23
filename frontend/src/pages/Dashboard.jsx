@@ -92,8 +92,9 @@ export default function Dashboard() {
         <WorkItems />
         <div className="kpis">
           <Kpi label="Stok durumu" value="Görüntüle" icon="chart" to="/stok/durum" />
-          <Kpi label="Stok işlemleri" value="Giriş / çıkış / transfer" icon="repeat" to="/stok/islemler" />
-          <Kpi label="Gelen faturalar" value="Mal kabul" icon="inbox" to="/gelen-kutusu" />
+          <Kpi label="Partiler ve SKT" value="Tarihi yaklaşanlar" icon="calendar" to="/stok/partiler" />
+          {hasRole('DEPO') && <Kpi label="Stok işlemleri" value="Giriş / çıkış / transfer" icon="repeat" to="/stok/islemler" />}
+          {hasRole('DEPO') && !user.warehouseId && <Kpi label="Gelen faturalar" value="Mal kabul" icon="inbox" to="/gelen-kutusu" />}
         </div>
       </>
     );

@@ -28,7 +28,7 @@ public record InboxDetailDto(
 
     public record Line(Long id, int lineNo, String description, String sellerItemCode, BigDecimal quantity,
                        String unitCode, BigDecimal unitPrice, BigDecimal lineAmount, BigDecimal vatRate,
-                       BigDecimal vatAmount, Long matchedProductId, String matchedProductCode) {
+                       BigDecimal vatAmount, Long matchedProductId, String matchedProductCode, boolean tracksExpiry) {
     }
 
     public record Check(CheckCode code, CheckOutcome result, String message) {

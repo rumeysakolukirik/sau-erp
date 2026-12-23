@@ -71,7 +71,11 @@ Kullanıcılar OpenLDAP'ta (`infra/openldap/ldif/01-erp.ldif`), roller LDAP grup
 | `yonetici` | YONETICI | Zorunlu — ilk girişte Google/Microsoft Authenticator ile QR kodu okutulur |
 | `muhasebe` | MUHASEBE | Zorunlu |
 | `satis` | SATIS | Yok |
-| `depo` | DEPO | Yok |
+| `depo` | DEPO (merkez) | Yok |
+| `sube` | DEPO (yönetici bir şubeye atar: Depolar ve Şubeler ekranı) | Yok |
+| `bolge` | BOLGE_MUDURU (yönetici bölgesini atar) | Zorunlu |
+
+> `sube` ve `bolge` Sprint 16'da eklendi. Keycloak ve LDAP deneme kullanıcılarını yalnızca ilk kurulumda yükler; eski kurulumda görünmüyorlarsa kimlik verisi yeniden kurulmalıdır.
 
 > Apple Silicon (M1/M2/M3) Mac'lerde OpenLDAP imajı yalnızca amd64 olduğu için emülasyonla çalışır; ilk açılış birkaç dakika sürebilir.
 

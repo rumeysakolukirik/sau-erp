@@ -10,6 +10,7 @@ import com.sau.erp.inbox.domain.InboxStatus;
 import com.sau.erp.mail.EmailDtos.NotificationSettingsDto;
 import com.sau.erp.mail.EmailDtos.NotificationSettingsRequest;
 import com.sau.erp.mail.EmailDtos.QueuedDto;
+import com.sau.erp.stock.service.BranchScope;
 import com.sau.erp.user.domain.AppUser;
 import com.sau.erp.user.repository.AppUserRepository;
 import com.sau.erp.user.service.CurrentUserService;
@@ -43,14 +44,16 @@ public class NotificationService {
     private final AppUserRepository users;
     private final CurrentUserService currentUser;
     private final WorkItemService workItems;
+    private final BranchScope scope;
     private final MailProperties properties;
 
     public NotificationService(EmailOutbox outbox, AppUserRepository users, CurrentUserService currentUser,
-                               WorkItemService workItems, MailProperties properties) {
+                               WorkItemService workItems, BranchScope scope, MailProperties properties) {
         this.outbox = outbox;
         this.users = users;
         this.currentUser = currentUser;
         this.workItems = workItems;
+        this.scope = scope;
         this.properties = properties;
     }
 
@@ -151,7 +154,7 @@ public class NotificationService {
     }
 
     private boolean queueSummary(AppUser u, LocalDate day, String eventKey) {
-        List<WorkItem> items = workItems.forRoles(roles(u), day);
+        List<WorkItem> items = workItems.forUser(roles(u), scope.visibleWarehouses(roles(u), u), day);
         if (items.isEmpty()) {
             return false;
         }
@@ -202,7 +205,7 @@ public class NotificationService {
         if (address(u) == null) {
             return new QueuedDto(false, "Önce gerçek bir e-posta adresi kaydedin");
         }
-        if (workItems.forRoles(roles(u), day).isEmpty()) {
+        if (workItems.forUser(roles(u), scope.visibleWarehouses(roles(u), u), day).isEmpty()) {
             return new QueuedDto(false, "Bugün sizi bekleyen iş yok, özet gönderilmedi");
         }
         return queued(queueSummary(u, day, "summary-now:" + userId + ":" + minute()));

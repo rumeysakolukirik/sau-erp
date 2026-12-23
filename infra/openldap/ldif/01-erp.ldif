@@ -55,6 +55,28 @@ sn: Yildiz
 mail: depo@erp.local
 userPassword: Sifre123!
 
+dn: uid=bolge,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: bolge
+cn: Elif Aydin
+givenName: Elif
+sn: Aydin
+mail: bolge@erp.local
+userPassword: Sifre123!
+
+dn: uid=sube,ou=people,dc=sau,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: sube
+cn: Burak Celik
+givenName: Burak
+sn: Celik
+mail: sube@erp.local
+userPassword: Sifre123!
+
 dn: cn=YONETICI,ou=groups,dc=sau,dc=local
 objectClass: groupOfNames
 cn: YONETICI
@@ -74,3 +96,9 @@ dn: cn=DEPO,ou=groups,dc=sau,dc=local
 objectClass: groupOfNames
 cn: DEPO
 member: uid=depo,ou=people,dc=sau,dc=local
+member: uid=sube,ou=people,dc=sau,dc=local
+
+dn: cn=BOLGE_MUDURU,ou=groups,dc=sau,dc=local
+objectClass: groupOfNames
+cn: BOLGE_MUDURU
+member: uid=bolge,ou=people,dc=sau,dc=local

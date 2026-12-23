@@ -23,7 +23,7 @@ import java.time.ZoneId;
 /** Kullanıcının kendi bildirim ayarları; başka kullanıcının ayarına erişim yoktur. */
 @RestController
 @RequestMapping("/api/v1/me/notifications")
-@PreAuthorize(Roles.ANY_APP_ROLE)
+@PreAuthorize(Roles.STOCK_READERS)
 @Tag(name = "Bildirimler", description = "Kendi e-posta adresim ve aboneliklerim")
 public class NotificationController {
 

@@ -61,11 +61,19 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     String MOVEMENT_SELECT = """
             select new com.sau.erp.stock.dto.StockMovementDto(
                 m.id, m.movementDate, m.movementType, m.productId, p.code, p.name,
-                m.warehouseId, w.code, m.quantity, m.unitCost, m.description, m.despatchLineId, m.transferGroup)
+                m.warehouseId, w.code, m.quantity, m.unitCost, m.description, m.despatchLineId, m.transferGroup, l.lotNo, l.expiryDate)
             from StockMovement m
               join Product p on p.id = m.productId
               join Warehouse w on w.id = m.warehouseId
+              left join StockLot l on l.id = m.lotId
             """;
+
+    /** Bölge müdürü ve şube çalışanı ürünün yalnızca kendi depolarındaki hareketlerini görür. */
+    @Query(value = MOVEMENT_SELECT + " where m.productId = :productId and m.warehouseId in :warehouseIds"
+            + " order by m.movementDate desc, m.id desc",
+            countQuery = "select count(m) from StockMovement m where m.productId = :productId and m.warehouseId in :warehouseIds")
+    Page<StockMovementDto> movementsOfProductIn(@Param("productId") Long productId,
+                                                @Param("warehouseIds") Collection<Long> warehouseIds, Pageable pageable);
 
     @Query(value = MOVEMENT_SELECT + " where m.productId = :productId order by m.movementDate desc, m.id desc",
             countQuery = "select count(m) from StockMovement m where m.productId = :productId")

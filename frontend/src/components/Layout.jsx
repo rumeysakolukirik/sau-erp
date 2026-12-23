@@ -12,7 +12,7 @@ function initials(name = '') {
 export default function Layout() {
   const { user, hasRole, logout } = useAuth();
   const { pathname } = useLocation();
-  const groups = visibleMenu(hasRole);
+  const groups = visibleMenu(hasRole, Boolean(user.warehouseId));
   const crumbs = breadcrumb(pathname);
 
   return (

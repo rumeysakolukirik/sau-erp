@@ -269,3 +269,10 @@ a.kpi:hover { border-color: #b9c9ea; transform: translateY(-1px); transition: tr
 .rf-resolved { background: var(--success-soft); color: #1a6b34; }
 .rf-false_alarm { background: #eee; color: var(--muted); }
 .selected-row td { background: var(--accent-soft); }
+
+/* Sprint 16: şube, parti ve SKT */
+.badge.good { background: var(--success-soft); color: #1a6b34; }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--danger-bg); color: var(--danger); }
+.badge { white-space: nowrap; }
+.tabs.flat { margin-bottom: 0; border-bottom: none; flex: 1; }

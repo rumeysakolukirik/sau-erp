@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { partyLabel, productLabel, searchParties, searchProducts } from '../../api/lookups.js';
 import DataState from '../../components/DataState.jsx';
+import { LotFields } from '../../components/LotFields.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
@@ -21,13 +22,14 @@ export default function InboxDetailPage() {
   const [message, setMessage] = useState(null);
   const [xml, setXml] = useState(null);
   const [rejecting, setRejecting] = useState(false);
-  const [register, setRegister] = useState({ warehouseId: '', receiveStock: true });
+  const [register, setRegister] = useState({ warehouseId: '', receiveStock: true, lots: {} });
   const doc = useApi(() => api.get(`/inbox/${id}`), [id, reload]);
   const warehouses = useApi(() => api.get('/warehouses'));
   const clerk = hasRole('MUHASEBE');
   const manager = hasRole('YONETICI');
   const users = useApi(() => (clerk || manager ? api.get('/users') : Promise.resolve([])), [clerk, manager]);
   const d = doc.data;
+  const trackedLines = (d?.lines ?? []).filter((l) => l.tracksExpiry);
   const steps = d ? approvalSteps(d) : [];
   const open = d && ['NEW', 'IN_REVIEW', 'PENDING_APPROVAL'].includes(d.status);
 
@@ -320,10 +322,20 @@ export default function InboxDetailPage() {
                 <button type="button" className="primary" onClick={() => run('register', {
                   warehouseId: register.receiveStock && register.warehouseId ? Number(register.warehouseId) : null,
                   receiveStock: register.receiveStock,
+                  lots: register.receiveStock ? trackedLines.map((l) => ({
+                    lineId: l.id, lotNo: register.lots[l.id]?.lotNo ?? null, expiryDate: register.lots[l.id]?.expiryDate || null,
+                  })) : [],
                 }, 'Alış faturası oluşturulacak; cari alacak ve stok hareketleri yazılacak. Devam edilsin mi?')}>
                   Kayda al
                 </button>
               </div>
+              {register.receiveStock && trackedLines.map((l) => (
+                <div key={l.id} className="form-grid sub">
+                  <div><b>{l.description}</b><br /><small className="muted">{formatQty(l.quantity)} · partiyle izleniyor</small></div>
+                  <LotFields value={register.lots[l.id] ?? {}}
+                    onChange={(patch) => setRegister({ ...register, lots: { ...register.lots, [l.id]: { ...register.lots[l.id], ...patch } } })} />
+                </div>
+              ))}
             </section>
           )}
 

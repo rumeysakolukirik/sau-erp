@@ -13,17 +13,17 @@ export const MENU = [
     title: 'Satış',
     items: [
       { to: '/faturalar', label: 'Satış Faturaları', icon: 'invoice', roles: ['MUHASEBE', 'SATIS', 'YONETICI'] },
-      { to: '/irsaliyeler', label: 'İrsaliyeler', icon: 'truck' },
+      { to: '/irsaliyeler', label: 'İrsaliyeler', icon: 'truck', roles: ['MUHASEBE', 'YONETICI', 'SATIS', 'DEPO'] },
     ],
   },
   {
     title: 'Satın Alma',
-    items: [{ to: '/gelen-kutusu', label: 'Gelen Faturalar', icon: 'inbox', roles: ['MUHASEBE', 'YONETICI', 'DEPO'] }],
+    items: [{ to: '/gelen-kutusu', label: 'Gelen Faturalar', icon: 'inbox', roles: ['MUHASEBE', 'YONETICI', 'DEPO'], centralOnly: true }],
   },
   {
     title: 'Cari',
     items: [
-      { to: '/cari', label: 'Cari Hesaplar', icon: 'users' },
+      { to: '/cari', label: 'Cari Hesaplar', icon: 'users', roles: ['MUHASEBE', 'YONETICI', 'SATIS', 'DEPO'] },
       { to: '/finans/yaslandirma', label: 'Yaşlandırma', icon: 'clock', roles: ['MUHASEBE', 'YONETICI'] },
     ],
   },
@@ -32,8 +32,9 @@ export const MENU = [
     items: [
       { to: '/stok/urunler', label: 'Ürünler', icon: 'box' },
       { to: '/stok/durum', label: 'Stok Durumu', icon: 'chart' },
+      { to: '/stok/partiler', label: 'Partiler ve SKT', icon: 'calendar' },
       { to: '/stok/islemler', label: 'Stok İşlemleri', icon: 'repeat', roles: ['DEPO'] },
-      { to: '/stok/depolar', label: 'Depolar', icon: 'warehouse' },
+      { to: '/stok/depolar', label: 'Depolar ve Şubeler', icon: 'warehouse' },
     ],
   },
   {
@@ -55,14 +56,14 @@ export const MENU = [
       { to: '/e-postalar', label: 'E-postalar', icon: 'mail', roles: ['MUHASEBE', 'YONETICI'] },
       { to: '/parametreler', label: 'Parametre Merkezi', icon: 'sliders', roles: ['MUHASEBE', 'YONETICI'] },
       { to: '/bildirimler', label: 'Bildirim Ayarlarım', icon: 'bell' },
-      { to: '/tanimlar', label: 'Tanımlar', icon: 'settings' },
+      { to: '/tanimlar', label: 'Tanımlar', icon: 'settings', roles: ['MUHASEBE', 'YONETICI', 'SATIS', 'DEPO'] },
     ],
   },
 ];
 
-/** Rolüne göre görünür menü (boş gruplar çıkarılmış). */
-export function visibleMenu(hasRole) {
-  return MENU.map((g) => ({ ...g, items: g.items.filter((m) => !m.roles || m.roles.some(hasRole)) }))
+/** Rolüne göre görünür menü (boş gruplar çıkarılmış). Şubeye atanan çalışan merkezin işlerini görmez. */
+export function visibleMenu(hasRole, atBranch = false) {
+  return MENU.map((g) => ({ ...g, items: g.items.filter((m) => !(atBranch && m.centralOnly)).filter((m) => !m.roles || m.roles.some(hasRole)) }))
     .filter((g) => g.items.length > 0);
 }
 

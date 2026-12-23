@@ -62,7 +62,7 @@ export default function StockStatusPage() {
             <thead>
               <tr>
                 <th>Ürün</th>
-                <th>Depo</th>
+                <th>Depo / şube</th>
                 <th className="num">Miktar</th>
               </tr>
             </thead>
@@ -72,7 +72,7 @@ export default function StockStatusPage() {
                   <td>
                     <Link to={`/stok/urunler/${b.productId}`}>{b.productCode}</Link> · {b.productName}
                   </td>
-                  <td>{b.warehouseCode}</td>
+                  <td>{b.warehouseName}</td>
                   <td className={`num ${Number(b.quantity) < 0 ? 'debt' : ''}`}>
                     {formatQty(b.quantity)} {b.unitCode}
                   </td>

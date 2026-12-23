@@ -23,6 +23,7 @@ public class ParameterService {
     public static final String MAX_DAYS_AFTER_DESPATCH = "invoice.maxDaysAfterDespatch";
     public static final String UNINVOICED_DESPATCH_DAYS = "desk.uninvoicedDespatchDays";
     public static final String REMINDER_DUE_DAYS = "reminder.dueDays";
+    public static final String EXPIRY_WARN_DAYS = "expiry.warnDays";
     public static final String RADAR_PRICE_RISE = "radar.priceRisePercent";
     public static final String RADAR_MONTHLY_INCREASE = "radar.monthlyPriceIncreasePercent";
     public static final String RADAR_MIN_PRICE_IMPACT = "radar.minPriceImpactTry";
