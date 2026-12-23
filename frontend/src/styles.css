@@ -124,7 +124,8 @@ tfoot th { border-top: 2px solid var(--border); }
   background: #fff; border: 1px solid var(--border); border-radius: 6px; max-height: 260px; overflow: auto;
   box-shadow: 0 4px 12px rgba(0,0,0,.08); }
 .search-select .options button { width: 100%; text-align: left; border: none; border-radius: 0; background: none; }
-.search-select .options button:hover { background: #f0f4fa; }
+.search-select .options button:hover, .search-select .options button.active { background: #f0f4fa; }
+kbd { font: inherit; font-size: .9em; padding: 0 .35rem; border: 1px solid #d3dae6; border-bottom-width: 2px; border-radius: 4px; background: #fff; }
 .selected { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .5rem;
   border: 1px solid var(--border); border-radius: 6px; background: #f8fafc; }
 .status-draft { background: #fff4d6; color: #8a5a00; }

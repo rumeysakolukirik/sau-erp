@@ -31,7 +31,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Optional<Product> findByIdForUpdate(@Param("id") Long id);
 
     @Query(value = """
-            select p from Product p join fetch p.unit
+            select p from Product p join fetch p.unit join fetch p.vatRate
             where p.productType in :types
               and p.active in :actives
               and (lower(p.code) like :q escape '!' or lower(p.name) like :q escape '!' or coalesce(p.barcode, '') like :q escape '!')
