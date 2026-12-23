@@ -113,8 +113,8 @@ public class InboxDocument {
     @Column(name = "assigned_to")
     private Long assignedTo;
 
-    @Column(name = "process_instance_id")
-    private Long processInstanceId;
+    @Column(name = "process_instance_id", length = 36)
+    private String processInstanceId;
 
     @Column(name = "purchase_invoice_id")
     private Long purchaseInvoiceId;
@@ -208,6 +208,7 @@ public class InboxDocument {
     public void setAttachmentId(Long attachmentId) { this.attachmentId = attachmentId; }
     public void setPartyId(Long partyId) { this.partyId = partyId; touch(); }
     public void setResponseDeadline(LocalDate deadline) { this.responseDeadline = deadline; }
+    public void setProcessInstanceId(String id) { this.processInstanceId = id; }
     public void assignTo(Long userId) { this.assignedTo = userId; touch(); }
 
     public void changeStatus(InboxStatus status) {
@@ -280,6 +281,7 @@ public class InboxDocument {
     public String getObjectionReference() { return objectionReference; }
     public LocalDate getObjectionDate() { return objectionDate; }
     public Long getAssignedTo() { return assignedTo; }
+    public String getProcessInstanceId() { return processInstanceId; }
     public Long getPurchaseInvoiceId() { return purchaseInvoiceId; }
     public Instant getDecidedAt() { return decidedAt; }
     public Long getDecidedBy() { return decidedBy; }

@@ -4,6 +4,7 @@ import com.sau.erp.audit.AuditService;
 import com.sau.erp.common.api.ApiError.FieldViolation;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.definition.domain.UnitOfMeasure;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
@@ -71,6 +72,7 @@ public class InboxDecisionService {
     private final AuditService audit;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
     private final NotificationService notifications;
+    private final ParameterService parameters;
 
     public InboxDecisionService(InboxDocumentRepository repository, InboxService inboxService,
                                 ApprovalWorkflow workflow, IntegratorClient integrator, PartyService partyService,
@@ -78,7 +80,8 @@ public class InboxDecisionService {
                                 StockService stockService, InvoiceRepository invoiceRepository,
                                 UnitOfMeasureRepository unitRepository, CurrentUserService currentUser,
                                 AuditService audit,
-            com.sau.erp.common.metrics.BusinessMetrics metrics, NotificationService notifications) {
+            com.sau.erp.common.metrics.BusinessMetrics metrics, NotificationService notifications,
+                                ParameterService parameters) {
         this.repository = repository;
         this.inboxService = inboxService;
         this.workflow = workflow;
@@ -93,6 +96,7 @@ public class InboxDecisionService {
         this.audit = audit;
         this.metrics = metrics;
         this.notifications = notifications;
+        this.parameters = parameters;
     }
 
     public InboxDetailDto accept(Long id) {
@@ -143,6 +147,7 @@ public class InboxDecisionService {
             recordObjection(d, req);
         }
         Long userId = currentUser.currentUserId();
+        workflow.onReject(d);
         d.decide(InboxStatus.REJECTED, reason, userId);
         notifications.approvalDecided(d, userId);
         metrics.inboxDecided("rejected");
@@ -218,6 +223,7 @@ public class InboxDecisionService {
         }
         partyService.postInvoice(party.getId(), inv.getId(), d.getIssueDate(), due, TransactionSource.PURCHASE_INVOICE,
                 desc, BigDecimal.ZERO, d.getPayableAmount(), inv.getCurrencyCode(), inv.getExchangeRate(), userId);
+        workflow.onRegistered(d);
         d.register(inv.getId());
         audit.record("INBOX", id, "REGISTER", null, Map.of("purchaseInvoiceId", inv.getId(), "stockMovements", moved), userId);
         log.info("Alış faturası kaydedildi: gelen={} fatura={} cari={} stok hareketi={}", id, inv.getId(), party.getCode(), moved);
@@ -229,6 +235,7 @@ public class InboxDecisionService {
         List<InboxDocument> expired = repository.findExpiredCommercial(today);
         for (InboxDocument d : expired) {
             String before = d.getStatus().name();
+            workflow.onExpired(d);
             d.decide(InboxStatus.ACCEPTED, null, null);
             notifications.approvalDecided(d, null);
             audit.record("INBOX", d.getId(), "AUTO_ACCEPT", Map.of("status", before),
@@ -238,6 +245,20 @@ public class InboxDecisionService {
             log.info("Süresi dolan {} ticari gelen fatura kabul edilmiş sayıldı", expired.size());
         }
         return expired.size();
+    }
+
+    /** Yanıt süresinin dolmasına {@code inbox.dueSoonDays} gün veya daha az kalan açık belgeler. */
+    @Transactional(readOnly = true)
+    public List<Long> findDueSoon(LocalDate today) {
+        return repository.findDueSoon(today, today.plusDays(parameters.getInt(ParameterService.DUE_SOON_DAYS, 2)));
+    }
+
+    /** Belgenin beklediği adımın hatırlatmasını çalıştırır; aynı adım için ikinci e-posta gitmez. */
+    public void remindDeadline(Long id) {
+        InboxDocument d = inboxService.find(id);
+        if (d.getStatus().isOpen()) {
+            workflow.onDeadlineNear(d);
+        }
     }
 
     private static void recordObjection(InboxDocument d, RejectRequest req) {

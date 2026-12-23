@@ -70,6 +70,11 @@ management:
       probes:
         enabled: true
 
+# jBPM tablolarını motorun kendisi değil V10__jbpm.sql oluşturur
+kie:
+  flyway:
+    enabled: false
+
 # JDBC span'leri: yalnızca sorgular (bağlantı/sonuç kümesi span'leri gürültü yaratır)
 jdbc:
   includes: QUERY

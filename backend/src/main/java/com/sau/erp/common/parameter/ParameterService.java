@@ -17,6 +17,7 @@ public class ParameterService {
 
     public static final String STOCK_ALLOW_NEGATIVE = "stock.allowNegative";
     public static final String COMMERCIAL_RESPONSE_DAYS = "inbox.commercialResponseDays";
+    public static final String DUE_SOON_DAYS = "inbox.dueSoonDays";
     public static final String E_ARCHIVE_CANCEL_DAYS = "invoice.eArchiveCancelDays";
     public static final String SELF_APPROVAL_LIMIT = "invoice.selfApprovalLimitTry";
     public static final String MAX_DAYS_AFTER_DESPATCH = "invoice.maxDaysAfterDespatch";

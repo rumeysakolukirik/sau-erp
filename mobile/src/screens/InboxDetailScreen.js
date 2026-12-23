@@ -51,6 +51,7 @@ export default function InboxDetailScreen({ route }) {
 
   if (doc.loading) return <Loading />;
   const basic = d && d.source === 'E_INVOICE' && d.profile === 'TEMELFATURA';
+  const waiting = d?.steps?.find((s) => !s.completedAt);
   const open = d && ['NEW', 'IN_REVIEW', 'PENDING_APPROVAL'].includes(d.status);
   return (
     <Screen refreshing={doc.refreshing} onRefresh={doc.refresh}>
@@ -59,6 +60,7 @@ export default function InboxDetailScreen({ route }) {
         <>
           <Card title={d.invoiceNo} right={<Badge text={INBOX_STATUSES[d.status]} tone={d.status === 'PENDING_APPROVAL' ? 'warn' : 'info'} />}>
             <Row label="Gönderen" value={d.senderTitle ?? d.senderTaxId} />
+            {waiting ? <Row label="Bekleyen adım" value={waiting.name} /> : null}
             <Row label="Eşleşen cari" value={d.partyCode ? `${d.partyCode} · ${d.partyName}` : 'Eşleşmedi'} tone={d.partyCode ? undefined : 'danger'} />
             <Row label="Tarih" value={formatDate(d.issueDate)} />
             <Row label="Tutar" value={formatMoney(d.payableAmount, d.currencyCode)} />

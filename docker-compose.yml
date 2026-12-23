@@ -7,7 +7,6 @@
 #                                        (gerçek adrese göndermek için .env.example'daki MAIL_* ayarları)
 #
 # Sonraki sprintlerde eklenecek servisler (profillerle, ihtiyaç olunca açılır):
-#   S6  jbpm                                       (profil: workflow)
 #   S8  kafka, opensearch, opensearch-dashboards,
 #       otel-collector                             (profil: observability)
 

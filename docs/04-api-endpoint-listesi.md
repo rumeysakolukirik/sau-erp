@@ -174,7 +174,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
 |---|---|---|---|---|
 | GET | `/api/v1/inbox` | `openOnly` (varsayılan `true`), `status`, `source` (`E_INVOICE`\|`EMAIL`\|`PAPER`), `assignedTo`, `page`, `size` | Gelen kutusu; yanıt süresi yakın olan önce | MUHASEBE, YONETICI, DEPO |
-| GET | `/api/v1/inbox/{id}` | — | Detay: satırlar, kontrol sonuçları, eşleşmeler, onay durumu | MUHASEBE, YONETICI, DEPO |
+| GET | `/api/v1/inbox/{id}` | — | Detay: satırlar, kontrol sonuçları, eşleşmeler, onay adımları (`steps`) | MUHASEBE, YONETICI, DEPO |
 | GET | `/api/v1/inbox/{id}/xml` | — | Gelen e-Faturanın UBL XML'i | MUHASEBE, YONETICI, DEPO |
 | POST | `/api/v1/inbox/e-invoices` | gövde: `{ "xml": "<Invoice…>" }` | Entegratörden e-Fatura al (mock). Gönderen ve ürünler otomatik eşleşir; ticari faturada 8 günlük süre başlar → `201` | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox` | gövde: `ManualInboxRequest` | E-posta / kâğıt fatura girişi (dosya önce `/attachments` ile yüklenir) → `201` | MUHASEBE |
@@ -192,6 +192,8 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/users` | — | Aktif kullanıcılar (atama için) | MUHASEBE, YONETICI |
 
 **Kontroller:** `PARTY_MATCH`, `DUPLICATE` (BR-12), `TOTALS`, `VAT_CALC`, `PRODUCT_MATCH`, `DESPATCH_MATCH`, `DEADLINE` — sonuç `PASS` / `WARN` / `FAIL`. `FAIL` (süre hariç) kabulü engeller.
+
+**Onay adımları (`steps`, AKS-03):** `[{ nodeId, name, role, enteredAt, completedAt, completedByName, result }]`. `completedAt` yoksa belge o adımda, `role` rolünde bekliyor. `result`: `KABUL`, `RED`, `SURE_DOLDU` (sistem), `AKTARILDI`. Akış için bkz. [Teknik Analiz §7](03-teknik-analiz-dokumani.md#7-iş-akışı-jbpm-s14).
 
 **Örnek yanıt (kısaltılmış):** `POST /api/v1/inbox/e-invoices`
 
