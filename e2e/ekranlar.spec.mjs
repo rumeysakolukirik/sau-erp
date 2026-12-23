@@ -112,6 +112,22 @@ test('ekran turu', async ({ page }) => {
     await page.getByRole('button', { name: 'Tarihi yaklaşan stok' }).first().click();
     await page.getByText('Önerilen adım').waitFor();
   });
+  await shot('36-fatura-klavyeyle', '/faturalar/yeni', 'Yeni fatura: iki kalem yalnızca klavyeyle', async () => {
+    const key = (k) => page.keyboard.press(k);
+    await page.keyboard.type('B-101');
+    await key('Enter'); // sonuç gelmeden basılır: barkod okuyucu gibi
+    await page.locator('.selected').waitFor();
+    await page.getByRole('button', { name: '+ Kalem' }).focus();
+    await key('Tab');
+    for (const [code, quantity, count] of [['G-001', '6', 2], ['G-004', '3', 3]]) {
+      await page.keyboard.type(code);
+      await key('Enter');
+      await page.locator('.selected').nth(count - 1).waitFor();
+      await page.keyboard.type(quantity);
+      await key('Enter');
+    }
+    await page.getByLabel(/^Ürün 3/).waitFor();
+  });
 });
 
 test.afterAll(() => {

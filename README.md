@@ -127,3 +127,4 @@ docker-compose.yml
 | S16 — Şube, bölge, parti ve SKT takibi | ✅ |
 | S17 — Gün sonu satışı, elde kalacak miktar ve şubeler arası transfer (jBPM) | ✅ |
 | S18 — Market zinciri örnek verisi ([market.mjs](e2e/market.mjs)) ve ekran düzeni | ✅ |
+| S19 — Faturayı klavyeyle girme (arama kutusunda ok ve Enter, kalemde Enter, Ctrl+Enter) | ✅ |

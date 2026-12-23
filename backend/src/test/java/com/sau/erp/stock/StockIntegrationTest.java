@@ -193,6 +193,11 @@ class StockIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.belowMinimum").value(true))
                 .andExpect(jsonPath("$.data.unitCode").value("ADET"));
 
+        // Faturada ürün seçilince KDV oranı listeden gelir
+        mvc.perform(get("/api/v1/products?q=ST-").with(SATIS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].vatRate").isNumber());
+
         // Ürün kartını SATIS açamaz; hizmet stok takip edilmez
         postJson("/api/v1/products", Map.of("code", "ST-X" + n, "name", "x", "productType", "GOODS",
                 "unitId", adetId, "vatRateId", kdv20Id), SATIS)
