@@ -155,6 +155,11 @@ public class PartyService {
         return taxId == null ? java.util.Optional.empty() : partyRepository.findFirstByTaxId(taxId);
     }
 
+    /** E-postanın gönderenini tanıma (EPS-04). Bir adres birden çok kartta yazılı olabilir. */
+    public List<Party> findActiveSuppliersByEmail(String email) {
+        return email == null || email.isBlank() ? List.of() : partyRepository.findActiveSuppliersByEmail(email);
+    }
+
     /** Liste ekranları için toplu cari okuma. */
     public Map<Long, Party> findByIds(java.util.Collection<Long> ids) {
         Map<Long, Party> map = new java.util.HashMap<>();

@@ -142,6 +142,10 @@ tfoot th { border-top: 2px solid var(--border); }
 .xml { max-height: 420px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 6px;
   font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
 
+.mf-imported { background: #e7f3ea; color: #1a6b34; }
+.mf-waiting, .mf-quarantined { background: #fff4d6; color: #8a5a00; }
+.mf-rejected { background: var(--danger-bg); color: var(--danger); }
+.mf-duplicate, .mf-dismissed { background: #eee; color: var(--muted); }
 .ib-new, .ib-in_review { background: #e7eefb; color: var(--accent); }
 .ib-pending_approval { background: #fff4d6; color: #8a5a00; }
 .ib-accepted, .ib-registered { background: #e7f3ea; color: #1a6b34; }

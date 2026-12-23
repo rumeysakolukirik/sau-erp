@@ -2,7 +2,8 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+# Maven deposuna erişim bazen kopuyor: indirme üç kez denenir, inenler sonraki denemede yeniden indirilmez
+RUN for i in 1 2 3; do mvn -B -q dependency:go-offline && exit 0; echo "İndirme denemesi $i başarısız"; sleep 15; done; exit 1
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 

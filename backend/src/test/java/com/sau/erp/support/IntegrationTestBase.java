@@ -38,7 +38,11 @@ public abstract class IntegrationTestBase {
     /** Bellek içi gerçek SMTP sunucusu: e-postalar ağ üzerinden, SMTP ile gönderilir. */
     protected static final GreenMail SMTP = new GreenMail(ServerSetupTest.SMTP.dynamicPort());
 
+    /** Fatura posta kutusu; giden e-postaları sayan testleri etkilemesin diye ayrı sunucu. */
+    protected static final GreenMail MAILBOX = new GreenMail(ServerSetupTest.IMAP.dynamicPort());
+
     static {
+        MAILBOX.start();
         POSTGRES.start();
         SMTP.start();
     }
@@ -47,6 +51,11 @@ public abstract class IntegrationTestBase {
     static void mailProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.mail.host", () -> "127.0.0.1");
         registry.add("spring.mail.port", () -> SMTP.getSmtp().getPort());
+        registry.add("erp.mail.inbox.host", () -> "127.0.0.1");
+        registry.add("erp.mail.inbox.port", () -> MAILBOX.getImap().getPort());
+        registry.add("erp.mail.inbox.ssl", () -> "false");
+        registry.add("erp.mail.inbox.username", () -> "faturalar");
+        registry.add("erp.mail.inbox.password", () -> "kutu-sifresi");
         // GreenMail'in sertifikası kendinden imzalıdır; sertifika denetimi üretim ayarında açık kalır
         registry.add("spring.mail.properties.mail.smtp.starttls.enable", () -> "false");
     }

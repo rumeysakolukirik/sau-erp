@@ -19,6 +19,7 @@ import PaymentFormPage from './pages/finance/PaymentFormPage.jsx';
 import PaymentListPage from './pages/finance/PaymentListPage.jsx';
 import InboxDetailPage from './pages/inbox/InboxDetailPage.jsx';
 import InboxListPage from './pages/inbox/InboxListPage.jsx';
+import InboxMailPage from './pages/inbox/InboxMailPage.jsx';
 import InboxManualPage from './pages/inbox/InboxManualPage.jsx';
 import InboxReceivePage from './pages/inbox/InboxReceivePage.jsx';
 import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage.jsx';
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="faturalar/:id/duzenle" element={<InvoiceFormPage />} />
         <Route path="gelen-kutusu" element={<InboxListPage />} />
         <Route path="gelen-kutusu/e-fatura" element={<InboxReceivePage />} />
+        <Route path="gelen-kutusu/posta" element={<InboxMailPage />} />
         <Route path="gelen-kutusu/yeni" element={<InboxManualPage />} />
         <Route path="gelen-kutusu/:id" element={<InboxDetailPage />} />
         <Route path="finans/fisler" element={<PaymentListPage />} />
