@@ -15,7 +15,7 @@ record Detection(RadarRule rule, String key, DocType docType, long docId, String
 
     enum DocType {
         DESPATCH("/irsaliyeler/"), INVOICE("/faturalar/"), INBOX("/gelen-kutusu/"), PAYMENT("/finans/fisler/"),
-        PRODUCT("/stok/urunler/");
+        PRODUCT("/stok/urunler/"), LOT("/stok/partiler?parti=");
 
         private final String path;
 

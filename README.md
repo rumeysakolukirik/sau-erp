@@ -124,3 +124,5 @@ docker-compose.yml
 | S13 — Ağırlıklı ortalama maliyet, kârlılık raporu, Kaçak Radarı | ✅ |
 | S14 — Gelen fatura onayı jBPM süreciyle, onay adımları ekranı | ✅ |
 | S15 — E-postayla gelen faturaların kutuya alınması (IMAP) | ✅ |
+| S16 — Şube, bölge, parti ve SKT takibi | ✅ |
+| S17 — Gün sonu satışı, elde kalacak miktar ve şubeler arası transfer (jBPM) | ✅ |

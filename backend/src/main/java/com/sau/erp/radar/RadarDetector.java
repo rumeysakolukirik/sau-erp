@@ -5,6 +5,8 @@ import com.sau.erp.common.text.TrFormat;
 import com.sau.erp.cost.CostLedger;
 import com.sau.erp.cost.CostLedger.SaleLine;
 import com.sau.erp.cost.CostService;
+import com.sau.erp.transfer.service.ExpiryForecastService;
+import com.sau.erp.transfer.service.TransferPlanner;
 import com.sau.erp.radar.Detection.DocType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -33,11 +35,14 @@ class RadarDetector {
     private final JdbcTemplate jdbc;
     private final ParameterService parameters;
     private final CostService costs;
+    private final ExpiryForecastService forecasts;
 
-    RadarDetector(JdbcTemplate jdbc, ParameterService parameters, CostService costs) {
+    RadarDetector(JdbcTemplate jdbc, ParameterService parameters, CostService costs,
+                  ExpiryForecastService forecasts) {
         this.jdbc = jdbc;
         this.parameters = parameters;
         this.costs = costs;
+        this.forecasts = forecasts;
     }
 
     List<Detection> detect(LocalDate today) {
@@ -52,6 +57,7 @@ class RadarDetector {
         all.addAll(deadStock(ledger, today));
         all.addAll(incomingDeadlines(today));
         all.addAll(disputedArchiveDeadlines(today));
+        all.addAll(expiringStock(ledger, today));
         return all;
     }
 
@@ -266,6 +272,30 @@ class RadarDetector {
                         rs.getString("name") + ": itirazlı e-Arşiv faturanın iptal süresi doluyor", deadline, false));
             }
         });
+        return found;
+    }
+
+    /** KR-11. Şubenin satış hızıyla tarihine kadar bitmeyecek miktar; onaylanan transfer hesaba katılmıştır (SKT-03). */
+    private List<Detection> expiringStock(CostLedger ledger, LocalDate today) {
+        List<Detection> found = new ArrayList<>();
+        Map<Long, String> branches = forecasts.branchNames();
+        TransferPlanner planner = forecasts.planner(today);
+        for (ExpiryForecastService.ProductShelves p : forecasts.snapshot(today, ledger)) {
+            for (TransferPlanner.Shelf shelf : p.shelves()) {
+                for (TransferPlanner.Forecast f : planner.forecast(shelf)) {
+                    if (f.leftover().signum() == 0 || f.daysLeft() > p.warnDays()) {
+                        continue;
+                    }
+                    BigDecimal amount = p.unitCost() == null ? BigDecimal.ZERO : f.leftover().multiply(p.unitCost());
+                    found.add(new Detection(RadarRule.KR_11, "KR-11:" + f.lot().id() + ":" + shelf.warehouseId(), DocType.LOT,
+                            f.lot().id(), forecasts.lotNo(f.lot().id()), null, money(amount), branches.get(shelf.warehouseId()) + ": " + p.name() + ", tarihi "
+                            + TrFormat.date(f.lot().expiry()) + " · " + TrFormat.quantity(f.lot().quantity()) + " " + p.unit()
+                            + " var, günde " + TrFormat.quantity(shelf.dailySales()) + " satılıyor, " + f.daysLeft() + " günde "
+                            + TrFormat.quantity(f.sellable()) + " satılır, " + TrFormat.quantity(f.leftover()) + " elde kalır"
+                            + (p.unitCost() == null ? " · maliyeti bilinmiyor" : ""), f.lot().expiry(), false));
+                }
+            }
+        }
         return found;
     }
 

@@ -144,7 +144,7 @@ export default function RadarPage() {
                         {Boolean(f.falseAlarmRequestedById) && f.status === 'IN_REVIEW' && <div><small className="warn-text">ikinci onay bekliyor</small></div>}
                       </td>
                       <td>{formatDate(f.dueDate)}</td>
-                      <td className="num"><b>{formatMoney(f.amountTry)}</b></td>
+                      <td className="num"><b>{formatMoney(f.amountTry)} ₺</b></td>
                     </tr>
                   ))}
                 </tbody>

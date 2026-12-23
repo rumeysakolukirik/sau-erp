@@ -24,6 +24,10 @@ public class ParameterService {
     public static final String UNINVOICED_DESPATCH_DAYS = "desk.uninvoicedDespatchDays";
     public static final String REMINDER_DUE_DAYS = "reminder.dueDays";
     public static final String EXPIRY_WARN_DAYS = "expiry.warnDays";
+    public static final String TRANSFER_SALES_DAYS = "transfer.salesDays";
+    public static final String TRANSFER_TRANSIT_DAYS = "transfer.transitDays";
+    public static final String TRANSFER_TRANSPORT_COST = "transfer.transportCostTry";
+    public static final String TRANSFER_APPROVAL_HOURS = "transfer.approvalHours";
     public static final String RADAR_PRICE_RISE = "radar.priceRisePercent";
     public static final String RADAR_MONTHLY_INCREASE = "radar.monthlyPriceIncreasePercent";
     public static final String RADAR_MIN_PRICE_IMPACT = "radar.minPriceImpactTry";

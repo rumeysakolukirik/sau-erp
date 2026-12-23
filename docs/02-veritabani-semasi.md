@@ -480,3 +480,15 @@ Uygulama katmanında kontrol edilenler: VKN/TCKN algoritması, kapama toplamın�
 | `despatch_line.lot_no`, `expiry_date`, `lot_id`, `lot_reason` | Alışta gelen parti, satışta seçilen parti |
 
 Partinin miktarı ayrı bir sütunda tutulmaz; hareketlerden toplanır. Böylece stok toplamı ile parti toplamı birbirinden ayrılamaz.
+
+## Gün sonu satışı ve transfer (V13)
+
+| Tablo / sütun | Ne tutar |
+|---|---|
+| `branch_sales_file` | İşlenen dosya. `sha256` tekildir: aynı dosya ikinci kez işlenmez (SUB-02) |
+| `branch_sale` | Şube, gün, ürün, miktar ve tutar. `(warehouse_id, sale_date, product_id)` tekildir |
+| `branch_transfer` | Transfer belgesi: öneri (`PROPOSAL`) veya merkezden dağıtım (`MANUAL`), durum, sevk irsaliyesi no, önerinin hesabı, jBPM süreç kimliği |
+| `branch_transfer_line` | Ürün, parti, gönderilen ve teslim alınan miktar, farkın açıklaması |
+| `stock_movement.transfer_group` | Transferin çıkış ve giriş hareketlerini bağlar (`branch_transfer.movement_group`) |
+
+Kuralların bir kısmı veritabanında da durur: irsaliye numarası olmadan `SHIPPED` olunamaz, teslim alınan miktar gönderileni aşamaz, açıklamasız fark kapanamaz. Yoldaki mal ayrı bir depoda tutulmaz; çıkış yazılmış, giriş henüz yazılmamıştır.

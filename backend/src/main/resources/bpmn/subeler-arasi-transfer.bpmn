@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Şubeler arası transfer (TRF-02, AKS-02). Derlemede kogito-maven-plugin bu şemayı çalışan sürece çevirir.
+     Görev adları dosya adına dönüştüğü için Türkçe karakter içermez; ekranda görünen ad Comment alanındadır. -->
+<bpmn2:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:drools="http://www.jboss.org/drools" id="subelerArasiTransferTanimi" typeLanguage="http://www.java.com/javaTypes" targetNamespace="http://www.omg.org/bpmn20">
+  <bpmn2:itemDefinition id="metin" structureRef="String"/>
+  <bpmn2:itemDefinition id="mantiksal" structureRef="Boolean"/>
+  <bpmn2:itemDefinition id="sayi" structureRef="java.lang.Long"/>
+  <bpmn2:process id="subelerArasiTransfer" name="Şubeler arası transfer" drools:packageName="surec.transfer" drools:version="1.0" isExecutable="true">
+    <bpmn2:property id="belgeId" itemSubjectRef="sayi" name="belgeId"/>
+    <bpmn2:property id="karar" itemSubjectRef="metin" name="karar"/>
+    <bpmn2:property id="onayGerekli" itemSubjectRef="mantiksal" name="onayGerekli"/>
+    <bpmn2:property id="farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+    <bpmn2:startEvent id="basladi" name="Transfer hazırlandı"><bpmn2:outgoing>b1</bpmn2:outgoing></bpmn2:startEvent>
+    <bpmn2:exclusiveGateway id="onayGerekliMi" name="Onay gerekli mi?" gatewayDirection="Diverging" default="b3"><bpmn2:incoming>b1</bpmn2:incoming><bpmn2:outgoing>b2</bpmn2:outgoing><bpmn2:outgoing>b3</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="bolgeOnayi" name="Bolge muduru onayi">
+      <bpmn2:incoming>b2</bpmn2:incoming>
+      <bpmn2:outgoing>b4</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="bolgeOnayi_TaskName" itemSubjectRef="metin" name="TaskName"/>
+        <bpmn2:dataInput id="bolgeOnayi_GroupId" itemSubjectRef="metin" name="GroupId"/>
+        <bpmn2:dataInput id="bolgeOnayi_Comment" itemSubjectRef="metin" name="Comment"/>
+        <bpmn2:dataOutput id="bolgeOnayi_karar" itemSubjectRef="metin" name="karar"/>
+        <bpmn2:dataOutput id="bolgeOnayi_farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>bolgeOnayi_TaskName</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>bolgeOnayi_GroupId</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>bolgeOnayi_Comment</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>bolgeOnayi_karar</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>bolgeOnayi_farkVar</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>bolgeOnayi_TaskName</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">bolgeOnayi</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">bolgeOnayi_TaskName</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>bolgeOnayi_GroupId</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">BOLGE_MUDURU</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">bolgeOnayi_GroupId</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>bolgeOnayi_Comment</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">Bölge müdürü onayı</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">bolgeOnayi_Comment</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>bolgeOnayi_karar</bpmn2:sourceRef>
+        <bpmn2:targetRef>karar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>bolgeOnayi_farkVar</bpmn2:sourceRef>
+        <bpmn2:targetRef>farkVar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="bolgeKarari" name="Bölge kararı" gatewayDirection="Diverging" default="b7"><bpmn2:incoming>b4</bpmn2:incoming><bpmn2:outgoing>b5</bpmn2:outgoing><bpmn2:outgoing>b6</bpmn2:outgoing><bpmn2:outgoing>b7</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="yoneticiOnayi" name="Yonetici onayi">
+      <bpmn2:incoming>b5</bpmn2:incoming>
+      <bpmn2:outgoing>b8</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="yoneticiOnayi_TaskName" itemSubjectRef="metin" name="TaskName"/>
+        <bpmn2:dataInput id="yoneticiOnayi_GroupId" itemSubjectRef="metin" name="GroupId"/>
+        <bpmn2:dataInput id="yoneticiOnayi_Comment" itemSubjectRef="metin" name="Comment"/>
+        <bpmn2:dataOutput id="yoneticiOnayi_karar" itemSubjectRef="metin" name="karar"/>
+        <bpmn2:dataOutput id="yoneticiOnayi_farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>yoneticiOnayi_TaskName</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>yoneticiOnayi_GroupId</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>yoneticiOnayi_Comment</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>yoneticiOnayi_karar</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>yoneticiOnayi_farkVar</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>yoneticiOnayi_TaskName</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">yoneticiOnayi</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">yoneticiOnayi_TaskName</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>yoneticiOnayi_GroupId</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">YONETICI</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">yoneticiOnayi_GroupId</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>yoneticiOnayi_Comment</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">Yönetici onayı</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">yoneticiOnayi_Comment</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>yoneticiOnayi_karar</bpmn2:sourceRef>
+        <bpmn2:targetRef>karar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>yoneticiOnayi_farkVar</bpmn2:sourceRef>
+        <bpmn2:targetRef>farkVar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="yoneticiKarari" name="Yönetici kararı" gatewayDirection="Diverging" default="b10"><bpmn2:incoming>b8</bpmn2:incoming><bpmn2:outgoing>b9</bpmn2:outgoing><bpmn2:outgoing>b10</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:exclusiveGateway id="onaylandi" gatewayDirection="Converging"><bpmn2:incoming>b3</bpmn2:incoming><bpmn2:incoming>b7</bpmn2:incoming><bpmn2:incoming>b10</bpmn2:incoming><bpmn2:outgoing>b11</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="sevk" name="Sevk">
+      <bpmn2:incoming>b11</bpmn2:incoming>
+      <bpmn2:outgoing>b12</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="sevk_TaskName" itemSubjectRef="metin" name="TaskName"/>
+        <bpmn2:dataInput id="sevk_GroupId" itemSubjectRef="metin" name="GroupId"/>
+        <bpmn2:dataInput id="sevk_Comment" itemSubjectRef="metin" name="Comment"/>
+        <bpmn2:dataOutput id="sevk_karar" itemSubjectRef="metin" name="karar"/>
+        <bpmn2:dataOutput id="sevk_farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>sevk_TaskName</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>sevk_GroupId</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>sevk_Comment</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>sevk_karar</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>sevk_farkVar</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>sevk_TaskName</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">sevk</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">sevk_TaskName</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>sevk_GroupId</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">DEPO</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">sevk_GroupId</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>sevk_Comment</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">Sevk irsaliyesi ve çıkış</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">sevk_Comment</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>sevk_karar</bpmn2:sourceRef>
+        <bpmn2:targetRef>karar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>sevk_farkVar</bpmn2:sourceRef>
+        <bpmn2:targetRef>farkVar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="sevkSonucu" name="Sevk edildi mi?" gatewayDirection="Diverging" default="b14"><bpmn2:incoming>b12</bpmn2:incoming><bpmn2:outgoing>b13</bpmn2:outgoing><bpmn2:outgoing>b14</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="teslim" name="Teslim alma">
+      <bpmn2:incoming>b14</bpmn2:incoming>
+      <bpmn2:outgoing>b15</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="teslim_TaskName" itemSubjectRef="metin" name="TaskName"/>
+        <bpmn2:dataInput id="teslim_GroupId" itemSubjectRef="metin" name="GroupId"/>
+        <bpmn2:dataInput id="teslim_Comment" itemSubjectRef="metin" name="Comment"/>
+        <bpmn2:dataOutput id="teslim_karar" itemSubjectRef="metin" name="karar"/>
+        <bpmn2:dataOutput id="teslim_farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>teslim_TaskName</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>teslim_GroupId</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>teslim_Comment</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>teslim_karar</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>teslim_farkVar</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>teslim_TaskName</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">teslim</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">teslim_TaskName</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>teslim_GroupId</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">DEPO</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">teslim_GroupId</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>teslim_Comment</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">Teslim alma ve sayım</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">teslim_Comment</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>teslim_karar</bpmn2:sourceRef>
+        <bpmn2:targetRef>karar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>teslim_farkVar</bpmn2:sourceRef>
+        <bpmn2:targetRef>farkVar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="teslimSonucu" name="Eksik var mı?" gatewayDirection="Diverging" default="b17"><bpmn2:incoming>b15</bpmn2:incoming><bpmn2:outgoing>b16</bpmn2:outgoing><bpmn2:outgoing>b17</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="farkAciklama" name="Fark aciklama">
+      <bpmn2:incoming>b16</bpmn2:incoming>
+      <bpmn2:outgoing>b18</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="farkAciklama_TaskName" itemSubjectRef="metin" name="TaskName"/>
+        <bpmn2:dataInput id="farkAciklama_GroupId" itemSubjectRef="metin" name="GroupId"/>
+        <bpmn2:dataInput id="farkAciklama_Comment" itemSubjectRef="metin" name="Comment"/>
+        <bpmn2:dataOutput id="farkAciklama_karar" itemSubjectRef="metin" name="karar"/>
+        <bpmn2:dataOutput id="farkAciklama_farkVar" itemSubjectRef="mantiksal" name="farkVar"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>farkAciklama_TaskName</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>farkAciklama_GroupId</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>farkAciklama_Comment</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet>
+          <bpmn2:dataOutputRefs>farkAciklama_karar</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>farkAciklama_farkVar</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>farkAciklama_TaskName</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">farkAciklama</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">farkAciklama_TaskName</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>farkAciklama_GroupId</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">BOLGE_MUDURU</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">farkAciklama_GroupId</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>farkAciklama_Comment</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression">Eksik teslimin açıklanması</bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression">farkAciklama_Comment</bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>farkAciklama_karar</bpmn2:sourceRef>
+        <bpmn2:targetRef>karar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation>
+        <bpmn2:sourceRef>farkAciklama_farkVar</bpmn2:sourceRef>
+        <bpmn2:targetRef>farkVar</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="tamam" gatewayDirection="Converging"><bpmn2:incoming>b17</bpmn2:incoming><bpmn2:incoming>b18</bpmn2:incoming><bpmn2:outgoing>b19</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:exclusiveGateway id="vazgecildi" gatewayDirection="Converging"><bpmn2:incoming>b6</bpmn2:incoming><bpmn2:incoming>b9</bpmn2:incoming><bpmn2:incoming>b13</bpmn2:incoming><bpmn2:outgoing>b20</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:endEvent id="tamamlandi" name="Tamamlandı"><bpmn2:incoming>b19</bpmn2:incoming></bpmn2:endEvent>
+    <bpmn2:endEvent id="kapandi" name="Reddedildi veya vazgeçildi"><bpmn2:incoming>b20</bpmn2:incoming></bpmn2:endEvent>
+
+    <bpmn2:sequenceFlow id="b1" sourceRef="basladi" targetRef="onayGerekliMi"/>
+    <bpmn2:sequenceFlow id="b2" sourceRef="onayGerekliMi" targetRef="bolgeOnayi" name="Öneri">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return Boolean.TRUE.equals(onayGerekli);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b3" sourceRef="onayGerekliMi" targetRef="onaylandi" name="Merkezden dağıtım"/>
+    <bpmn2:sequenceFlow id="b4" sourceRef="bolgeOnayi" targetRef="bolgeKarari"/>
+    <bpmn2:sequenceFlow id="b5" sourceRef="bolgeKarari" targetRef="yoneticiOnayi" name="Süre doldu">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return "SURE_DOLDU".equals(karar);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b6" sourceRef="bolgeKarari" targetRef="vazgecildi" name="Ret">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return "RED".equals(karar) || "IPTAL".equals(karar);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b7" sourceRef="bolgeKarari" targetRef="onaylandi" name="Onay"/>
+    <bpmn2:sequenceFlow id="b8" sourceRef="yoneticiOnayi" targetRef="yoneticiKarari"/>
+    <bpmn2:sequenceFlow id="b9" sourceRef="yoneticiKarari" targetRef="vazgecildi" name="Ret">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return "RED".equals(karar) || "IPTAL".equals(karar);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b10" sourceRef="yoneticiKarari" targetRef="onaylandi" name="Onay"/>
+    <bpmn2:sequenceFlow id="b11" sourceRef="onaylandi" targetRef="sevk"/>
+    <bpmn2:sequenceFlow id="b12" sourceRef="sevk" targetRef="sevkSonucu"/>
+    <bpmn2:sequenceFlow id="b13" sourceRef="sevkSonucu" targetRef="vazgecildi" name="Vazgeçildi">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return "IPTAL".equals(karar);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b14" sourceRef="sevkSonucu" targetRef="teslim" name="Sevk edildi"/>
+    <bpmn2:sequenceFlow id="b15" sourceRef="teslim" targetRef="teslimSonucu"/>
+    <bpmn2:sequenceFlow id="b16" sourceRef="teslimSonucu" targetRef="farkAciklama" name="Eksik var">
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java"><![CDATA[return Boolean.TRUE.equals(farkVar);]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="b17" sourceRef="teslimSonucu" targetRef="tamam" name="Tam"/>
+    <bpmn2:sequenceFlow id="b18" sourceRef="farkAciklama" targetRef="tamam"/>
+    <bpmn2:sequenceFlow id="b19" sourceRef="tamam" targetRef="tamamlandi"/>
+    <bpmn2:sequenceFlow id="b20" sourceRef="vazgecildi" targetRef="kapandi"/>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram id="cizim">
+    <bpmndi:BPMNPlane id="duzlem" bpmnElement="subelerArasiTransfer">
+      <bpmndi:BPMNShape id="s_basladi" bpmnElement="basladi"><dc:Bounds x="30" y="202" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_onayGerekliMi" bpmnElement="onayGerekliMi" isMarkerVisible="true"><dc:Bounds x="110" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_bolgeOnayi" bpmnElement="bolgeOnayi"><dc:Bounds x="210" y="180" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_bolgeKarari" bpmnElement="bolgeKarari" isMarkerVisible="true"><dc:Bounds x="390" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_yoneticiOnayi" bpmnElement="yoneticiOnayi"><dc:Bounds x="480" y="70" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_yoneticiKarari" bpmnElement="yoneticiKarari" isMarkerVisible="true"><dc:Bounds x="660" y="85" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_onaylandi" bpmnElement="onaylandi" isMarkerVisible="true"><dc:Bounds x="660" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_sevk" bpmnElement="sevk"><dc:Bounds x="760" y="180" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_sevkSonucu" bpmnElement="sevkSonucu" isMarkerVisible="true"><dc:Bounds x="940" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_teslim" bpmnElement="teslim"><dc:Bounds x="1040" y="180" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_teslimSonucu" bpmnElement="teslimSonucu" isMarkerVisible="true"><dc:Bounds x="1220" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_farkAciklama" bpmnElement="farkAciklama"><dc:Bounds x="1320" y="70" width="130" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_tamam" bpmnElement="tamam" isMarkerVisible="true"><dc:Bounds x="1360" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_tamamlandi" bpmnElement="tamamlandi"><dc:Bounds x="1460" y="202" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_vazgecildi" bpmnElement="vazgecildi" isMarkerVisible="true"><dc:Bounds x="940" y="350" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_kapandi" bpmnElement="kapandi"><dc:Bounds x="1460" y="357" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="e_b1" bpmnElement="b1"><di:waypoint x="66" y="220"/><di:waypoint x="110" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b2" bpmnElement="b2"><di:waypoint x="160" y="220"/><di:waypoint x="210" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b3" bpmnElement="b3"><di:waypoint x="135" y="245"/><di:waypoint x="135" y="295"/><di:waypoint x="685" y="295"/><di:waypoint x="685" y="245"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b4" bpmnElement="b4"><di:waypoint x="340" y="220"/><di:waypoint x="390" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b5" bpmnElement="b5"><di:waypoint x="415" y="195"/><di:waypoint x="415" y="110"/><di:waypoint x="480" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b6" bpmnElement="b6"><di:waypoint x="415" y="245"/><di:waypoint x="415" y="375"/><di:waypoint x="940" y="375"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b7" bpmnElement="b7"><di:waypoint x="440" y="220"/><di:waypoint x="660" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b8" bpmnElement="b8"><di:waypoint x="610" y="110"/><di:waypoint x="660" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b9" bpmnElement="b9"><di:waypoint x="710" y="110"/><di:waypoint x="735" y="110"/><di:waypoint x="735" y="363"/><di:waypoint x="953" y="363"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b10" bpmnElement="b10"><di:waypoint x="685" y="135"/><di:waypoint x="685" y="195"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b11" bpmnElement="b11"><di:waypoint x="710" y="220"/><di:waypoint x="760" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b12" bpmnElement="b12"><di:waypoint x="890" y="220"/><di:waypoint x="940" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b13" bpmnElement="b13"><di:waypoint x="965" y="245"/><di:waypoint x="965" y="350"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b14" bpmnElement="b14"><di:waypoint x="990" y="220"/><di:waypoint x="1040" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b15" bpmnElement="b15"><di:waypoint x="1170" y="220"/><di:waypoint x="1220" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b16" bpmnElement="b16"><di:waypoint x="1245" y="195"/><di:waypoint x="1245" y="110"/><di:waypoint x="1320" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b17" bpmnElement="b17"><di:waypoint x="1270" y="220"/><di:waypoint x="1360" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b18" bpmnElement="b18"><di:waypoint x="1385" y="150"/><di:waypoint x="1385" y="195"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b19" bpmnElement="b19"><di:waypoint x="1410" y="220"/><di:waypoint x="1460" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_b20" bpmnElement="b20"><di:waypoint x="990" y="375"/><di:waypoint x="1460" y="375"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

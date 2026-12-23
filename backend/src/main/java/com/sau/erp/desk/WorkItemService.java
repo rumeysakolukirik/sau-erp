@@ -71,6 +71,7 @@ public class WorkItemService {
             items.addAll(reminderDrafts(today));
         }
         boolean finance = manager || accounting || sales;
+        boolean region = roles.contains(Roles.BOLGE_MUDURU);
         if (finance) {
             items.addAll(overdueReceivables(today));
         }
@@ -95,7 +96,24 @@ public class WorkItemService {
             items.addAll(expiredLots("l.expiry_kind = 'TETT' and l.sale_allowed_at is null",
                     "Tavsiye edilen tarihi geçen ürün karar bekliyor", today, warehouses));
         }
-        return items.stream().map(i -> finance ? i : i.withoutAmount()).sorted(ORDER).toList();
+        if (region) {
+            items.addAll(transfers("t.status = 'PROPOSED' and t.escalated_at is null", "from",
+                    "Transfer önerisi onayınızı bekliyor", today, warehouses));
+        }
+        if (manager) {
+            items.addAll(transfers("t.status = 'PROPOSED' and t.escalated_at is not null", "from",
+                    "Yanıtlanmayan transfer önerisi size geçti", today, warehouses));
+        }
+        if (region || manager) {
+            items.addAll(transfers("t.status = 'RECEIVED' and exists (select 1 from branch_transfer_line d where d.transfer_id = t.id "
+                            + "and d.received_quantity < d.quantity and d.difference_kind is null)", "to",
+                    "Eksik teslim açıklama bekliyor", today, warehouses));
+        }
+        if (warehouse) {
+            items.addAll(transfers("t.status = 'APPROVED'", "from", "Transfer sevk edilecek", today, warehouses));
+            items.addAll(transfers("t.status = 'SHIPPED'", "to", "Yoldaki mal teslim alınacak", today, warehouses));
+        }
+        return items.stream().map(i -> finance || region ? i : i.withoutAmount()).sorted(ORDER).toList();
     }
 
     private List<WorkItem> inbox(String filter, String title, LocalDate today) {
@@ -215,7 +233,7 @@ public class WorkItemService {
         String[] assigned = roles.toArray(String[]::new);
         List<WorkItem> items = new ArrayList<>(jdbc.query("select id, rule_code, detail, amount_try, "
                         + "(first_seen_at at time zone 'Europe/Istanbul')::date as since from radar_finding "
-                        + "where status in ('OPEN','IN_REVIEW') and not minor and rule_code in ('KR-02','KR-03','KR-04','KR-07') "
+                        + "where status in ('OPEN','IN_REVIEW') and not minor and rule_code in ('KR-02','KR-03','KR-04','KR-07','KR-11') "
                         + "and assigned_role = any(?) order by amount_try desc limit " + PER_TYPE,
                 (rs, n) -> new WorkItem("RADAR", "Radar: " + RadarRule.ofCode(rs.getString("rule_code")).title(),
                         rs.getString("detail"), null, rs.getBigDecimal("amount_try"),
@@ -252,6 +270,21 @@ public class WorkItemService {
                         + rs.getString("lot_no"), null, null, since(rs.getObject("expiry_date", LocalDate.class), today),
                         "/stok/partiler?parti=" + rs.getLong("id")),
                 today, warehouses == null, array(warehouses));
+    }
+
+    /** @param side işi yapacak taraf: "from" gönderen, "to" alan şube */
+    private List<WorkItem> transfers(String filter, String side, String title, LocalDate today, Set<Long> warehouses) {
+        return jdbc.query("select t.id, case when t.status = 'PROPOSED' then t.saved_try end as saved_try, f.name as from_name, w.name as to_name, "
+                        + "(coalesce(t.received_at, t.shipped_at, t.decided_at, t.created_at) at time zone 'Europe/Istanbul')::date as since, "
+                        + "(select string_agg(p.name || ' ' || trim_scale(l.quantity) || ' ' || lower(u.name), ', ' order by l.line_no) "
+                        + " from branch_transfer_line l join product p on p.id = l.product_id join unit u on u.id = p.unit_id "
+                        + " where l.transfer_id = t.id) as goods "
+                        + "from branch_transfer t join warehouse f on f.id = t.from_warehouse_id join warehouse w on w.id = t.to_warehouse_id "
+                        + "where " + filter + " and (? or t." + side + "_warehouse_id = any(?)) order by t.id limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("TRANSFER", title, "Gönderen " + rs.getString("from_name") + ", alan "
+                        + rs.getString("to_name") + " · " + rs.getString("goods"), null, rs.getBigDecimal("saved_try"),
+                        since(rs.getObject("since", LocalDate.class), today), "/stok/transferler/" + rs.getLong("id")),
+                warehouses == null, array(warehouses));
     }
 
     private static Long[] array(Set<Long> ids) {

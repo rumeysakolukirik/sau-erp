@@ -1,4 +1,4 @@
-package com.sau.erp.migration;
+package com.sau.erp.common.csv;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -8,7 +8,7 @@ import java.time.format.ResolverStyle;
 import java.util.Locale;
 
 /** Eski sistem dosyalarındaki değerleri çözer: Türkçe ondalık (1.234,56), gg.aa.yyyy tarih, E/H. */
-final class CsvValues {
+public final class CsvValues {
 
     private static final Locale TR = Locale.forLanguageTag("tr");
     private static final DateTimeFormatter DOTTED = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -17,7 +17,7 @@ final class CsvValues {
     private CsvValues() {
     }
 
-    static BigDecimal decimal(String s) {
+    public static BigDecimal decimal(String s) {
         if (s == null || s.isBlank()) return null;
         String v = s.replace(" ", "").replace(" ", "").replace("₺", "");
         if (v.contains(",")) {
@@ -30,7 +30,7 @@ final class CsvValues {
         }
     }
 
-    static LocalDate date(String s) {
+    public static LocalDate date(String s) {
         if (s == null || s.isBlank()) return null;
         String v = s.trim();
         try {
@@ -41,7 +41,7 @@ final class CsvValues {
         }
     }
 
-    static Boolean bool(String s) {
+    public static Boolean bool(String s) {
         if (s == null || s.isBlank()) return null;
         return switch (key(s)) {
             case "E", "EVET", "1", "TRUE", "X" -> true;
@@ -51,14 +51,14 @@ final class CsvValues {
     }
 
     /** Büyük harfe çevirir ve Türkçe karakterleri sadeleştirir: "Müşteri" → "MUSTERI". */
-    static String key(String s) {
+    public static String key(String s) {
         return s.trim().toUpperCase(TR)
                 .replace('Ç', 'C').replace('Ğ', 'G').replace('İ', 'I')
                 .replace('Ö', 'O').replace('Ş', 'S').replace('Ü', 'U').replace(' ', '_');
     }
 
     /** Başlık adı normalleştirme: "Vade Gün" → "vade_gun". */
-    static String header(String s) {
+    public static String header(String s) {
         return key(s).toLowerCase(Locale.ROOT);
     }
 }

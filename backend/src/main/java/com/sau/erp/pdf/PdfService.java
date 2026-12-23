@@ -12,11 +12,14 @@ import com.sau.erp.invoice.service.InvoiceService;
 import com.sau.erp.party.dto.PartyDetailDto;
 import com.sau.erp.party.dto.StatementDto;
 import com.sau.erp.party.service.PartyService;
+import com.sau.erp.transfer.dto.TransferDto;
+import com.sau.erp.transfer.service.TransferService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import static com.sau.erp.common.text.TrFormat.amount;
 import static com.sau.erp.common.text.TrFormat.date;
@@ -29,7 +32,7 @@ import static com.sau.erp.pdf.PdfSheet.block;
 import static com.sau.erp.pdf.PdfSheet.cell;
 
 /**
- * Fatura (FKS-12) ve cari ekstre PDF'i. Faturanın yasal aslı UBL-TR XML'idir; PDF okunabilir görüntüsüdür
+ * Fatura (FKS-12), cari ekstre ve sevk irsaliyesi PDF'i. Faturanın yasal aslı UBL-TR XML'idir; PDF okunabilir görüntüsüdür
  * ve bu bilgi belgenin altına yazılır.
  */
 @Service
@@ -42,11 +45,13 @@ public class PdfService {
     private final InvoiceService invoices;
     private final PartyService parties;
     private final CompanyRepository companies;
+    private final TransferService transfers;
 
-    public PdfService(InvoiceService invoices, PartyService parties, CompanyRepository companies) {
+    public PdfService(InvoiceService invoices, PartyService parties, CompanyRepository companies, TransferService transfers) {
         this.invoices = invoices;
         this.parties = parties;
         this.companies = companies;
+        this.transfers = transfers;
     }
 
     public PdfFile invoice(Long id) {
@@ -141,6 +146,42 @@ public class PdfService {
         sheet.add(t);
         sheet.text("(B) borç bakiyesi: müşterinin borcu. (A) alacak bakiyesi: müşterinin alacağı.", SMALL, 0);
         return new PdfFile("Ekstre-" + s.partyCode().replaceAll("[^A-Za-z0-9_-]", "_") + "-" + s.to() + ".pdf", sheet.bytes());
+    }
+
+    /** Kendi şubesine giden malın sevk irsaliyesi (TRF-03, BR-33). Satış değildir, tutar yazılmaz. */
+    public PdfFile transfer(Long transferId) {
+        TransferDto t = transfers.get(transferId);
+        if (t.transferNo() == null) {
+            throw new BusinessException("Sevk irsaliyesi, mal sevk edilince numaralanır (TRF-03)");
+        }
+        Company company = company();
+        PdfSheet sheet = new PdfSheet("Sevk irsaliyesi " + t.transferNo(), company.getTitle()
+                + " · Şirket içi sevktir, satış değildir.");
+        sheet.text("Sevk İrsaliyesi", TITLE, 8);
+        PdfPTable top = PdfSheet.table(1, 1);
+        top.addCell(block(false, company.getTitle(), "VKN: " + company.getTaxId()));
+        top.addCell(block(true, "No: " + t.transferNo(), "Sevk tarihi: "
+                + date(t.shippedAt().atZone(ZoneId.of("Europe/Istanbul")).toLocalDate()),
+                t.vehiclePlate() == null ? null : "Araç plakası: " + t.vehiclePlate()));
+        top.addCell(block(false, "Çıkış yeri: " + t.from().name(), t.from().address()));
+        top.addCell(block(true, "Varış yeri: " + t.to().name(), t.to().address()));
+        sheet.add(top);
+        PdfPTable lines = PdfSheet.table(0.6f, 1.8f, 4f, 2f, 1.8f, 1.8f);
+        PdfSheet.header(lines, "#", "Ürün kodu", "Ürün", "Parti", "Son tarih", ">Miktar");
+        for (TransferDto.Line l : t.lines()) {
+            lines.addCell(cell(String.valueOf(l.lineNo()), BODY, false));
+            lines.addCell(cell(l.productCode(), BODY, false));
+            lines.addCell(cell(l.productName(), BODY, false));
+            lines.addCell(cell(l.lotNo(), BODY, false));
+            lines.addCell(cell(l.expiryDate() == null ? "" : date(l.expiryDate()), BODY, false));
+            lines.addCell(cell(TrFormat.quantity(l.quantity()) + " " + l.unitCode(), BODY, true));
+        }
+        sheet.add(lines);
+        PdfPTable signs = PdfSheet.table(1, 1);
+        signs.addCell(block(false, "Teslim eden", "Ad soyad, imza:"));
+        signs.addCell(block(true, "Teslim alan", "Ad soyad, imza:"));
+        sheet.add(signs);
+        return new PdfFile("Sevk-" + t.transferNo() + ".pdf", sheet.bytes());
     }
 
     private static void row(PdfPTable t, String day, String due, String text, BigDecimal debit, BigDecimal credit, BigDecimal balance) {

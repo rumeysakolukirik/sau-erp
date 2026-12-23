@@ -131,7 +131,7 @@ export default function LotsPage() {
                     <td>{formatDate(l.expiryDate)} <small className="muted">{l.expiryKind}</small></td>
                     <td className="num">{daysText(l.daysLeft)}</td>
                     <td><span className={`badge ${LOT_STATUSES[l.status][1]}`}>{LOT_STATUSES[l.status][0]}</span></td>
-                    <td className="actions">
+                    <td>
                       {l.daysLeft < 0 && hasRole('DEPO') && (
                         <button type="button" className="link-button danger" onClick={() => setAction({ lot: l, kind: 'waste' })}>İmha et</button>
                       )}

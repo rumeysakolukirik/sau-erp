@@ -162,6 +162,9 @@ public class StockService {
         if (from.isBranch()) {
             throw new BusinessException("Şubeden çıkış yetkili onayı ister; mal bu ekrandan gönderilemez");
         }
+        if (to.isBranch()) {
+            throw new BusinessException("Şubeye mal sevk irsaliyesiyle gönderilir; Transferler ekranından hazırlayın (TRF-03)");
+        }
 
         Map<Long, BigDecimal> totals = new LinkedHashMap<>();
         Map<Long, Product> products = new LinkedHashMap<>();

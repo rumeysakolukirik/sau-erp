@@ -33,6 +33,8 @@ export const MENU = [
       { to: '/stok/urunler', label: 'Ürünler', icon: 'box' },
       { to: '/stok/durum', label: 'Stok Durumu', icon: 'chart' },
       { to: '/stok/partiler', label: 'Partiler ve SKT', icon: 'calendar' },
+      { to: '/stok/transferler', label: 'Transferler', icon: 'truck', roles: ['MUHASEBE', 'YONETICI', 'DEPO', 'BOLGE_MUDURU'] },
+      { to: '/stok/gun-sonu', label: 'Gün Sonu Satışı', icon: 'upload', roles: ['MUHASEBE', 'YONETICI', 'DEPO', 'BOLGE_MUDURU'] },
       { to: '/stok/islemler', label: 'Stok İşlemleri', icon: 'repeat', roles: ['DEPO'] },
       { to: '/stok/depolar', label: 'Depolar ve Şubeler', icon: 'warehouse' },
     ],
