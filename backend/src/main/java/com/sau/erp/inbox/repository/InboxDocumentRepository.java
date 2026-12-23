@@ -12,11 +12,14 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface InboxDocumentRepository extends JpaRepository<InboxDocument, Long> {
 
     boolean existsByEttn(UUID ettn);
+
+    Optional<InboxDocument> findByEttn(UUID ettn);
 
     /** Aynı gönderenden aynı numaralı, reddedilmemiş başka belge (BR-12). */
     @Query("""

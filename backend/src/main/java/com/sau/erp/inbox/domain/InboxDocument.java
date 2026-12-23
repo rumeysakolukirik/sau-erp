@@ -204,6 +204,13 @@ public class InboxDocument {
         return "TICARIFATURA".equals(profile);
     }
 
+    /** E-postayla gelen e-Faturanın aslı entegratörden ulaştı: belge artık resmî e-Faturadır. */
+    public void becomeEInvoice(String officialXml) {
+        this.source = InboxSource.E_INVOICE;
+        this.rawXml = officialXml;
+        touch();
+    }
+
     public void setRawXml(String rawXml) { this.rawXml = rawXml; }
     public void setAttachmentId(Long attachmentId) { this.attachmentId = attachmentId; }
     public void setPartyId(Long partyId) { this.partyId = partyId; touch(); }

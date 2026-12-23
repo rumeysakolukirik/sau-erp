@@ -20,6 +20,10 @@ spring:
     default-property-inclusion: non_null
     time-zone: Europe/Istanbul
 
+  task:
+    scheduling:
+      pool:
+        size: 2                  # Yavaş bir posta sunucusu diğer zamanlanmış görevleri bekletmesin
   mail:
     # Varsayılan: yerel sahte posta kutusu (mailpit, http://localhost:8025). Gerçek hesap .env ile verilir.
     host: ${MAIL_HOST:localhost}
@@ -111,6 +115,15 @@ erp:
     redirect-to: ${MAIL_REDIRECT_TO:}
     app-url: ${APP_URL:http://localhost:3000}
     dispatch-delay-ms: 15000
+    # Faturaların geldiği posta kutusu (IMAP). Sunucu adı boşsa okunmaz; kutuda hiçbir şey değiştirilmez.
+    inbox:
+      host: ${MAIL_INBOX_HOST:}
+      port: ${MAIL_INBOX_PORT:993}
+      ssl: ${MAIL_INBOX_SSL:true}
+      username: ${MAIL_INBOX_USERNAME:}
+      password: ${MAIL_INBOX_PASSWORD:}
+      folder: ${MAIL_INBOX_FOLDER:INBOX}
+      poll-delay-ms: 300000
   integrator:
     mock:
       # Bu VKN/TCKN'lere gönderim sahte entegratörde hata verir (hata + yeniden gönderim senaryosu, FKS-07)

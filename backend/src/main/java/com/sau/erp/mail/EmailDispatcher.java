@@ -24,6 +24,8 @@ import java.util.List;
 public class EmailDispatcher {
 
     private static final Logger log = LogManager.getLogger(EmailDispatcher.class);
+    /** Uygulamanın kendi gönderdiği e-postayı tanır; fatura kutusu aynı hesapsa geri okunmaz. */
+    public static final String ERP_HEADER = "X-SAU-ERP";
     private static final int BATCH = 10;
     private static final Duration[] RETRY_AFTER = {Duration.ofMinutes(1), Duration.ofMinutes(5)};
 
@@ -69,6 +71,7 @@ public class EmailDispatcher {
 
     private MimeMessage toMime(EmailOutbox.Claimed m) throws MessagingException, UnsupportedEncodingException {
         MimeMessage mime = sender.createMimeMessage();
+        mime.setHeader(ERP_HEADER, "1");
         MimeMessageHelper h = new MimeMessageHelper(mime, true, "UTF-8");
         h.setFrom(new InternetAddress(from, "SAÜ ERP", "UTF-8"));
         if (properties.redirecting()) {

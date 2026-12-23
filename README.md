@@ -54,6 +54,14 @@ Varsayılan kurulumda e-postalar dışarı çıkmaz, mailpit'e düşer. Gmail'de
 
 `MAIL_REDIRECT_TO` doluyken müşterilere gidenler dahil tüm e-postalar yalnızca o adrese gider; demo verisiyle çalışırken açık bırakın.
 
+**E-postayla gelen faturalar** varsayılan olarak kapalıdır. Açmak için:
+
+1. Gmail'de bir etiket oluşturun (ör. `Faturalar`) ve fatura e-postalarını filtreyle oraya yönlendirin. `INBOX` yazarsanız kişisel e-postalarınızdaki PDF ve XML ekleri de uygulamaya alınır.
+2. `.env` içindeki `MAIL_INBOX_*` satırlarını açıp doldurun; şifre yine uygulama şifresidir.
+3. `docker compose up -d --build`, ardından **Gelen Faturalar → Postadan gelenler → Şimdi oku**.
+
+Kutu salt okunur açılır: e-postalar silinmez, taşınmaz, okundu sayılmaz.
+
 ### Deneme kullanıcıları (yalnızca geliştirme)
 
 Kullanıcılar OpenLDAP'ta (`infra/openldap/ldif/01-erp.ldif`), roller LDAP gruplarından gelir. Hepsinin şifresi `Sifre123!`.
@@ -111,3 +119,4 @@ docker-compose.yml
 | S12 — Gerçek e-posta, Parametre Merkezi, Bugün Masası, PDF belgeler | ✅ |
 | S13 — Ağırlıklı ortalama maliyet, kârlılık raporu, Kaçak Radarı | ✅ |
 | S14 — Gelen fatura onayı jBPM süreciyle, onay adımları ekranı | ✅ |
+| S15 — E-postayla gelen faturaların kutuya alınması (IMAP) | ✅ |

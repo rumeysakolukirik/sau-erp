@@ -65,6 +65,7 @@ public class WorkItemService {
             items.addAll(cheques(today));
         }
         if (accounting) {
+            items.addAll(mailFiles(today));
             items.addAll(sendErrors(today));
             items.addAll(reminderDrafts(today));
         }
@@ -75,6 +76,9 @@ public class WorkItemService {
         if (accounting || manager) {
             items.addAll(failedEmails(today, manager));
             items.addAll(radarFindings(roles, today));
+        }
+        if (accounting || manager) {
+            items.addAll(mailboxError());
         }
         if (manager) {
             items.addAll(missedRadarScan());
@@ -99,6 +103,21 @@ public class WorkItemService {
                             deadline, rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today),
                             "/gelen-kutusu/" + rs.getLong("id"));
                 });
+    }
+
+    private List<WorkItem> mailFiles(LocalDate today) {
+        return jdbc.query("select count(*) as cnt, min((m.fetched_at at time zone 'Europe/Istanbul')::date) as since "
+                        + "from inbox_mail_file f join inbox_mail m on m.id = f.mail_id "
+                        + "where f.status in ('WAITING','QUARANTINED') having count(*) > 0",
+                (rs, n) -> new WorkItem("MAIL_FILE", "E-postayla gelen fatura işlem bekliyor",
+                        rs.getLong("cnt") + " dosyanın bilgisi girilecek veya göndereni onaylanacak", null, null,
+                        since(rs.getObject("since", LocalDate.class), today), "/gelen-kutusu/posta"));
+    }
+
+    private List<WorkItem> mailboxError() {
+        return jdbc.query("select last_error from inbox_mail_state where last_error is not null",
+                (rs, n) -> new WorkItem("MAILBOX_ERROR", "Fatura posta kutusunda sorun var", rs.getString("last_error"),
+                        null, null, 0, "/gelen-kutusu/posta"));
     }
 
     /** Teslim edilip faturası kesilmemiş satış irsaliyeleri. Yasal süre: BR-05. Tutar, ürün satış fiyatıyla tahmindir. */

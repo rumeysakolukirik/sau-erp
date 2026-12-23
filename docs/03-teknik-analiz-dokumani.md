@@ -345,6 +345,26 @@ Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics
 
 **Güvenlik:** Gelen UBL XML dış kaynaklıdır; ayrıştırıcıda DTD ve dış varlıklar kapalıdır (XXE). Yüklenen dosyalar rastgele adla `erp.storage.dir` altında saklanır, tür ve boyut sınırlıdır, SHA-256 tutulur.
 
+### 7.1 E-postayla gelen faturalar (EPS-04, S15)
+
+Kod `com.sau.erp.inbox.mail` paketindedir. `MailInboxScheduler` 5 dakikada bir `MailInboxReader`'ı çalıştırır; o da kutuyu `ImapMailbox` ile okuyup her e-postayı `MailIntakeService`'e verir.
+
+| Ek | Sonuç |
+|---|---|
+| XML, gönderen tanınıyor | Alanlar okunur, belge gelen kutusunda açılır, onay süreci başlar |
+| PDF, aynı e-postada XML var | O belgenin görüntüsü olur |
+| PDF tek başına | "Bilgi bekliyor": muhasebe alanları girer, dosya hazırdır |
+| Gönderen tanınmıyor | Karantina: muhasebe "Göndereni tanıyorum" derse işlenir |
+| Tür, boyut (10 MB) veya içerik uygun değil | Alınmaz, nedeni listede görünür |
+
+**Aynı e-posta iki kez işlenmez:** `inbox_mail.message_key` tekildir ve e-postanın işlenmesi bu kaydı açmakla başlar. İki uygulama kopyası aynı anda okusa bile ikincisi boş döner. **Aynı fatura iki kez açılmaz:** dosyanın SHA-256 değeri, ETTN ve gönderen + fatura no denetlenir.
+
+**Gönderen nasıl tanınır?** Adres, aktif bir tedarikçi kartındaki e-posta ile aynı olmalı ve XML'deki VKN/TCKN o tedarikçiye ait olmalıdır. Gönderen adresi taklit edilebildiği için posta sunucusunun DMARC sonucu "fail" ise ek karantinaya düşer. Posta sunucusu bu sonucu yazmıyorsa taklit yakalanamaz; bu yüzden hiçbir fatura kendiliğinden kabul edilmez, hepsi kontrol ve onaydan geçer.
+
+**Hata olursa:** her e-posta kendi transaction'ındadır, birinin hatası diğerlerini durdurmaz; hatalı olan 7 gün boyunca her okumada yeniden denenir. Bağlantı veya şifre hatası ekranda ve Bugün Masası'nda görünür. Kutu salt okunur açıldığı için neyin işlendiğini posta kutusu değil veritabanı bilir. Uygulama uzun süre kapalı kalırsa son başarılı okumadan devam edilir.
+
+**e-Faturanın aslı sonra gelirse:** entegratörden aynı ETTN ulaştığında ikinci belge açılmaz; açık olan belge resmî e-Faturaya dönüşür ve yanıt süresi o gün başlar. Tutarı farklıysa ve belge yönetici onayındaysa dönüştürülmez, `409` döner.
+
 ## 8. Dağıtım (Docker Compose)
 
 | Servis | İmaj | Port | Not |

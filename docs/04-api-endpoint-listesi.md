@@ -190,6 +190,12 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/attachments` | multipart `file` | Dosya yükle (PDF, XML, PNG, JPEG; ≤10 MB) → `201` | MUHASEBE, YONETICI |
 | GET | `/api/v1/attachments/{id}` | — | Dosyayı indir | MUHASEBE, YONETICI, DEPO |
 | GET | `/api/v1/users` | — | Aktif kullanıcılar (atama için) | MUHASEBE, YONETICI |
+| GET | `/api/v1/inbox-mail` · `/{id}` | `openOnly` (varsayılan `true`), `page`, `size` | E-postayla gelen ekler (S15) | MUHASEBE, YONETICI |
+| GET | `/api/v1/inbox-mail/state` | — | Posta kutusu tanımlı mı, son okuma, hata, bekleyen sayısı | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox-mail/fetch` | — | Kutuyu şimdi oku → `{ mails, files, failed }` | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/release` | — | Gönderen tanındı: e-postanın karantinadaki ekleri işlenir | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/complete` | gövde: `ManualInboxRequest` | PDF'in bilgilerini gir → gelen belge, `201` | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/dismiss` | — | Fatura değil: listeden kaldır | MUHASEBE |
 
 **Kontroller:** `PARTY_MATCH`, `DUPLICATE` (BR-12), `TOTALS`, `VAT_CALC`, `PRODUCT_MATCH`, `DESPATCH_MATCH`, `DEADLINE` — sonuç `PASS` / `WARN` / `FAIL`. `FAIL` (süre hariç) kabulü engeller.
 

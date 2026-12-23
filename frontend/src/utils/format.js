@@ -3,6 +3,7 @@ const money = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximum
 export const formatMoney = (value) => (value === null || value === undefined ? '—' : money.format(Number(value)));
 
 export const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('tr-TR') : '—');
+export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 export const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo' };
 export const PARTY_ROLES = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi', BOTH: 'Müşteri + Tedarikçi' };
@@ -64,6 +65,14 @@ export const INBOX_STATUSES = {
   ACCEPTED: 'Kabul edildi',
   REJECTED: 'Reddedildi',
   REGISTERED: 'Kayda alındı',
+};
+export const MAIL_FILE_STATUSES = {
+  IMPORTED: 'Kutuya alındı',
+  WAITING: 'Bilgi bekliyor',
+  QUARANTINED: 'Gönderen onayı bekliyor',
+  DUPLICATE: 'Daha önce geldi',
+  REJECTED: 'Alınmadı',
+  DISMISSED: 'Fatura değil',
 };
 export const INBOX_SOURCES = { E_INVOICE: 'e-Fatura', EMAIL: 'E-posta', PAPER: 'Kâğıt' };
 export const CHECK_NAMES = {

@@ -347,6 +347,10 @@ erDiagram
     ATTACHMENT |o--o{ INBOX_DOCUMENT : ""
 ```
 
+**E-postayla gelen ekler (V11):** `inbox_mail` alınan her e-postayı (tekil `message_key`), `inbox_mail_file` her eki ve sonucunu tutar (`IMPORTED`, `WAITING`, `QUARANTINED`, `DUPLICATE`, `REJECTED`, `DISMISSED`); kutuya alınan ek `inbox_document_id` ile belgeye bağlanır. `inbox_mail_state` tek satırdır: son okuma zamanı ve hatası.
+
+**Onay süreci (V10):** `process_step` her adımın kişisini ve zamanını tutar. `process_instances`, `correlation_instances`, `business_key_mapping` ve `event_types` jBPM'in kendi tablolarıdır; uygulama kodu bunlara yazmaz.
+
 ### 3.6 Finans
 
 ```mermaid

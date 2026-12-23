@@ -36,6 +36,11 @@ export default function InboxListPage() {
         <h1>Gelen Faturalar</h1>
         <div className="actions">
           {(hasRole('MUHASEBE') || hasRole('YONETICI')) && (
+            <Link className="button" to="/gelen-kutusu/posta">
+              Postadan gelenler
+            </Link>
+          )}
+          {(hasRole('MUHASEBE') || hasRole('YONETICI')) && (
             <Link className="button" to="/gelen-kutusu/e-fatura">
               e-Fatura al (XML)
             </Link>
