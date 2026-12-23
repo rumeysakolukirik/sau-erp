@@ -1,11 +1,11 @@
 # ---- build ----
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY pom.xml .
-# Maven deposuna erişim bazen kopuyor: indirme üç kez denenir, inenler sonraki denemede yeniden indirilmez
-RUN for i in 1 2 3; do mvn -B -q dependency:go-offline && exit 0; echo "İndirme denemesi $i başarısız"; sleep 15; done; exit 1
+COPY pom.xml maven-ayna.xml ./
+# Aynı ağdan çok derleme yapılınca Maven Central 429 (çok fazla istek) döner: ilk deneme olmazsa aynadan indirilir
+RUN mvn -B -q dependency:go-offline || mvn -B -q -s maven-ayna.xml dependency:go-offline
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q package -DskipTests || mvn -B -q -s maven-ayna.xml package -DskipTests
 
 # ---- run ----
 FROM eclipse-temurin:21-jre
