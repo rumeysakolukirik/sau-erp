@@ -13,7 +13,7 @@ export default function PaymentListPage() {
   const [page, setPage] = useState(0);
   const params = { page, size: 20 };
   if (direction) params.direction = direction;
-  const result = useApi(() => api.get('/payments', params), [page, direction]);
+  const result = useApi((signal) => api.get('/payments', params, { signal }), [page, direction]);
 
   return (
     <>

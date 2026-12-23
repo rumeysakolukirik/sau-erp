@@ -16,8 +16,8 @@ export default function PaymentDetailPage() {
   const [amounts, setAmounts] = useState({});
   const payment = useApi(() => api.get(`/payments/${id}`), [id, reload]);
   const p = payment.data;
-  const open = useApi(() => (p && Number(p.unallocatedAmount) > 0 && p.status === 'POSTED'
-    ? api.get(`/parties/${p.partyId}/open-invoices`, { direction: p.direction }) : Promise.resolve([])), [p?.id, p?.unallocatedAmount, p?.status]);
+  const open = useApi((signal) => (p && Number(p.unallocatedAmount) > 0 && p.status === 'POSTED'
+    ? api.get(`/parties/${p.partyId}/open-invoices`, { direction: p.direction }, { signal }) : Promise.resolve([])), [p?.id, p?.unallocatedAmount, p?.status]);
 
   const act = async (fn) => {
     setMessage(null);

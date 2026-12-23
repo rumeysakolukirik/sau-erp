@@ -18,7 +18,7 @@ export default function AccountStatementPage() {
   const [range, setRange] = useState({ from: monthStart(), to: today() });
   const [applied, setApplied] = useState(range);
   const [reload, setReload] = useState(0);
-  const st = useApi(() => api.get(`/treasury-accounts/${id}/statement`, applied), [id, applied.from, applied.to, reload]);
+  const st = useApi((signal) => api.get(`/treasury-accounts/${id}/statement`, applied, { signal }), [id, applied.from, applied.to, reload]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
   const accounts = useApi(() => api.get('/treasury-accounts'), [reload]);
   const [mv, setMv] = useState({ movementType: 'EXPENSE', movementDate: today(), amount: '', description: '' });
