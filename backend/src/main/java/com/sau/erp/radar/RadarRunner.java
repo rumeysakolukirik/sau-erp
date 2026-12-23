@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class RadarRunner {
 
     private static final Logger log = LogManager.getLogger(RadarRunner.class);
-    private static final Set<String> DOCUMENTS = Set.of("INVOICE", "DESPATCH", "INBOX", "PAYMENT");
+    private static final Set<String> DOCUMENTS = Set.of("INVOICE", "DESPATCH", "INBOX", "PAYMENT", "BRANCH_SALES", "BRANCH_TRANSFER");
 
     private final RadarScanService service;
     /** Açılışta bir kez taranır: uygulama gece kapalıysa bulgular yine güncel olur. */

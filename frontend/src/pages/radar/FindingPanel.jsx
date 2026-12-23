@@ -89,6 +89,7 @@ function Finding({ f, onChanged, onClose }) {
       )}
       {!closed && mode === null && (
         <div className="actions panel-actions">
+          {f.ruleCode === 'KR-11' && <Link className="button" to="/stok/transferler">Transfer önerilerine bak</Link>}
           {f.ruleCode === 'KR-01' && hasRole('MUHASEBE') && (
             <button type="button" className="primary" disabled={busy} onClick={() => run(async () => {
               const res = await api.post(`${url}/invoice-draft`);

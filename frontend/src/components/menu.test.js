@@ -18,6 +18,7 @@ describe('menü', () => {
   it('bölge müdürü stok ekranlarını görür, cari ve belgeleri görmez', () => {
     const labels = visibleMenu((r) => r === 'BOLGE_MUDURU').flatMap((g) => g.items.map((m) => m.label));
     expect(labels).toContain('Partiler ve SKT');
+    expect(labels).toContain('Transferler');
     expect(labels).not.toContain('Cari Hesaplar');
     expect(labels).not.toContain('İrsaliyeler');
   });

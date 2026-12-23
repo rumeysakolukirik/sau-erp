@@ -27,6 +27,10 @@ import InvoiceFormPage from './pages/invoices/InvoiceFormPage.jsx';
 import InvoiceListPage from './pages/invoices/InvoiceListPage.jsx';
 import DespatchFormPage from './pages/despatch/DespatchFormPage.jsx';
 import DespatchListPage from './pages/despatch/DespatchListPage.jsx';
+import BranchSalesPage from './pages/transfer/BranchSalesPage.jsx';
+import TransferDetailPage from './pages/transfer/TransferDetailPage.jsx';
+import TransferFormPage from './pages/transfer/TransferFormPage.jsx';
+import TransfersPage from './pages/transfer/TransfersPage.jsx';
 import LotsPage from './pages/stock/LotsPage.jsx';
 import ProductDetailPage from './pages/stock/ProductDetailPage.jsx';
 import ProductFormPage from './pages/stock/ProductFormPage.jsx';
@@ -53,6 +57,10 @@ export default function App() {
         <Route path="stok/urunler/:id/duzenle" element={<ProductFormPage />} />
         <Route path="stok/depolar" element={<WarehousesPage />} />
         <Route path="stok/partiler" element={<LotsPage />} />
+        <Route path="stok/transferler" element={<TransfersPage />} />
+        <Route path="stok/transferler/yeni" element={<TransferFormPage />} />
+        <Route path="stok/transferler/:id" element={<TransferDetailPage />} />
+        <Route path="stok/gun-sonu" element={<BranchSalesPage />} />
         <Route path="stok/durum" element={<StockStatusPage />} />
         <Route path="stok/islemler" element={<StockOperationsPage />} />
         <Route path="faturalar" element={<InvoiceListPage />} />

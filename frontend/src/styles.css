@@ -276,3 +276,7 @@ a.kpi:hover { border-color: #b9c9ea; transform: translateY(-1px); transition: tr
 .badge.bad { background: var(--danger-bg); color: var(--danger); }
 .badge { white-space: nowrap; }
 .tabs.flat { margin-bottom: 0; border-bottom: none; flex: 1; }
+
+/* Transfer */
+.transfer-result { margin: 1rem 0; }
+.transfer-result .kpi strong { white-space: normal; }

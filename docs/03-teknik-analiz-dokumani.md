@@ -447,3 +447,28 @@ cd frontend && npm install && npm run dev
 - **Tarihi geçen parti** (BR-29): STT geçtiyse satış durur, yalnızca imha edilir. TETT geçtiyse parti ayrılır; yönetici gerekçe yazarak satışa açabilir.
 - **Eşzamanlı çıkış:** ürün satırı `SELECT ... FOR UPDATE` ile kilitlenir. İkinci işlem birincinin bitmesini bekler ve kalan miktarı görür. `LotIntegrationTest`, 10 adetlik partiden aynı anda 8 kişinin 3'er adet çıkarmasını dener: üçü geçer, stok eksiye düşmez.
 - **Neden şubeden hızlı transfer yok?** Şubeden çıkış yetkili onayı ister (TRF-02).
+
+## Gün sonu satışı ve transfer önerisi (S17)
+
+**Satıştan öneriye yol:** şubenin gün sonu CSV dosyası → `BranchSalesService` stoktan düşer → `ExpiryForecastService` satış hızını ve partileri toplar → `TransferPlanner` elde kalacak miktarı ve öneriyi hesaplar → `TransferProposalService` öneriyi açar ve jBPM sürecini başlatır.
+
+| Sınıf | Görevi |
+|---|---|
+| `TransferPlanner` | Saf hesap; veritabanı bilmez. İş analizindeki örnek (120 koli, günde 5 satış, 9 gün; öneri 70 koli) birim testidir |
+| `ExpiryForecastService` | Satış hızı ve partiler. Kaçak Radarı (KR-11) ile öneri aynı sınıfı kullanır, iki ekran farklı sayı göstermez |
+| `TransferService` | Onay, sevk, teslim, fark açıklama. Yetki ve stok hareketleri buradadır |
+| `TransferWorkflow` | jBPM'e bağlanan tek sınıf |
+| `BranchSalesService` | Dosya denetimi ve satış hareketleri |
+
+![Transfer süreci](img/subeler-arasi-transfer.png)
+
+- **Satış hızı:** gün sonu dosyası gelen günlerin ortalaması. Stoğu olmayan gün sayılmaz, yoksa rafı boş şube "az satıyor" sanılır. Dosyası gelmeyen gün sıfır satış değil, bilinmeyen gündür.
+- **Elde kalacak miktar:** partiler tarih sırasıyla satılır; önceki partiye giden satış sonrakine sayılmaz.
+- **Alıcının yeri:** alıcının kendi malı da elde kalmayacak kadar mal önerilir. Yolda geçen gün düşülür, yoldaki mal alıcının stoğuna sayılır.
+- **Öneri çıkmayan durumlar:** başka bölge, kurtarılan tutarın taşıma masrafından az olması, maliyeti bilinmeyen ürün, daha önce reddedilmiş aynı yol.
+- **Öneri güncel kalır:** yeni satış dosyası ve gece görevi (02:45) hesabı yeniler. Gerek kalmayan öneri geri çekilir, onaylanan öneri değişmez.
+- **Yoldaki mal** (BR-31): çıkış hareketi sevkte, giriş hareketi teslimde yazılır. Arada iki şubenin stoğunda da görünmez, satılamaz.
+- **Eksik teslim:** eksik miktar önce gönderene geri yazılır, sonra fire veya sayım farkı olarak düşülür. Fire o günkü ortalama maliyetle değerlenir.
+- **Süre aşımı** (AKS-02): bölge müdürü 24 saat içinde karar vermezse `TransferScheduler` adımı `SURE_DOLDU` ile kapatır, şema işi yöneticiye geçirir.
+- **Fatura neden yok?** Kendi şubesine mal göndermek satış değildir; sevk irsaliyesi yeter (BR-33). Bayi markete ise fatura kesilir.
+- **Aynı anda işlem:** transfer satırı ve ürün satırı kilitlenir; iki kişi aynı transferi sevk edemez. Dosya yükleme ve öneri yenileme PostgreSQL danışma kilidiyle sıraya girer.

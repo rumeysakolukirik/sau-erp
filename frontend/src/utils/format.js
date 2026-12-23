@@ -47,6 +47,15 @@ export const LOT_STATUSES = {
   ALLOWED: ['Yönetici izniyle satılıyor', ''],
   EXPIRED: ['Tarihi geçti, satılamaz', 'bad'],
 };
+export const TRANSFER_STATUSES = {
+  PROPOSED: ['Onay bekliyor', 'warn'],
+  APPROVED: ['Sevk edilecek', 'warn'],
+  SHIPPED: ['Yolda', 'warn'],
+  RECEIVED: ['Teslim alındı', 'good'],
+  REJECTED: ['Reddedildi', ''],
+  CANCELLED: ['Vazgeçildi', ''],
+};
+export const DIFFERENCE_KINDS = { WASTE: 'Fire (yolda bozuldu)', COUNT: 'Sayım hatası', RETURN: 'Gönderene geri döndü' };
 export const DESPATCH_DIRECTIONS = { OUT: 'Satış (çıkış)', IN: 'Alış (giriş)' };
 export const DESPATCH_PURPOSES = { SALE: 'Satış', SAMPLE: 'Numune', CONSIGNMENT: 'Konsinye' };
 export const DESPATCH_STATUSES = { DRAFT: 'Taslak', APPROVED: 'Onaylı', INVOICED: 'Faturalandı', CANCELLED: 'İptal' };

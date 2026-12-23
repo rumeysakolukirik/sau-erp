@@ -20,7 +20,9 @@ public enum RadarRule {
     KR_08("KR-08", "Ölü stok", Category.TIED_UP, Roles.YONETICI,
             "İndirim, tedarikçiye iade veya alımı durdurma seçeneklerini değerlendirin."),
     KR_10("KR-10", "Süresi kaçan belge", Category.AT_RISK, Roles.MUHASEBE,
-            "Süre dolmadan kabul, ret veya iptal kararını verin.");
+            "Süre dolmadan kabul, ret veya iptal kararını verin."),
+    KR_11("KR-11", "Tarihi yaklaşan stok", Category.LOSS, Roles.YONETICI,
+            "Transfer önerisini onaylatın; kalan miktar için indirim veya tedarikçiye iade seçeneğini değerlendirin.");
 
     /** Tutarlar ayrı toplanır: her bulgu kayıp değildir (RAD-08). */
     public enum Category { LOSS, AT_RISK, TIED_UP }

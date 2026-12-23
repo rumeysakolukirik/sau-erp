@@ -6,6 +6,7 @@ import DataState from '../../components/DataState.jsx';
 import { LotFields } from '../../components/LotFields.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import ProcessSteps from '../../components/ProcessSteps.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
   CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
@@ -111,23 +112,7 @@ export default function InboxDetailPage() {
             </div>
           )}
 
-          {steps.length > 0 && (
-            <section className="card">
-              <h2>Onay adımları</h2>
-              <ol className="steps">
-                {steps.map((s, i) => (
-                  <li key={s.key} className={`step-${s.state}`} aria-current={s.state === 'waiting' ? 'step' : undefined}>
-                    <span className="check-icon">{{ done: '✓', rejected: '✗', waiting: i + 1 }[s.state]}</span>
-                    <div>
-                      <b>{s.name}</b>
-                      <div className="muted">{s.text}</div>
-                      {s.at && <small className="muted">{new Date(s.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</small>}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          <ProcessSteps title="Onay adımları" steps={steps} />
 
           <div className="grid">
             <section className="card">

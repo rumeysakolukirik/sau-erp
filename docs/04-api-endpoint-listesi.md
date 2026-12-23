@@ -287,10 +287,20 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/stock/below-minimum` | — | Minimum stok altındaki ürünler (tüm depolar toplamı) | Tüm roller |
 | GET | `/api/v1/stock/movements` | `productId` veya `warehouseId`, `page`, `size` | Hareket geçmişi (belge izi: `despatchLineId`, `transferGroup`) | Tüm roller |
 | POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description` | Elle hareket → `201` | DEPO |
-| POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Depolar arası transfer (çıkış + giriş, aynı `transferGroup`) → `201` | DEPO |
+| POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Merkez depoları arası transfer (çıkış + giriş, aynı `transferGroup`) → `201`. Şubeye veya şubeden `422`: `/transfers` kullanılır | DEPO |
 | GET | `/api/v1/stock/lots` | `productId`, `warehouseId`, `status` (`OK,NEAR,SEPARATED,ALLOWED,EXPIRED`) | Stoktaki partiler, tarihi en yakın olan önce (SKT-01) | Tüm roller, BOLGE_MUDURU |
 | POST | `/api/v1/stock/lots/waste` | gövde: `lotId`, `warehouseId`, `quantity`, `description` | İmha: fire hareketi (SKT-04) | DEPO |
 | POST | `/api/v1/stock/lots/{id}/allow-sale` | gövde: `note` | TETT'si geçen partiyi satışa açar; STT için `422` (BR-29) | YONETICI |
+| POST | `/api/v1/branch-sales` | çok parçalı: `file` (CSV: `sube_kodu;tarih;urun_kodu;miktar;tutar`) | Gün sonu satışını işler → `201`. Aynı dosya `409`, hatalı satır `400` ve hiçbir satır yazılmaz (SUB-02) | DEPO (kendi şubesi), MUHASEBE |
+| GET | `/api/v1/branch-sales` | — | İşlenen son 100 dosya | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU |
+| GET | `/api/v1/transfers` · `/{id}` | `status` (virgülle birden çok) | Transferler; ayrıntıda hesap, adımlar ve `actions` (kullanıcının yapabildikleri) | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU (kendi alanı) |
+| POST | `/api/v1/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `note`, `lines[{productId, quantity}]` | Merkezden şubeye dağıtım → `201` | DEPO (merkez) |
+| POST | `/api/v1/transfers/refresh` | — | Önerileri bugünkü stok ve satışla yeniler (TRF-01) | YONETICI, BOLGE_MUDURU |
+| POST | `/api/v1/transfers/{id}/approve` · `/reject` | gövde (ret): `reason` | Öneriye karar (TRF-02). Süresi geçince yalnızca yönetici (AKS-02) | BOLGE_MUDURU, YONETICI |
+| POST | `/api/v1/transfers/{id}/ship` · `/cancel` | gövde: `vehiclePlate` · `reason` | Sevk irsaliyesini numaralar ve stoktan düşer (TRF-03) · sevkten önce vazgeçer | DEPO (gönderen) |
+| POST | `/api/v1/transfers/{id}/receive` | gövde: `lines[{lineId, quantity}]` | Sayılan miktar stoğa girer (BR-31). Gönderen kişi teslim alamaz | DEPO (alan) |
+| POST | `/api/v1/transfers/{id}/differences` | gövde: `lineId`, `kind` (`WASTE`\|`COUNT`\|`RETURN`), `note` | Eksik teslimi açıklar | BOLGE_MUDURU, YONETICI |
+| GET | `/api/v1/transfers/{id}/pdf` | — | Sevk irsaliyesi PDF'i; sevkten önce `422` | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU |
 | GET / POST | `/api/v1/regions` | gövde: `code`, `name` | Bölgeler | Okuma: tümü · Yazma: YONETICI |
 | GET | `/api/v1/regions/users` | — | Depo çalışanı ve bölge müdürlerinin gördüğü yer | YONETICI |
 | PUT | `/api/v1/regions/users/{userId}` | gövde: `regionId`, `warehouseId` | Bölge veya şube atar (SUB-01) | YONETICI |
@@ -488,7 +498,7 @@ parametresinden okunur (BR-11) · temel e-Faturanın reddi `objectionMethod` (`K
 | POST | `/radar/findings/{id}/invoice-draft` | MUH | Faturalanmamış irsaliyeden fatura taslağı, `201` (RAD-10) |
 | PUT | `/payments/{id}/advance?value=` | MUH, YON | Tahsilatı avans olarak işaretler; KR-07 uyarmaz |
 
-**Kurallar:** KR-01, 02, 03, 04, 06, 07, 08 ve 10. KR-05 satın alma siparişini, KR-09 iskonto onayını gerektirdiği için yok.
+**Kurallar:** KR-01, 02, 03, 04, 06, 07, 08, 10 ve 11. KR-05 satın alma siparişini, KR-09 iskonto onayını gerektirdiği için yok.
 KR-10'un iptal süresi bölümü yalnızca itirazlı e-Arşiv faturalarına bakar. Tarama her gece 03:00'te ve belge onaylarından
 kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 

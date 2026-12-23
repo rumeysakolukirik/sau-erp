@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { productLabel, searchProducts } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
@@ -125,7 +126,8 @@ function Transfer({ warehouses }) {
 
   return (
     <section className="card">
-      <h2>Depolar arası transfer</h2>
+      <h2>Merkez depoları arası transfer</h2>
+      <p className="muted">Şubeye giden mal için <Link to="/stok/transferler/yeni">Şubeye mal gönder</Link> ekranını kullanın.</p>
       {message && <div className={message.ok ? 'info' : 'alert'}>{message.text}</div>}
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -182,7 +184,7 @@ export default function StockOperationsPage() {
     <>
       <h1>Stok İşlemleri</h1>
       <ManualMovement warehouses={active} />
-      <Transfer warehouses={active} />
+      <Transfer warehouses={active.filter((w) => w.kind === 'CENTRAL')} />
     </>
   );
 }

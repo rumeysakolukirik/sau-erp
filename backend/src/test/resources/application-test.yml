@@ -2,6 +2,8 @@ erp:
   mail:
     scheduler-enabled: false       # Testler gönderimi kendisi başlatır (EmailDispatcher.dispatchDue)
     app-url: http://erp.test
+  transfer:
+    scheduler-enabled: false       # Testler öneriyi kendisi tazeler (TransferProposalService)
   radar:
     scheduler-enabled: false       # Testler taramayı kendisi başlatır (RadarRunner)
 logging:

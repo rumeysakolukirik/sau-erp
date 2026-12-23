@@ -139,6 +139,25 @@ public class NotificationService {
         }
     }
 
+    // ------------------------------------------------------------------ transfer önerisi
+
+    /** Yeni öneriyi bölge müdürüne, süresi geçen öneriyi yöneticiye bildirir (TRF-02, AKS-02). */
+    public void transferProposed(Long transferId, Long fromWarehouseId, String summary, BigDecimal savedTry, boolean overdue) {
+        EmailTemplate body = new EmailTemplate()
+                .title(overdue ? "Yanıtlanmayan transfer önerisi size geçti" : "Onayınızı bekleyen transfer önerisi var")
+                .paragraph(summary + ". Mal bugünkü satış hızıyla tarihine kadar bitmiyor.")
+                .facts("Kurtarılacak tutar", TrFormat.money(savedTry, "TRY"))
+                .button("Hesabı gör ve karar ver", properties.link("/stok/transferler/" + transferId));
+        for (AppUser u : recipients(overdue ? Roles.YONETICI : Roles.BOLGE_MUDURU)) {
+            Set<Long> visible = scope.visibleWarehouses(roles(u), u);
+            if (u.isNotifyApprovals() && (visible == null || visible.contains(fromWarehouseId))) {
+                outbox.add(OutgoingEmail.notification(EmailKind.APPROVAL_REQUEST,
+                        "transfer:" + transferId + ":" + (overdue ? "overdue:" : "") + u.getId(), address(u),
+                        "Onay bekliyor: " + summary, body, null));
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ günlük özet
 
     /** Aboneliği açık her kullanıcıya rolüne göre ilk işleri gönderir. Aynı gün ikinci kez çalışsa da tekrar göndermez. */

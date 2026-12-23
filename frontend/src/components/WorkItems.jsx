@@ -9,7 +9,7 @@ import Icon from './Icon.jsx';
 const ICONS = {
   INBOX: 'inbox', UNINVOICED_DESPATCH: 'truck', DRAFT_INVOICE: 'invoice', SEND_ERROR: 'alert', CHEQUE: 'cheque',
   OVERDUE: 'coins', REMINDER_DRAFT: 'mail', FAILED_EMAIL: 'mail', MAIL_FILE: 'inbox', MAILBOX_ERROR: 'mail', DRAFT_DESPATCH: 'truck', LOW_STOCK: 'box',
-  EXPIRED_LOT: 'calendar', RADAR: 'radar', RADAR_MISSED: 'alert',
+  EXPIRED_LOT: 'calendar', TRANSFER: 'truck', RADAR: 'radar', RADAR_MISSED: 'alert',
 };
 const VISIBLE = 8;
 
