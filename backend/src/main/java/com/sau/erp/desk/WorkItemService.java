@@ -1,0 +1,205 @@
+package com.sau.erp.desk;
+
+import com.sau.erp.common.parameter.ParameterService;
+import com.sau.erp.common.security.Roles;
+import com.sau.erp.common.text.TrFormat;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Bugün Masası (BGN-01): her rolün önündeki işleri tek listede toplar. Sıra: yasal süresi yaklaşan, TL etkisi
+ * büyük olan, uzun süredir bekleyen. Hem ana sayfa hem de sabah özeti (EPS-03) bu listeyi kullanır.
+ */
+@Service
+@Transactional(readOnly = true)
+public class WorkItemService {
+
+    private static final int CHEQUE_DAYS = 7;
+    private static final int PER_TYPE = 20;
+    private static final String PARTY_NAME = "coalesce(p.title, concat(p.first_name, ' ', p.last_name))";
+
+    static final Comparator<WorkItem> ORDER = Comparator
+            .comparing(WorkItem::legalDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(WorkItem::amountTry, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(Comparator.comparingLong(WorkItem::waitingDays).reversed());
+
+    private final JdbcTemplate jdbc;
+    private final ParameterService parameters;
+
+    public WorkItemService(JdbcTemplate jdbc, ParameterService parameters) {
+        this.jdbc = jdbc;
+        this.parameters = parameters;
+    }
+
+    public List<WorkItem> forRoles(Set<String> roles, LocalDate today) {
+        boolean manager = roles.contains(Roles.YONETICI);
+        boolean accounting = roles.contains(Roles.MUHASEBE);
+        boolean sales = roles.contains(Roles.SATIS);
+        boolean warehouse = roles.contains(Roles.DEPO);
+
+        List<WorkItem> items = new ArrayList<>();
+        if (accounting) {
+            items.addAll(inbox("d.status in ('NEW','IN_REVIEW')", "Gelen fatura karar bekliyor", today));
+        }
+        if (manager) {
+            items.addAll(inbox("d.status = 'PENDING_APPROVAL'", "Gelen fatura onayınızı bekliyor", today));
+        }
+        if (accounting || sales) {
+            items.addAll(uninvoicedDespatches(today));
+        }
+        if (accounting || manager) {
+            items.addAll(draftInvoices(today));
+            items.addAll(cheques(today));
+        }
+        if (accounting) {
+            items.addAll(sendErrors(today));
+            items.addAll(reminderDrafts(today));
+        }
+        boolean finance = manager || accounting || sales;
+        if (finance) {
+            items.addAll(overdueReceivables(today));
+        }
+        if (accounting || manager) {
+            items.addAll(failedEmails(today, manager));
+        }
+        if (warehouse) {
+            items.addAll(draftDespatches(today));
+            items.addAll(lowStock());
+        }
+        return items.stream().map(i -> finance ? i : i.withoutAmount()).sorted(ORDER).toList();
+    }
+
+    private List<WorkItem> inbox(String filter, String title, LocalDate today) {
+        return jdbc.query("select d.id, d.sender_title, d.invoice_no, d.response_deadline, "
+                        + "d.payable_amount * coalesce(d.exchange_rate, 1) as amount, "
+                        + "(d.received_at at time zone 'Europe/Istanbul')::date as since from inbox_document d "
+                        + "where " + filter + " order by d.response_deadline nulls last, amount desc limit " + PER_TYPE,
+                (rs, n) -> {
+                    LocalDate deadline = rs.getObject("response_deadline", LocalDate.class);
+                    return new WorkItem("INBOX", title,
+                            rs.getString("sender_title") + " · " + rs.getString("invoice_no")
+                                    + (deadline == null ? "" : " · son yanıt günü " + TrFormat.date(deadline)),
+                            deadline, rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today),
+                            "/gelen-kutusu/" + rs.getLong("id"));
+                });
+    }
+
+    /** Teslim edilip faturası kesilmemiş satış irsaliyeleri. Yasal süre: BR-05. Tutar, ürün satış fiyatıyla tahmindir. */
+    private List<WorkItem> uninvoicedDespatches(LocalDate today) {
+        int waitDays = parameters.getInt(ParameterService.UNINVOICED_DESPATCH_DAYS, 5);
+        int legalDays = parameters.getInt(ParameterService.MAX_DAYS_AFTER_DESPATCH, 7);
+        return jdbc.query("select d.id, d.despatch_no, d.despatch_date, " + PARTY_NAME + " as name, "
+                        + "sum((l.quantity - l.invoiced_quantity) * pr.sales_price) filter (where pr.currency_code = 'TRY') as amount "
+                        + "from despatch d join party p on p.id = d.party_id join despatch_line l on l.despatch_id = d.id "
+                        + "join product pr on pr.id = l.product_id "
+                        + "where d.direction = 'OUT' and d.status = 'APPROVED' and d.despatch_date <= ? "
+                        + "and l.quantity > l.invoiced_quantity "
+                        + "group by d.id, d.despatch_no, d.despatch_date, p.title, p.first_name, p.last_name "
+                        + "order by d.despatch_date limit " + PER_TYPE,
+                (rs, n) -> {
+                    LocalDate day = rs.getObject("despatch_date", LocalDate.class);
+                    return new WorkItem("UNINVOICED_DESPATCH", "İrsaliyenin faturası kesilmedi",
+                            rs.getString("name") + " · " + rs.getString("despatch_no") + " · fatura için son gün "
+                                    + TrFormat.date(day.plusDays(legalDays)),
+                            day.plusDays(legalDays), rs.getBigDecimal("amount"), since(day, today),
+                            "/irsaliyeler/" + rs.getLong("id"));
+                }, today.minusDays(waitDays));
+    }
+
+    private List<WorkItem> draftInvoices(LocalDate today) {
+        return jdbc.query("select i.id, " + PARTY_NAME + " as name, i.payable_amount * i.exchange_rate as amount, "
+                        + "(i.created_at at time zone 'Europe/Istanbul')::date as since "
+                        + "from invoice i join party p on p.id = i.party_id "
+                        + "where i.direction = 'SALES' and i.status = 'DRAFT' order by amount desc limit " + PER_TYPE,
+                item("DRAFT_INVOICE", "Satış faturası onay bekliyor", "/faturalar/", today));
+    }
+
+    private List<WorkItem> sendErrors(LocalDate today) {
+        return jdbc.query("select i.id, concat(" + PARTY_NAME + ", ' · ', i.invoice_no) as name, "
+                        + "i.payable_amount * i.exchange_rate as amount, i.issue_date as since "
+                        + "from invoice i join party p on p.id = i.party_id "
+                        + "where i.direction = 'SALES' and i.status = 'ERROR' order by amount desc limit " + PER_TYPE,
+                item("SEND_ERROR", "Fatura gönderilemedi, yeniden deneyin", "/faturalar/", today));
+    }
+
+    private List<WorkItem> cheques(LocalDate today) {
+        return jdbc.query("select c.id, concat(c.serial_no, ' · ', " + PARTY_NAME + ", ' · vade ', to_char(c.due_date, 'DD.MM.YYYY')) as name, "
+                        + "case when c.currency_code = 'TRY' then c.amount end as amount, c.due_date as since "
+                        + "from cheque c join party p on p.id = c.party_id "
+                        + "where c.status in ('PORTFOLIO','IN_BANK','ISSUED') and c.due_date <= ? order by c.due_date limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("CHEQUE", "Çek veya senet vadesi yaklaşıyor ya da geçti", rs.getString("name"), null,
+                        rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today), "/finans/cekler"),
+                today.plusDays(CHEQUE_DAYS));
+    }
+
+    /** Vadesi geçen alacaklar cari bazında toplanır: tahsilatçı fatura değil müşteri arar. */
+    private List<WorkItem> overdueReceivables(LocalDate today) {
+        return jdbc.query("select p.id, concat(" + PARTY_NAME + ", ' · ', count(*), ' fatura') as name, "
+                        + "sum((i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate) as amount, min(i.due_date) as since "
+                        + "from invoice i join party p on p.id = i.party_id "
+                        + "left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a on a.invoice_id = i.id "
+                        + "where i.direction = 'SALES' and i.invoice_type <> 'IADE' and i.status in ('APPROVED','SENT','DELIVERED','ACCEPTED') "
+                        + "and i.due_date < ? and i.payable_amount > coalesce(a.allocated, 0) and i.disputed_at is null "
+                        + "group by p.id, p.title, p.first_name, p.last_name order by amount desc limit " + PER_TYPE,
+                item("OVERDUE", "Vadesi geçmiş alacak", "/cari/", today), today);
+    }
+
+    private List<WorkItem> reminderDrafts(LocalDate today) {
+        return jdbc.query("select count(*) as cnt, min((created_at at time zone 'Europe/Istanbul')::date) as since "
+                        + "from email_message where kind = 'DUE_REMINDER' and status = 'DRAFT' having count(*) > 0",
+                (rs, n) -> new WorkItem("REMINDER_DRAFT", "Vade hatırlatmaları onayınızı bekliyor",
+                        rs.getLong("cnt") + " taslak e-posta hazır", null, null,
+                        since(rs.getObject("since", LocalDate.class), today), "/e-postalar?durum=DRAFT"));
+    }
+
+    private List<WorkItem> failedEmails(LocalDate today, boolean includeNotifications) {
+        return jdbc.query("select count(*) as cnt, min((created_at at time zone 'Europe/Istanbul')::date) as since "
+                        + "from email_message where status = 'FAILED'"
+                        + (includeNotifications ? "" : " and kind in ('INVOICE','STATEMENT','DUE_REMINDER')")
+                        + " having count(*) > 0",
+                (rs, n) -> new WorkItem("FAILED_EMAIL", "Gönderilemeyen e-posta var",
+                        rs.getLong("cnt") + " e-posta üç denemede de gitmedi", null, null,
+                        since(rs.getObject("since", LocalDate.class), today), "/e-postalar?durum=FAILED"));
+    }
+
+    private List<WorkItem> draftDespatches(LocalDate today) {
+        return jdbc.query("select d.id, concat(" + PARTY_NAME + ", ' · ', d.despatch_no) as name, null::numeric as amount, "
+                        + "d.despatch_date as since from despatch d join party p on p.id = d.party_id "
+                        + "where d.status = 'DRAFT' order by d.despatch_date limit " + PER_TYPE,
+                item("DRAFT_DESPATCH", "İrsaliye onay bekliyor", "/irsaliyeler/", today));
+    }
+
+    private List<WorkItem> lowStock() {
+        return jdbc.query("select p.id, p.code, p.name, coalesce(sum(m.quantity), 0) as qty, p.min_stock from product p "
+                        + "left join stock_movement m on m.product_id = p.id "
+                        + "where p.is_active and p.track_stock and p.min_stock > 0 "
+                        + "group by p.id having coalesce(sum(m.quantity), 0) < p.min_stock order by p.code limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("LOW_STOCK", "Stok asgari seviyenin altında",
+                        rs.getString("code") + " " + rs.getString("name") + " · mevcut " + TrFormat.quantity(rs.getBigDecimal("qty"))
+                                + ", asgari " + TrFormat.quantity(rs.getBigDecimal("min_stock")), null, null, 0,
+                        "/stok/urunler/" + rs.getLong("id")));
+    }
+
+    /** id, name, amount, since sütunlarını okuyan ortak eşleyici. */
+    private static RowMapper<WorkItem> item(String type, String title, String linkPrefix, LocalDate today) {
+        return (rs, n) -> {
+            BigDecimal amount = rs.getBigDecimal("amount");
+            return new WorkItem(type, title, rs.getString("name"), null, amount,
+                    since(rs.getObject("since", LocalDate.class), today), linkPrefix + rs.getLong("id"));
+        };
+    }
+
+    private static long since(LocalDate day, LocalDate today) {
+        return Math.max(0, ChronoUnit.DAYS.between(day, today));
+    }
+}

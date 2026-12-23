@@ -3,6 +3,7 @@ package com.sau.erp.invoice.web;
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
 import com.sau.erp.invoice.domain.InvoiceStatus;
+import com.sau.erp.invoice.dto.DisputeRequest;
 import com.sau.erp.invoice.dto.FromDespatchRequest;
 import com.sau.erp.invoice.dto.InvoiceDetailDto;
 import com.sau.erp.invoice.dto.InvoiceRequest;
@@ -142,6 +143,20 @@ public class InvoiceController {
     public ApiResponse<InvoiceDetailDto> receiverResponse(@PathVariable Long id,
                                                           @Valid @RequestBody ReceiverResponseRequest request) {
         return ApiResponse.ok(lifecycle.receiverResponse(id, request));
+    }
+
+    @PostMapping("/{id}/dispute")
+    @PreAuthorize(APPROVERS)
+    @Operation(summary = "İtirazlı işaretle: vade hatırlatması gitmez (BR-24)")
+    public ApiResponse<InvoiceDetailDto> dispute(@PathVariable Long id, @Valid @RequestBody DisputeRequest request) {
+        return ApiResponse.ok(lifecycle.dispute(id, request.note()));
+    }
+
+    @DeleteMapping("/{id}/dispute")
+    @PreAuthorize(APPROVERS)
+    @Operation(summary = "İtiraz işaretini kaldır")
+    public ApiResponse<InvoiceDetailDto> resolveDispute(@PathVariable Long id) {
+        return ApiResponse.ok(lifecycle.dispute(id, null));
     }
 
     @PostMapping("/{id}/cancel")

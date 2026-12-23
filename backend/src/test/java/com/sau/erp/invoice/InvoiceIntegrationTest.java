@@ -4,7 +4,9 @@ import com.jayway.jsonpath.JsonPath;
 import com.sau.erp.support.IntegrationTestBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -32,6 +34,9 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
     private static final RequestPostProcessor MUHASEBE = user("inv-muhasebe", "MUHASEBE");
     private static final RequestPostProcessor DEPO = user("inv-depo", "DEPO");
     private static final AtomicInteger SEQ = new AtomicInteger();
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private long adetId;
     private long kdv20Id;
@@ -362,5 +367,38 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.withholdingTotal").value(100.0))
                 .andExpect(jsonPath("$.data.payableAmount").value(1100.0));
+    }
+
+    /** BR-26: limit üstü faturayı hazırlayan onaylayamaz; başka bir yetkili onaylar. */
+    @Test
+    void limit_ustu_faturayi_hazirlayan_onaylayamaz() throws Exception {
+        long c = customer("INV-BR26", "7123450014");
+        Map<String, Object> body = new HashMap<>();
+        body.put("partyId", c);
+        body.put("issueDate", "2061-03-01");
+        body.put("warehouseId", warehouse);
+        body.put("lines", List.of(Map.of("productId", product, "quantity", 1, "unitPrice", 60000)));
+        long inv = id(post("/api/v1/invoices", body, MUHASEBE).andExpect(status().isCreated()));
+
+        action(inv, "approve").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.message", containsString("BR-26")));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/v1/invoices/" + inv + "/approve").with(user("inv-yonetici", "YONETICI")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("APPROVED"));
+    }
+
+    /** BR-17: e-Arşiv iptal süresi alıcıya iletildiği günden işler. */
+    @Test
+    void earsiv_iptal_suresi_dolunca_iptal_edilemez() throws Exception {
+        long c = customer("INV-BR17", "7123450022");
+        long inv = draft(c, "2062-03-01", 1, null);
+        action(inv, "approve").andExpect(jsonPath("$.data.documentKind").value("E_ARCHIVE"));
+        action(inv, "send").andExpect(jsonPath("$.data.status").value("SENT"));
+        jdbc.update("update invoice_status_history set changed_at = changed_at - interval '9 days' where invoice_id = ?", inv);
+
+        action(inv, "cancel").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.message", containsString("BR-17")));
+        jdbc.update("update invoice_status_history set changed_at = changed_at + interval '2 days' where invoice_id = ?", inv);
+        action(inv, "cancel").andExpect(status().isOk());
     }
 }

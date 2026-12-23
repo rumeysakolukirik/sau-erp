@@ -6,6 +6,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.inbox.domain.CheckOutcome;
 import com.sau.erp.inbox.domain.InboxDocument;
 import com.sau.erp.inbox.domain.InboxDocumentLine;
@@ -58,12 +59,13 @@ public class InboxService {
     private final AppUserRepository userRepository;
     private final InvoiceRepository invoiceRepository;
     private final ApprovalWorkflow workflow;
+    private final ParameterService parameters;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InboxService(InboxDocumentRepository repository, InboxCheckService checkService, PartyService partyService,
                         ProductService productService, AttachmentService attachmentService,
                         AppUserRepository userRepository, InvoiceRepository invoiceRepository,
-                        ApprovalWorkflow workflow,
+                        ApprovalWorkflow workflow, ParameterService parameters,
             com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.checkService = checkService;
@@ -73,6 +75,7 @@ public class InboxService {
         this.userRepository = userRepository;
         this.invoiceRepository = invoiceRepository;
         this.workflow = workflow;
+        this.parameters = parameters;
         this.metrics = metrics;
     }
 
@@ -123,7 +126,7 @@ public class InboxService {
 
     /**
      * Entegratörden gelen e-Fatura (UBL-TR XML). Gerçekte entegratör çağırır; sahte entegratörle
-     * bu uç noktaya XML gönderilerek simüle edilir. Ticari faturada yanıt süresi alındığı günden 8 gündür.
+     * bu uç noktaya XML gönderilerek simüle edilir. Ticari faturada yanıt süresi alındığı günden başlar (parametre, varsayılan 8 gün).
      */
     @Transactional
     public InboxDetailDto receiveEInvoice(String xml) {
@@ -175,7 +178,8 @@ public class InboxService {
 
     private InboxDetailDto receive(InboxDocument d) {
         if (d.isCommercial()) {
-            d.setResponseDeadline(LocalDate.now(TR).plusDays(8));
+            d.setResponseDeadline(LocalDate.now(TR).plusDays(
+                    parameters.getInt(ParameterService.COMMERCIAL_RESPONSE_DAYS, 8)));
         }
         partyService.findByTaxId(d.getSenderTaxId()).ifPresent(p -> d.setPartyId(p.getId()));
         d.getLines().forEach(l -> productService.findActiveByCodeOrBarcode(l.getSellerItemCode())
@@ -296,6 +300,7 @@ public class InboxService {
                 d.getCurrencyCode(), d.getExchangeRate(), d.getTaxExclusiveAmount(), d.getVatTotal(),
                 d.getPayableAmount(), d.getRawXml() != null, d.getAttachmentId(), attachmentName,
                 d.getResponseDeadline(), daysLeft(d, LocalDate.now(TR)), d.getResponseSentAt(), d.getRejectReason(),
+                d.getObjectionMethod(), d.getObjectionReference(), d.getObjectionDate(),
                 d.getAssignedTo(), users.get(d.getAssignedTo()), amountTry.compareTo(limit) > 0, limit,
                 d.getApprovalRequestedAt(), d.getDecidedAt(), users.get(d.getDecidedBy()),
                 d.getPurchaseInvoiceId(), purchaseNo, d.getVersion(),

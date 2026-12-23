@@ -4,13 +4,26 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
-/** app_parameter tablosundaki sistem parametrelerini okur (ör. stock.allowNegative). */
+/**
+ * Sistem parametrelerini okur (ör. stock.allowNegative). Değerler geçerlilik tarihiyle tutulur (PRM-02);
+ * tarih verilmezse bugünkü değer, verilirse o gün geçerli olan değer döner (BR-23).
+ */
 @Service
 public class ParameterService {
 
     public static final String STOCK_ALLOW_NEGATIVE = "stock.allowNegative";
+    public static final String COMMERCIAL_RESPONSE_DAYS = "inbox.commercialResponseDays";
+    public static final String E_ARCHIVE_CANCEL_DAYS = "invoice.eArchiveCancelDays";
+    public static final String SELF_APPROVAL_LIMIT = "invoice.selfApprovalLimitTry";
+    public static final String MAX_DAYS_AFTER_DESPATCH = "invoice.maxDaysAfterDespatch";
+    public static final String UNINVOICED_DESPATCH_DAYS = "desk.uninvoicedDespatchDays";
+    public static final String REMINDER_DUE_DAYS = "reminder.dueDays";
+
+    private static final ZoneId TR = ZoneId.of("Europe/Istanbul");
 
     private final JdbcTemplate jdbc;
 
@@ -19,7 +32,15 @@ public class ParameterService {
     }
 
     public String get(String key, String defaultValue) {
-        List<String> values = jdbc.queryForList("select value from app_parameter where key = ?", String.class, key);
+        return get(key, defaultValue, LocalDate.now(TR));
+    }
+
+    /** Parametrenin verilen gündeki değeri. */
+    public String get(String key, String defaultValue, LocalDate asOf) {
+        List<String> values = jdbc.queryForList("""
+                select value from app_parameter_history where parameter_key = ? and valid_from <= ?
+                order by valid_from desc, id desc limit 1
+                """, String.class, key, asOf);
         return values.isEmpty() ? defaultValue : values.get(0);
     }
 
@@ -30,5 +51,9 @@ public class ParameterService {
     public BigDecimal getDecimal(String key, BigDecimal defaultValue) {
         String v = get(key, null);
         return v == null ? defaultValue : new BigDecimal(v);
+    }
+
+    public int getInt(String key, int defaultValue) {
+        return Integer.parseInt(get(key, String.valueOf(defaultValue)));
     }
 }

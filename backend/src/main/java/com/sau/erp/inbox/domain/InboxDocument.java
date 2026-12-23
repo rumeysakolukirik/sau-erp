@@ -100,6 +100,16 @@ public class InboxDocument {
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "objection_method", length = 20)
+    private ObjectionMethod objectionMethod;
+
+    @Column(name = "objection_reference", length = 100)
+    private String objectionReference;
+
+    @Column(name = "objection_date")
+    private LocalDate objectionDate;
+
     @Column(name = "assigned_to")
     private Long assignedTo;
 
@@ -218,6 +228,18 @@ public class InboxDocument {
         changeStatus(result);
     }
 
+    /** Temel e-Fatura: ret, KEP/noter/taahhütlü mektupla yapılan itirazın bilgisiyle kaydedilir (BR-25). */
+    public void recordObjection(ObjectionMethod method, String reference, LocalDate date) {
+        this.objectionMethod = method;
+        this.objectionReference = reference;
+        this.objectionDate = date;
+    }
+
+    /** Temel e-Fatura: alıcı sistem üzerinden ret yanıtı veremez. */
+    public boolean isBasicEInvoice() {
+        return source == InboxSource.E_INVOICE && "TEMELFATURA".equals(profile);
+    }
+
     public void markResponseSent() {
         this.responseSentAt = Instant.now();
     }
@@ -254,6 +276,9 @@ public class InboxDocument {
     public LocalDate getResponseDeadline() { return responseDeadline; }
     public Instant getResponseSentAt() { return responseSentAt; }
     public String getRejectReason() { return rejectReason; }
+    public ObjectionMethod getObjectionMethod() { return objectionMethod; }
+    public String getObjectionReference() { return objectionReference; }
+    public LocalDate getObjectionDate() { return objectionDate; }
     public Long getAssignedTo() { return assignedTo; }
     public Long getPurchaseInvoiceId() { return purchaseInvoiceId; }
     public Instant getDecidedAt() { return decidedAt; }

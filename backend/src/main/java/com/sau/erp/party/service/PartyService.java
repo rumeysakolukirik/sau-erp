@@ -91,7 +91,10 @@ public class PartyService {
 
     public PartyDetailDto get(Long id) {
         Party party = find(id);
-        return PartyDetailDto.from(party, balanceOf(party));
+        // BR-28: depo rolü bakiye ve risk bilgisini göremez; alanlar yanıta hiç yazılmaz
+        boolean financeVisible = currentUser.hasRole(Roles.YONETICI) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.SATIS);
+        return PartyDetailDto.from(party, financeVisible ? balanceOf(party) : null);
     }
 
     public StatementDto statement(Long id, LocalDate from, LocalDate to) {

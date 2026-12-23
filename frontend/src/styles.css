@@ -209,3 +209,38 @@ a.kpi:hover { border-color: #b9c9ea; transform: translateY(-1px); transition: tr
 .virtual-scroll tbody tr { height: 36px; }
 .virtual-scroll tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
 .virtual-note { font-size: .8rem; color: var(--muted); margin: .4rem 0 0; }
+
+/* Sprint 12: Bugün Masası, e-posta, parametreler */
+.dash-body, .card + .info, .card + .alert { margin-top: 1rem; }
+.grid > .card + .card, .dash-grid > .card + .card { margin-top: 0; }
+.work-items { list-style: none; margin: 0; padding: 0; }
+.work-items a { display: flex; align-items: center; gap: .85rem; padding: .6rem .2rem; border-bottom: 1px solid var(--border);
+  color: var(--text); text-decoration: none; }
+.work-items li:last-child a { border-bottom: none; }
+.work-items a:hover b { color: var(--accent); }
+.work-items .kpi-icon { width: 36px; height: 36px; }
+.work-text { flex: 1; min-width: 0; }
+.work-text b, .work-text small, .work-side b, .work-side small { display: block; }
+.work-text b { font-size: .92rem; }
+.work-text small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.work-side { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .92rem; }
+.work-side small { color: var(--muted); }
+.work-side small.debt { color: var(--danger); }
+.work-side small.warn-text { color: var(--warn); }
+.em-draft { background: var(--warn-soft); color: var(--warn); }
+.em-pending, .em-sending { background: var(--accent-soft); color: var(--accent); }
+.em-sent { background: var(--success-soft); color: #1a6b34; }
+.em-failed { background: var(--danger-bg); color: var(--danger); }
+.em-cancelled { background: #eee; color: var(--muted); }
+.mail-body { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: #fafbfd; border: 1px solid var(--border);
+  border-radius: 8px; padding: 1rem; margin: 0; }
+.panel-actions { margin-top: 1rem; }
+.link-button.left { text-align: left; }
+.field.full { grid-column: 1 / -1; }
+.parameters td:nth-child(2) { width: 30%; }
+.parameters td:last-child { width: 150px; }
+.actions.end { justify-content: flex-end; }
+.detail-row td { background: #fafbfd; }
+.card.narrow { max-width: 640px; }
+.stack { display: flex; flex-direction: column; gap: .9rem; }
+.stack p { margin: 0; }

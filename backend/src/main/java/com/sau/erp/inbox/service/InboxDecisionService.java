@@ -1,6 +1,7 @@
 package com.sau.erp.inbox.service;
 
 import com.sau.erp.audit.AuditService;
+import com.sau.erp.common.api.ApiError.FieldViolation;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.security.Roles;
@@ -13,6 +14,7 @@ import com.sau.erp.inbox.domain.InboxDocumentLine;
 import com.sau.erp.inbox.domain.InboxStatus;
 import com.sau.erp.inbox.dto.InboxDetailDto;
 import com.sau.erp.inbox.dto.RegisterRequest;
+import com.sau.erp.inbox.dto.RejectRequest;
 import com.sau.erp.inbox.repository.InboxDocumentRepository;
 import com.sau.erp.inbox.workflow.ApprovalWorkflow;
 import com.sau.erp.invoice.domain.DocumentKind;
@@ -23,6 +25,7 @@ import com.sau.erp.invoice.domain.InvoiceProfile;
 import com.sau.erp.invoice.domain.InvoiceType;
 import com.sau.erp.invoice.integrator.IntegratorClient;
 import com.sau.erp.invoice.repository.InvoiceRepository;
+import com.sau.erp.mail.NotificationService;
 import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.domain.TransactionSource;
 import com.sau.erp.party.service.PartyService;
@@ -67,6 +70,7 @@ public class InboxDecisionService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
+    private final NotificationService notifications;
 
     public InboxDecisionService(InboxDocumentRepository repository, InboxService inboxService,
                                 ApprovalWorkflow workflow, IntegratorClient integrator, PartyService partyService,
@@ -74,7 +78,7 @@ public class InboxDecisionService {
                                 StockService stockService, InvoiceRepository invoiceRepository,
                                 UnitOfMeasureRepository unitRepository, CurrentUserService currentUser,
                                 AuditService audit,
-            com.sau.erp.common.metrics.BusinessMetrics metrics) {
+            com.sau.erp.common.metrics.BusinessMetrics metrics, NotificationService notifications) {
         this.repository = repository;
         this.inboxService = inboxService;
         this.workflow = workflow;
@@ -88,6 +92,7 @@ public class InboxDecisionService {
         this.currentUser = currentUser;
         this.audit = audit;
         this.metrics = metrics;
+        this.notifications = notifications;
     }
 
     public InboxDetailDto accept(Long id) {
@@ -108,6 +113,7 @@ public class InboxDecisionService {
             d.requestApproval(userId);
             metrics.inboxDecided("pending_approval");
             audit.record("INBOX", id, "APPROVAL_REQUESTED", null, Map.of("amountTry", amountTry), userId);
+            notifications.approvalRequested(d, amountTry);
             log.info("Gelen fatura yönetici onayına gönderildi: id={} tutar={} TL", id, amountTry);
             return inboxService.toDetail(d);
         }
@@ -116,6 +122,7 @@ public class InboxDecisionService {
             respond(d, true, null);
         }
         d.decide(InboxStatus.ACCEPTED, null, userId);
+        notifications.approvalDecided(d, userId);
         metrics.inboxDecided("accepted");
         audit.record("INBOX", id, "ACCEPT", null, Map.of("amountTry", amountTry, "commercialResponse",
                 d.isCommercial() && !expired), userId);
@@ -123,17 +130,21 @@ public class InboxDecisionService {
         return inboxService.toDetail(d);
     }
 
-    public InboxDetailDto reject(Long id, String reason) {
+    public InboxDetailDto reject(Long id, RejectRequest req) {
+        String reason = req.reason().trim();
         InboxDocument d = inboxService.find(id);
         workflow.checkReject(d, currentUser.hasRole(Roles.YONETICI));
         if (d.isCommercial()) {
             if (isExpired(d)) {
-                throw new BusinessException("Ticari faturanın 8 günlük yanıt süresi doldu; fatura kabul edilmiş sayılır (BR-11)");
+                throw new BusinessException("Ticari faturanın yanıt süresi doldu; fatura kabul edilmiş sayılır (BR-11)");
             }
             respond(d, false, reason);
+        } else if (d.isBasicEInvoice()) {
+            recordObjection(d, req);
         }
         Long userId = currentUser.currentUserId();
-        d.decide(InboxStatus.REJECTED, reason.trim(), userId);
+        d.decide(InboxStatus.REJECTED, reason, userId);
+        notifications.approvalDecided(d, userId);
         metrics.inboxDecided("rejected");
         audit.record("INBOX", id, "REJECT", null, Map.of("reason", reason), userId);
         log.info("Gelen fatura reddedildi: id={} gerekçe={}", id, reason);
@@ -217,14 +228,34 @@ public class InboxDecisionService {
     public int autoAcceptExpired(LocalDate today) {
         List<InboxDocument> expired = repository.findExpiredCommercial(today);
         for (InboxDocument d : expired) {
+            String before = d.getStatus().name();
             d.decide(InboxStatus.ACCEPTED, null, null);
-            audit.record("INBOX", d.getId(), "AUTO_ACCEPT", Map.of("status", d.getStatus().name()),
-                    Map.of("reason", "8 günlük yanıt süresi doldu (BR-11)"), null);
+            notifications.approvalDecided(d, null);
+            audit.record("INBOX", d.getId(), "AUTO_ACCEPT", Map.of("status", before),
+                    Map.of("reason", "Yanıt süresi doldu (BR-11)"), null);
         }
         if (!expired.isEmpty()) {
             log.info("Süresi dolan {} ticari gelen fatura kabul edilmiş sayıldı", expired.size());
         }
         return expired.size();
+    }
+
+    private static void recordObjection(InboxDocument d, RejectRequest req) {
+        List<FieldViolation> errors = new ArrayList<>();
+        if (req.objectionMethod() == null) {
+            errors.add(new FieldViolation("objectionMethod",
+                    "Temel e-Fatura sistemden reddedilemez; itirazın yapıldığı yolu seçin (BR-25)"));
+        }
+        if (req.objectionReference() == null || req.objectionReference().isBlank()) {
+            errors.add(new FieldViolation("objectionReference", "KEP, noter veya gönderi numarası zorunludur"));
+        }
+        if (req.objectionDate() == null || req.objectionDate().isAfter(LocalDate.now(InboxService.TR))) {
+            errors.add(new FieldViolation("objectionDate", "İtiraz tarihi girilmeli ve ileri bir tarih olmamalıdır"));
+        }
+        if (!errors.isEmpty()) {
+            throw new ValidationFailedException(errors);
+        }
+        d.recordObjection(req.objectionMethod(), req.objectionReference().trim(), req.objectionDate());
     }
 
     private void respond(InboxDocument d, boolean accepted, String reason) {

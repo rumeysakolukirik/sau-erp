@@ -31,6 +31,9 @@ import ProductListPage from './pages/stock/ProductListPage.jsx';
 import StockOperationsPage from './pages/stock/StockOperationsPage.jsx';
 import StockStatusPage from './pages/stock/StockStatusPage.jsx';
 import WarehousesPage from './pages/stock/WarehousesPage.jsx';
+import EmailsPage from './pages/system/EmailsPage.jsx';
+import NotificationsPage from './pages/system/NotificationsPage.jsx';
+import ParametersPage from './pages/system/ParametersPage.jsx';
 
 export default function App() {
   return (
@@ -69,6 +72,9 @@ export default function App() {
         <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
         <Route path="raporlar" element={<ReportsPage />} />
         <Route path="veri-gecisi" element={<MigrationPage />} />
+        <Route path="e-postalar" element={<EmailsPage />} />
+        <Route path="bildirimler" element={<NotificationsPage />} />
+        <Route path="parametreler" element={<ParametersPage />} />
         <Route path="tanimlar" element={<DefinitionsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

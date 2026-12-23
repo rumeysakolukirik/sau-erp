@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import EmailHistory from '../../components/EmailHistory.jsx';
+import SendEmailForm from '../../components/SendEmailForm.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
@@ -138,11 +140,13 @@ export default function InvoiceDetailPage() {
   const [message, setMessage] = useState(null);
   const [ubl, setUbl] = useState(null);
   const [showReturn, setShowReturn] = useState(false);
+  const [mailTo, setMailTo] = useState(null);   // null: form kapalı
   const invoice = useApi(() => api.get(`/invoices/${id}`), [id, reload]);
   const inv = invoice.data;
 
   const drafter = hasRole('SATIS') || hasRole('MUHASEBE');
   const approver = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const valid = inv && !['DRAFT', 'CANCELLED', 'REJECTED'].includes(inv.status);
 
   const run = async (path, { confirmText, body } = {}) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -168,6 +172,25 @@ export default function InvoiceDetailPage() {
   const reject = () => {
     const reason = window.prompt('Ret gerekçesi');
     if (reason) run('receiver-response', { body: { accepted: false, reason } });
+  };
+
+  const dispute = () => {
+    const note = window.prompt('Müşterinin itirazı (bu faturaya vade hatırlatması gönderilmez)');
+    if (note && note.trim()) run('dispute', { body: { note } });
+  };
+
+  const resolveDispute = async () => {
+    try {
+      await api.delete(`/invoices/${id}/dispute`);
+      setReload((r) => r + 1);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  const openMailForm = async () => {
+    const party = await api.get(`/parties/${inv.partyId}`).catch(() => null);
+    setMailTo(party?.email ?? '');
   };
 
   const showUbl = async () => {
@@ -228,6 +251,21 @@ export default function InvoiceDetailPage() {
                   </button>
                 </>
               )}
+              {inv.invoiceNo && (
+                <button type="button" onClick={() => api.openBlob(`/invoices/${id}/pdf`).catch((e) => setMessage(e.message))}>
+                  PDF
+                </button>
+              )}
+              {valid && (
+                <button type="button" onClick={openMailForm}>
+                  E-posta gönder
+                </button>
+              )}
+              {valid && inv.invoiceType !== 'IADE' && approver && (
+                <button type="button" onClick={inv.disputedAt ? resolveDispute : dispute}>
+                  {inv.disputedAt ? 'İtirazı kaldır' : 'İtirazlı işaretle'}
+                </button>
+              )}
               {inv.ettn && (
                 <button type="button" onClick={showUbl}>
                   UBL XML
@@ -246,6 +284,15 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          {inv.disputedAt && <div className="alert">İtirazlı fatura: {inv.disputeNote}. Vade hatırlatması gönderilmez.</div>}
+          {mailTo !== null && (
+            <SendEmailForm title="Faturayı PDF ekiyle gönder" defaultTo={mailTo} onClose={() => setMailTo(null)}
+              onSend={async (body) => {
+                await api.post(`/invoices/${id}/email`, body);
+                setMailTo(null);
+                setReload((r) => r + 1);
+              }} />
+          )}
           {showReturn && <ReturnForm invoice={inv} onDone={() => setShowReturn(false)} />}
 
           <div className="grid">
@@ -387,6 +434,8 @@ export default function InvoiceDetailPage() {
               </ul>
             </section>
           </div>
+
+          {inv.invoiceNo && <EmailHistory path={`/invoices/${id}/emails`} reloadKey={reload} />}
 
           {ubl && (
             <section className="card">

@@ -86,6 +86,9 @@ test('ekran turu', async ({ page }) => {
   });
   await shot('22-veri-gecisi', '/veri-gecisi', 'Veri geçişi');
   await shot('23-tanimlar', '/tanimlar', 'Tanımlar');
+  await shot('24-parametre-merkezi', '/parametreler', 'Parametre Merkezi');
+  await shot('25-e-postalar', '/e-postalar', 'E-postalar');
+  await shot('26-bildirim-ayarlari', '/bildirimler', 'Bildirim ayarlarım');
 });
 
 test.afterAll(() => {

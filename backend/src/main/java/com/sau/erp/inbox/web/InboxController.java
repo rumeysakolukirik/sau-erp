@@ -146,9 +146,9 @@ public class InboxController {
 
     @PostMapping("/{id}/reject")
     @PreAuthorize(DECIDERS)
-    @Operation(summary = "Ret (gerekçe zorunlu; ticari faturada ret yanıtı gönderilir)")
+    @Operation(summary = "Ret (gerekçe zorunlu; ticaride ret yanıtı gönderilir, temelde itiraz bilgisi istenir)")
     public ApiResponse<InboxDetailDto> reject(@PathVariable Long id, @Valid @RequestBody RejectRequest request) {
-        return ApiResponse.ok(decisions.reject(id, request.reason()));
+        return ApiResponse.ok(decisions.reject(id, request));
     }
 
     @PostMapping("/{id}/register")

@@ -1,3 +1,7 @@
+erp:
+  mail:
+    scheduler-enabled: false       # Testler gönderimi kendisi başlatır (EmailDispatcher.dispatchDue)
+    app-url: http://erp.test
 logging:
   level:
     com.sau.erp: DEBUG
