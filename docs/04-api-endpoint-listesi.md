@@ -459,7 +459,7 @@ POST /api/v1/migration/PARTY?dryRun=true   (file=cari.csv)
 | GET | `/parameters?asOf=` | YON, MUH | Parametreler; `asOf` verilirse o günkü değerler (PRM-01, BR-23) |
 | GET | `/parameters/{key}/history` | YON, MUH | Değişiklik geçmişi (PRM-02) |
 | PUT | `/parameters/{key}` | YON | `{value, validFrom?, note?}`; tür ve aralık denetlenir, geçmiş tarih verilemez |
-| GET | `/work-items` | Tümü | Role göre iş listesi; sıra: yasal süre, TL etkisi, bekleme süresi (BGN-01). Depoya tutar verilmez |
+| GET | `/work-items` | Tümü | Role göre iş listesi; sıra: yasal süre, TL etkisi, bekleme süresi (BGN-01). `dueDate` ekrandaki son tarihtir: yasal süre, yoksa vade veya yanıt süresi. Depoya tutar verilmez |
 | GET | `/invoices/{id}/pdf` | MUH, SAT, YON | Fatura PDF görüntüsü (FKS-12) |
 | GET | `/parties/{id}/statement/pdf?from=&to=` | MUH, SAT, YON | Ekstre PDF'i |
 | POST | `/invoices/{id}/email` | MUH, SAT, YON | `{to, note?}`; faturayı PDF ekiyle sıraya alır, `202` (EPS-01) |

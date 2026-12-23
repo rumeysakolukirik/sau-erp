@@ -117,7 +117,7 @@ public class WorkItemService {
     }
 
     private List<WorkItem> inbox(String filter, String title, LocalDate today) {
-        return jdbc.query("select d.id, d.sender_title, d.invoice_no, d.response_deadline, "
+        return jdbc.query("select d.id, d.sender_title, d.invoice_no, d.response_deadline, d.due_date, "
                         + "d.payable_amount * coalesce(d.exchange_rate, 1) as amount, "
                         + "(d.received_at at time zone 'Europe/Istanbul')::date as since from inbox_document d "
                         + "where " + filter + " order by d.response_deadline nulls last, amount desc limit " + PER_TYPE,
@@ -127,7 +127,8 @@ public class WorkItemService {
                             rs.getString("sender_title") + " · " + rs.getString("invoice_no")
                                     + (deadline == null ? "" : " · son yanıt günü " + TrFormat.date(deadline)),
                             deadline, rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today),
-                            "/gelen-kutusu/" + rs.getLong("id"));
+                            "/gelen-kutusu/" + rs.getLong("id"))
+                            .due(deadline != null ? deadline : rs.getObject("due_date", LocalDate.class));
                 });
     }
 
@@ -190,7 +191,8 @@ public class WorkItemService {
                         + "from cheque c join party p on p.id = c.party_id "
                         + "where c.status in ('PORTFOLIO','IN_BANK','ISSUED') and c.due_date <= ? order by c.due_date limit " + PER_TYPE,
                 (rs, n) -> new WorkItem("CHEQUE", "Çek veya senet vadesi yaklaşıyor ya da geçti", rs.getString("name"), null,
-                        rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today), "/finans/cekler"),
+                        rs.getBigDecimal("amount"), since(rs.getObject("since", LocalDate.class), today), "/finans/cekler")
+                        .due(rs.getObject("since", LocalDate.class)),
                 today.plusDays(CHEQUE_DAYS));
     }
 
@@ -231,13 +233,14 @@ public class WorkItemService {
      */
     private List<WorkItem> radarFindings(Set<String> roles, LocalDate today) {
         String[] assigned = roles.toArray(String[]::new);
-        List<WorkItem> items = new ArrayList<>(jdbc.query("select id, rule_code, detail, amount_try, "
+        List<WorkItem> items = new ArrayList<>(jdbc.query("select id, rule_code, detail, amount_try, due_date, "
                         + "(first_seen_at at time zone 'Europe/Istanbul')::date as since from radar_finding "
                         + "where status in ('OPEN','IN_REVIEW') and not minor and rule_code in ('KR-02','KR-03','KR-04','KR-07','KR-11') "
                         + "and assigned_role = any(?) order by amount_try desc limit " + PER_TYPE,
                 (rs, n) -> new WorkItem("RADAR", "Radar: " + RadarRule.ofCode(rs.getString("rule_code")).title(),
                         rs.getString("detail"), null, rs.getBigDecimal("amount_try"),
-                        since(rs.getObject("since", LocalDate.class), today), "/radar?bulgu=" + rs.getLong("id")),
+                        since(rs.getObject("since", LocalDate.class), today), "/radar?bulgu=" + rs.getLong("id"))
+                        .due(rs.getObject("due_date", LocalDate.class)),
                 (Object) assigned));
         if (today.getDayOfWeek() == DayOfWeek.MONDAY) {
             items.addAll(jdbc.query("select count(*) as cnt, sum(amount_try) as amount from radar_finding "
@@ -274,7 +277,10 @@ public class WorkItemService {
 
     /** @param side işi yapacak taraf: "from" gönderen, "to" alan şube */
     private List<WorkItem> transfers(String filter, String side, String title, LocalDate today, Set<Long> warehouses) {
-        return jdbc.query("select t.id, case when t.status = 'PROPOSED' then t.saved_try end as saved_try, f.name as from_name, w.name as to_name, "
+        int hours = parameters.getInt(ParameterService.TRANSFER_APPROVAL_HOURS, 24);
+        return jdbc.query("select t.id, case when t.status = 'PROPOSED' and t.escalated_at is null "
+                        + "then ((t.created_at + make_interval(hours => ?)) at time zone 'Europe/Istanbul')::date end as answer_by, "
+                        + "case when t.status = 'PROPOSED' then t.saved_try end as saved_try, f.name as from_name, w.name as to_name, "
                         + "(coalesce(t.received_at, t.shipped_at, t.decided_at, t.created_at) at time zone 'Europe/Istanbul')::date as since, "
                         + "(select string_agg(p.name || ' ' || trim_scale(l.quantity) || ' ' || lower(u.name), ', ' order by l.line_no) "
                         + " from branch_transfer_line l join product p on p.id = l.product_id join unit u on u.id = p.unit_id "
@@ -283,8 +289,9 @@ public class WorkItemService {
                         + "where " + filter + " and (? or t." + side + "_warehouse_id = any(?)) order by t.id limit " + PER_TYPE,
                 (rs, n) -> new WorkItem("TRANSFER", title, "Gönderen " + rs.getString("from_name") + ", alan "
                         + rs.getString("to_name") + " · " + rs.getString("goods"), null, rs.getBigDecimal("saved_try"),
-                        since(rs.getObject("since", LocalDate.class), today), "/stok/transferler/" + rs.getLong("id")),
-                warehouses == null, array(warehouses));
+                        since(rs.getObject("since", LocalDate.class), today), "/stok/transferler/" + rs.getLong("id"))
+                        .due(rs.getObject("answer_by", LocalDate.class)),
+                hours, warehouses == null, array(warehouses));
     }
 
     private static Long[] array(Set<Long> ids) {
