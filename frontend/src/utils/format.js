@@ -4,6 +4,7 @@ export const formatMoney = (value) => (value === null || value === undefined ? '
 
 export const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('tr-TR') : '—');
 
+export const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo' };
 export const PARTY_ROLES = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi', BOTH: 'Müşteri + Tedarikçi' };
 export const LEGAL_TYPES = { CORPORATE: 'Tüzel kişi', INDIVIDUAL: 'Gerçek kişi' };
 export const TXN_SOURCES = {
@@ -110,6 +111,7 @@ export const CHEQUE_STATUSES = {
 export const EMAIL_KINDS = {
   APPROVAL_REQUEST: 'Onay isteği',
   APPROVAL_RESULT: 'Onay sonucu',
+  DEADLINE: 'Yanıt süresi uyarısı',
   DAILY_SUMMARY: 'Günlük özet',
   INVOICE: 'Fatura',
   STATEMENT: 'Cari ekstre',

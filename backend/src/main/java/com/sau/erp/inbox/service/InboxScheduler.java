@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Günlük görev: 8 günlük yanıt süresi dolan ticari faturalar (gelen ve giden) kabul edilmiş sayılır (BR-11). */
+/** Günlük görevler: süresi dolan ticari faturalar kabul edilmiş sayılır (BR-11), süresi yaklaşanlar hatırlatılır (AKS-01). */
 @Component
 public class InboxScheduler {
 
@@ -28,5 +28,16 @@ public class InboxScheduler {
         int incoming = inbox.autoAcceptExpired(LocalDate.now(InboxService.TR));
         int outgoing = invoices.autoAcceptExpiredSales(Instant.now());
         log.info("Otomatik kabul görevi: gelen={} giden={}", incoming, outgoing);
+    }
+
+    @Scheduled(cron = "${erp.scheduler.inbox-reminder-cron:0 10 8 * * *}", zone = "Europe/Istanbul")
+    public void remindDeadlines() {
+        for (Long id : inbox.findDueSoon(LocalDate.now(InboxService.TR))) {
+            try {
+                inbox.remindDeadline(id);
+            } catch (RuntimeException e) {
+                log.error("Yanıt süresi hatırlatması yapılamadı: gelen fatura id={}", id, e);
+            }
+        }
     }
 }

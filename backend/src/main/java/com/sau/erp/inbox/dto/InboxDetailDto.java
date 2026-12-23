@@ -1,5 +1,6 @@
 package com.sau.erp.inbox.dto;
 
+import com.sau.erp.common.workflow.ProcessStepDto;
 import com.sau.erp.inbox.domain.CheckCode;
 import com.sau.erp.inbox.domain.CheckOutcome;
 import com.sau.erp.inbox.domain.InboxSource;
@@ -23,7 +24,7 @@ public record InboxDetailDto(
         Long assignedTo, String assignedToName, boolean approvalRequired, BigDecimal approvalLimit,
         Instant approvalRequestedAt, Instant decidedAt, String decidedByName,
         Long purchaseInvoiceId, String purchaseInvoiceNo, Integer version,
-        List<Line> lines, List<Check> checks) {
+        List<Line> lines, List<Check> checks, List<ProcessStepDto> steps) {
 
     public record Line(Long id, int lineNo, String description, String sellerItemCode, BigDecimal quantity,
                        String unitCode, BigDecimal unitPrice, BigDecimal lineAmount, BigDecimal vatRate,

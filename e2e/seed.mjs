@@ -110,12 +110,14 @@ export async function seed() {
   const suppliers = readFileSync(new URL('../demo-data/01-cari-kartlar.csv', import.meta.url), 'utf8').split(/\r?\n/)
     .map((l) => l.split(';')).filter((c) => c[0] === 'T-001' || c[0] === 'T-002');
   for (const [i, s] of suppliers.entries()) {
-    await call(`Gelen fatura ${s[0]}`, 'POST', '/inbox', {
+    const doc = await call(`Gelen fatura ${s[0]}`, 'POST', '/inbox', {
       source: 'PAPER', senderTaxId: s[6], senderTitle: s[3], invoiceNo: `GLN2027${String(i + 1).padStart(9, '0')}`,
       issueDate: daysAgo(2 + i), dueDate: daysAgo(-28), lines: [
         { description: i === 0 ? 'A4 Fotokopi Kağıdı 80 gr' : 'Nakliye hizmeti', quantity: i === 0 ? 400 : 1, unitPrice: i === 0 ? 95.5 : 64000, vatRate: 20 },
       ],
     });
+    // 76.800 TL limitin üstünde: belge yönetici onayında bekler
+    if (i === 1 && doc) await call('Yönetici onayına gönderme', 'POST', `/inbox/${doc.id}/accept`);
   }
   // Kaçak Radarı örnekleri: sessiz zam, benzer mükerrer, faturasız irsaliye, zararına satış, boşta tahsilat
   const u3 = await product('U-003');

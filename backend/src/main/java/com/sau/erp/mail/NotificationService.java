@@ -111,6 +111,31 @@ public class NotificationService {
                 address(requester), result + ": " + d.getSenderTitle() + " " + d.getInvoiceNo(), body, deciderId));
     }
 
+    /** Yanıt süresi yaklaşan faturayı bekleten role haber verir; belge birine atanmışsa inceleme adımında yalnızca ona. */
+    public void deadlineNear(InboxDocument d) {
+        boolean manager = d.getStatus() == InboxStatus.PENDING_APPROVAL;
+        EmailTemplate body = new EmailTemplate()
+                .title("Yanıt süresi dolmak üzere")
+                .paragraph("Bu faturaya " + TrFormat.date(d.getResponseDeadline())
+                        + " gününe kadar karar verilmezse fatura kabul edilmiş sayılır.")
+                .facts("Gönderen", d.getSenderTitle(),
+                        "Fatura no", d.getInvoiceNo(),
+                        "Tutar", TrFormat.money(d.getPayableAmount(), d.getCurrencyCode()),
+                        "Bekleyen adım", manager ? "Yönetici onayı" : "Muhasebe incelemesi")
+                .button("Faturayı aç", properties.link("/gelen-kutusu/" + d.getId()));
+        List<AppUser> waiting = recipients(manager ? Roles.YONETICI : Roles.MUHASEBE);
+        if (!manager && waiting.stream().anyMatch(u -> u.getId().equals(d.getAssignedTo()))) {
+            waiting = waiting.stream().filter(u -> u.getId().equals(d.getAssignedTo())).toList();
+        }
+        for (AppUser u : waiting) {
+            if (u.isNotifyApprovals()) {
+                outbox.add(OutgoingEmail.notification(EmailKind.DEADLINE,
+                        "inbox-deadline:" + d.getId() + ":" + d.getStatus() + ":" + u.getId(), address(u),
+                        "Son yanıt günü " + TrFormat.date(d.getResponseDeadline()) + ": " + d.getSenderTitle(), body, null));
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ günlük özet
 
     /** Aboneliği açık her kullanıcıya rolüne göre ilk işleri gönderir. Aynı gün ikinci kez çalışsa da tekrar göndermez. */

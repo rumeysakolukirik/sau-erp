@@ -187,6 +187,7 @@ public class InboxService {
         InboxDocument saved = repository.save(d);
         recheck(saved);
         saved.changeStatus(InboxStatus.IN_REVIEW);
+        workflow.start(saved);
         metrics.inboxReceived(saved.getSource().name());
         log.info("Gelen kutusu: id={} kaynak={} gönderen={} no={} tutar={} {} senaryo={}", saved.getId(),
                 saved.getSource(), saved.getSenderTaxId(), saved.getInvoiceNo(), saved.getPayableAmount(),
@@ -309,7 +310,7 @@ public class InboxService {
                         l.getVatRate(), l.getVatAmount(), l.getMatchedProductId(),
                         productCodes.get(l.getMatchedProductId()))).toList(),
                 d.getChecks().stream().map(c -> new InboxDetailDto.Check(c.getCheckCode(), c.getResult(), c.getMessage()))
-                        .toList());
+                        .toList(), workflow.steps(d));
     }
 
     private Map<Long, String> userNames() {

@@ -55,7 +55,7 @@ flowchart LR
 | Web | React 18, React Router 6, Vite, Context API | S1 | ✅ iskelet |
 | Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
 | Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ✅ |
-| İş akışı | Durum makinesi (`ApprovalWorkflow`; jBPM'e geçilebilir) | S6 | ✅ |
+| İş akışı | jBPM 10.2 (Apache KIE), backend içinde | S14 | ✅ |
 | Loglama | Log4j2 (ECS JSON) → Kafka → Data Prepper → OpenSearch | S8 | ✅ |
 | İzleme | Micrometer Tracing (OpenTelemetry) + OTLP metrik → OTel Collector → Data Prepper → OpenSearch | S8 | ✅ |
 | Mobil | React Native (Expo SDK 58), React Navigation 7 | S10 | ✅ |
@@ -311,23 +311,35 @@ Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics
 
 **Doğrulama:** CI'daki *Gözlemlenebilirlik* işi tüm sistemi bu katmanla ayağa kaldırır, bilinen bir trace id ile API çağrısı yapar ve aynı trace id'nin hem log (Kafka yolu) hem span (OTel yolu) olarak OpenSearch'e ulaştığını, metriklerin yazıldığını doğrular (`infra/ci/verify-observability.sh`).
 
-## 7. İş Akışı (S6)
+## 7. İş Akışı (jBPM, S14)
 
-İlk süreç: **Gelen fatura onayı** (İş Analiz §6.2). Akış `ApprovalWorkflow` arayüzü arkasındadır; şu an **uygulama içi durum makinesi** (`StateMachineApprovalWorkflow`) ile çalışır.
+İlk süreç **gelen fatura onayıdır** (AKS-01). Akış koda değil şemaya yazılıdır: `backend/src/main/resources/bpmn/gelen-fatura-onayi.bpmn`. Süreci **jBPM 10.2** (Apache KIE) yürütür. Ayrı sunucu veya container gerekmez; motor backend uygulamasının içinde çalışır.
 
-```mermaid
-stateDiagram-v2
-    [*] --> IN_REVIEW: belge alındı, kontroller çalıştı
-    IN_REVIEW --> ACCEPTED: kabul (tutar ≤ limit veya yönetici)
-    IN_REVIEW --> PENDING_APPROVAL: kabul (tutar > limit, muhasebe)
-    PENDING_APPROVAL --> ACCEPTED: yönetici kabul
-    IN_REVIEW --> REJECTED: ret (gerekçe)
-    PENDING_APPROVAL --> REJECTED: yönetici ret
-    IN_REVIEW --> ACCEPTED: 8 gün doldu (ticari, otomatik)
-    ACCEPTED --> REGISTERED: alış faturasına aktarım
-```
+![Gelen fatura onayı](img/gelen-fatura-onayi.png)
 
-**jBPM kararı:** Spec jBPM'i isteğe bağlı bırakıyor ("yönetilebilir"). jBPM 7.x `javax` tabanlıdır ve Spring Boot 3 (`jakarta`) ile birlikte çalışmaz; yerini alan Apache KIE ayrı bir çalışma ortamı ister. Projede tek ve basit bir onay süreci olduğundan, ek container ve bağımlılık yükü yerine durum makinesi seçildi. jBPM'e geçmek için `ApprovalWorkflow`'un süreç motorunu çağıran bir uygulaması yazılır, `inbox_document.process_instance_id` süreç örneğini tutar; servisler ve API değişmez.
+| Parça | Görevi |
+|---|---|
+| `gelen-fatura-onayi.bpmn` | Adımlar, limit ayrımı, hatırlatma. BPMN 2.0'dır, bpmn.io gibi araçlarda açılır |
+| `kogito-maven-plugin` | Derlemede şemayı Java koduna çevirir; hatalı şema derlemeyi durdurur |
+| `ApprovalWorkflow` | Servislerin bildiği arayüz. jBPM sınıfları bu arayüzün arkasında kalır |
+| `JbpmApprovalWorkflow` | Yetkiyi denetler, bekleyen adımı tamamlar. Sıradaki adımı şema seçer |
+| `ProcessStepRecorder` | Her adımın kişisini ve zamanını `process_step` tablosuna yazar (AKS-03) |
+| `InboxDeadlineReminder` | Şemadaki "Hatırlatma" adımı; e-postayı kuyruğa koyar |
+| `JbpmConfig` | jBPM'i Spring'e tanıtır |
+
+**Bir kabul nasıl ilerler?** `POST /inbox/{id}/accept` → `InboxDecisionService.accept` kontrolleri yeniden çalıştırır → `JbpmApprovalWorkflow.onAccept` BR-13 yetkisini denetler, `inceleme` görevini `karar=KABUL` ve `onayGerekli` ile tamamlar → şemadaki ayrım belgeyi yönetici onayına veya aktarıma götürür → belgenin durumu, sürecin durduğu adımdan belirlenir.
+
+**Yeniden başlatma:** süreç durumu bellekte değil `process_instances` tablosundadır. Uygulama kapanıp açılınca süreç kaldığı adımdan sürer (`InboxProcessIntegrationTest`).
+
+**Hata olursa:** süreç kaydı, belge, denetim kaydı ve e-posta kuyruğu aynı transaction'dadır. Örneğin entegratör yanıtı kabul etmezse hepsi birlikte geri alınır; belge ile süreç ayrı düşmez.
+
+**Hatırlatma:** `InboxScheduler` her sabah 08:10'da yanıt süresine `inbox.dueSoonDays` (varsayılan 2) gün veya daha az kalan belgelerin sürecine `sureYaklasti` sinyali gönderir. E-posta, belge hangi adımda bekliyorsa o role gider; aynı adım için bir kez gönderilir. Saat jBPM zamanlayıcısında değil günlük görevdedir, çünkü motorun varsayılan zamanlayıcısı bellektedir ve uygulama kapanınca kaybolur.
+
+**Güvenlik:** jBPM her süreç için REST uçları da üretir. Bunlar `JbpmConfig`'te kapalıdır; açık kalsalardı süreç, rol ve limit denetimi atlanarak ilerletilebilirdi.
+
+**jBPM kararı:** S6'da akış, uygulama içi durum makinesiyle yazılmıştı; o sırada jBPM 7'nin Spring Boot 3 ile çalışmadığı ve yerini alanın ayrı ortam istediği varsayılmıştı. jBPM 10 Spring Boot 3 üzerinde ve uygulamanın içinde çalıştığı için akış jBPM'e taşındı. Bedeli: uygulama paketi yaklaşık 100 MB'tan 134 MB'a çıktı ve veritabanına motorun dört tablosu eklendi.
+
+**Eski belgeler:** jBPM'den önce alınmış açık belge, üzerinde ilk işlem yapıldığında (veya hatırlatma gününde) bulunduğu adımdan sürece alınır; geçmiş kişi ve zaman belgedeki kayıttan taşınır.
 
 **Zamanlanmış görev:** `InboxScheduler` her gece 02:15'te (Europe/Istanbul) 8 günlük yanıt süresi dolmuş ticari faturaları — gelen ve giden — kabul edilmiş sayar (BR-11). Aynı işlem `POST /api/v1/inbox/auto-accept-expired` ile elle de çalıştırılabilir.
 
@@ -342,7 +354,6 @@ stateDiagram-v2
 | `frontend` | `./frontend` (Node build → nginx) | 3000 | `/api` → backend proxy |
 | `keycloak`, `openldap` | — | 8180, 389 | S2 |
 | `kafka`, `opensearch`, `opensearch-dashboards`, `data-prepper`, `otel-collector`, `opensearch-init` | resmi imajlar | 29092, 9200, 5601, 4317/4318 | `docker-compose.observability.yml` ile eklenir |
-| `jbpm` | — | — | S6, profil `workflow` |
 
 Çalıştırma:
 

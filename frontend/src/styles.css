@@ -154,6 +154,13 @@ tfoot th { border-top: 2px solid var(--border); }
 .check-pass .check-icon { background: #e7f3ea; color: #1a6b34; }
 .check-warn .check-icon { background: #fff4d6; color: #8a5a00; }
 .check-fail .check-icon { background: var(--danger-bg); color: var(--danger); }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.steps li { display: flex; gap: .6rem; align-items: flex-start; }
+@media (max-width: 800px) { .steps { grid-auto-flow: row; } }
+.step-done .check-icon { background: #e7f3ea; color: #1a6b34; }
+.step-rejected .check-icon { background: var(--danger-bg); color: var(--danger); }
+.step-waiting .check-icon { background: var(--accent); color: #fff; }
+.step-waiting .muted { color: var(--text); }
 .xml-input { width: 100%; margin-top: .75rem; font-family: ui-monospace, monospace; font-size: .8rem; }
 
 /* Sprint 9: pano ve raporlar */

@@ -64,10 +64,10 @@ test('ekran turu', async ({ page }) => {
   if (invoice) await shot('11-fatura-detay', `/faturalar/${invoice}`, 'Fatura detayı (e-Fatura/e-Arşiv, durum)');
   await shot('12-fatura-yeni', '/faturalar/yeni', 'Yeni satış faturası');
   await shot('13-gelen-faturalar', '/gelen-kutusu', 'Gelen faturalar (fatura kabul)');
-  const inboxLink = page.locator('a[href^="/gelen-kutusu/"]').filter({ hasText: /GLN/ }).first();
+  const inboxLink = page.locator('a[href^="/gelen-kutusu/"]').filter({ hasText: 'GLN2027000000002' }).first();
   if (await inboxLink.count()) {
     const href = await inboxLink.getAttribute('href');
-    await shot('14-gelen-fatura-detay', href, 'Gelen fatura: kontroller ve karar');
+    await shot('14-gelen-fatura-detay', href, 'Gelen fatura: onay adımları, kontroller ve karar');
   }
   await shot('15-tahsilat-odeme', '/finans/fisler', 'Tahsilat / ödeme fişleri');
   await shot('16-kasa-banka', '/finans/hesaplar', 'Kasa ve banka');

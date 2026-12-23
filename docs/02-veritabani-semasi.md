@@ -316,7 +316,7 @@ erDiagram
         date response_deadline
         varchar reject_reason
         bigint assigned_to FK
-        bigint process_instance_id "jBPM"
+        varchar process_instance_id "jBPM süreç kimliği (UUID)"
         bigint purchase_invoice_id FK
     }
     INBOX_DOCUMENT_LINE {

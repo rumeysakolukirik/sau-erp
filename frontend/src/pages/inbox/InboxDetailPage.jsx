@@ -9,6 +9,7 @@ import { useApi } from '../../hooks/useApi.js';
 import {
   CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
+import { approvalSteps } from './approvalSteps.js';
 import RejectForm from './RejectForm.jsx';
 
 const ICON = { PASS: '✓', WARN: '!', FAIL: '✗' };
@@ -27,6 +28,7 @@ export default function InboxDetailPage() {
   const manager = hasRole('YONETICI');
   const users = useApi(() => (clerk || manager ? api.get('/users') : Promise.resolve([])), [clerk, manager]);
   const d = doc.data;
+  const steps = d ? approvalSteps(d) : [];
   const open = d && ['NEW', 'IN_REVIEW', 'PENDING_APPROVAL'].includes(d.status);
 
   const run = async (path, body, confirmText) => {
@@ -105,6 +107,24 @@ export default function InboxDetailPage() {
               Onay limiti ({formatMoney(d.approvalLimit)} TL) aşıldığı için yönetici onayı bekleniyor
               {d.approvalRequestedAt && ` · ${new Date(d.approvalRequestedAt).toLocaleString('tr-TR')}`}.
             </div>
+          )}
+
+          {steps.length > 0 && (
+            <section className="card">
+              <h2>Onay adımları</h2>
+              <ol className="steps">
+                {steps.map((s, i) => (
+                  <li key={s.key} className={`step-${s.state}`} aria-current={s.state === 'waiting' ? 'step' : undefined}>
+                    <span className="check-icon">{{ done: '✓', rejected: '✗', waiting: i + 1 }[s.state]}</span>
+                    <div>
+                      <b>{s.name}</b>
+                      <div className="muted">{s.text}</div>
+                      {s.at && <small className="muted">{new Date(s.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</small>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
 
           <div className="grid">

@@ -11,7 +11,7 @@ Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşi
 | Mobil | React Native (Expo SDK 58) — [mobile/README.md](mobile/README.md) |
 | Veritabanı | PostgreSQL 16 |
 | Kimlik | Keycloak + OpenLDAP (SSO, 2FA, rol bazlı yetki) |
-| İş akışı | jBPM |
+| İş akışı | jBPM 10.2 (BPMN) |
 | Loglama | Log4j2 → Kafka → OpenSearch |
 | İzleme | OpenTelemetry → OpenSearch |
 | Çalıştırma | Docker Compose |
@@ -110,3 +110,4 @@ docker-compose.yml
 | S11 — Ekstralar: Kubernetes (kind), k6 yük testi, liste sanallaştırma, CI/CD dokümanı ([docs/05](docs/05-devops-ci-cd.md)) | ✅ |
 | S12 — Gerçek e-posta, Parametre Merkezi, Bugün Masası, PDF belgeler | ✅ |
 | S13 — Ağırlıklı ortalama maliyet, kârlılık raporu, Kaçak Radarı | ✅ |
+| S14 — Gelen fatura onayı jBPM süreciyle, onay adımları ekranı | ✅ |
