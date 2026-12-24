@@ -251,14 +251,14 @@ public class MigrationService {
     }
 
     private List<Rec> read(MigrationEntity entity, byte[] content) {
-        List<List<String>> rows = CsvReader.parse(content);
+        List<CsvReader.Line> rows = CsvReader.lines(content);
         if (rows.size() < 2) {
             throw ValidationFailedException.of("file", "Dosyada başlık satırı ve en az bir veri satırı olmalıdır");
         }
         if (rows.size() - 1 > MAX_ROWS) {
             throw ValidationFailedException.of("file", "Bir dosyada en fazla " + MAX_ROWS + " satır aktarılabilir");
         }
-        List<String> header = rows.get(0).stream().map(CsvValues::header).toList();
+        List<String> header = rows.get(0).cells().stream().map(CsvValues::header).toList();
         List<String> missing = entity.requiredColumns().stream().filter(c -> !header.contains(c)).toList();
         if (!missing.isEmpty()) {
             throw ValidationFailedException.of("file", "Eksik sütun(lar): " + String.join(", ", missing)
@@ -266,13 +266,13 @@ public class MigrationService {
         }
         List<Rec> records = new ArrayList<>();
         for (int i = 1; i < rows.size(); i++) {
-            List<String> cells = rows.get(i);
+            List<String> cells = rows.get(i).cells();
             Map<String, String> values = new HashMap<>();
             for (int c = 0; c < header.size() && c < cells.size(); c++) {
                 values.put(header.get(c), cells.get(c));
             }
             String raw = String.join(";", cells);
-            records.add(new Rec(i + 1, values, raw.length() > 1000 ? raw.substring(0, 1000) : raw));
+            records.add(new Rec(rows.get(i).no(), values, raw.length() > 1000 ? raw.substring(0, 1000) : raw));
         }
         return records;
     }
@@ -397,6 +397,9 @@ public class MigrationService {
 
     private void prepareProducts(List<Rec> records, Prepared p, Set<String> currencies) {
         Set<String> existingCodes = new HashSet<>(jdbc.queryForList("select code from product", String.class));
+        Set<String> existingBarcodes = new HashSet<>(jdbc.queryForList(
+                "select barcode from product where barcode is not null", String.class));
+        Set<String> fileBarcodes = new HashSet<>();
         Map<String, Long> units = new HashMap<>();
         jdbc.query("select id, code from unit", rs -> {
             units.put(CsvValues.key(rs.getString("code")), rs.getLong("id"));
@@ -416,6 +419,9 @@ public class MigrationService {
             if (r.get("ad") == null) p.error(r, "ad", "Ürün adı zorunludur");
             maxLen(p, r, "ad", 250);
             maxLen(p, r, "barkod", 50);
+            String barcode = r.get("barkod");
+            if (barcode != null && existingBarcodes.contains(barcode)) p.error(r, "barkod", "Bu barkod başka bir üründe kayıtlı");
+            else if (barcode != null && !fileBarcodes.add(barcode)) p.error(r, "barkod", "Barkod dosyada birden fazla kez geçiyor");
             String type = switch (r.get("tur") == null ? "" : CsvValues.key(r.get("tur"))) {
                 case "MAL", "GOODS" -> "GOODS";
                 case "HIZMET", "SERVICE" -> "SERVICE";
@@ -443,7 +449,7 @@ public class MigrationService {
             }
             if (p.errors.size() == before) {
                 boolean trackStock = track != null ? track : "GOODS".equals(type);
-                p.items.add(new ProductRow(code, r.get("ad"), type, unitId, vatId, r.get("barkod"), purchase, sales,
+                p.items.add(new ProductRow(code, r.get("ad"), type, unitId, vatId, barcode, purchase, sales,
                         currency, trackStock, min, expiryKind));
             }
         }

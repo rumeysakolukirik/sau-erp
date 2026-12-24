@@ -22,6 +22,19 @@ class CsvValuesTest {
     }
 
     @Test
+    void binlik_mi_ondalik_mi_belli_olmayan_sayi_tahmin_edilmez() {
+        assertThatThrownBy(() -> CsvValues.decimal("1.500")).hasMessageContaining("1500").hasMessageContaining("virgülle");
+        assertThatThrownBy(() -> CsvValues.decimal("-12.750")).hasMessageContaining("binlik mi");
+        assertThatThrownBy(() -> CsvValues.decimal("1.234.567")).hasMessageContaining("1234567");
+        assertThatThrownBy(() -> CsvValues.decimal("1,234.56")).hasMessageContaining("Sayı okunamadı");
+        // Tek anlamlı yazımlar okunmaya devam eder
+        assertThat(CsvValues.decimal("1.500,00")).isEqualByComparingTo("1500");
+        assertThat(CsvValues.decimal("0.125")).isEqualByComparingTo("0.125");
+        assertThat(CsvValues.decimal("95.5")).isEqualByComparingTo("95.5");
+        assertThat(CsvValues.decimal("1500.250")).isEqualByComparingTo("1500.25");
+    }
+
+    @Test
     void tarih_bicimleri() {
         assertThat(CsvValues.date("31.12.2026")).isEqualTo(LocalDate.of(2026, 12, 31));
         assertThat(CsvValues.date("1.2.2027")).isEqualTo(LocalDate.of(2027, 2, 1));

@@ -157,12 +157,16 @@ public class ReportService {
         String balances = "select sum(debit_try - credit_try) as b from party_transaction group by party_id";
         BigDecimal receivables = dec("select coalesce(sum(b), 0) from (" + balances + ") x where b > 0");
         BigDecimal payables = dec("select coalesce(-sum(b), 0) from (" + balances + ") x where b < 0");
-        // Vadesi geçmiş: açık satış faturaları + vadesi geçmiş açılış borçları; toplam açık alacağı aşamaz.
-        BigDecimal overdueInvoices = dec("select coalesce(sum(" + open + "), 0) from invoice i where i.direction = 'SALES' "
-                + "and i.invoice_type <> 'IADE' and i.status in " + POSTED + " and i.due_date < ?", today);
-        BigDecimal overdueOpenings = dec("select coalesce(sum(debit_try), 0) from party_transaction "
-                + "where source_type = 'OPENING' and debit_try > 0 and due_date < ?", today);
-        BigDecimal overdue = overdueInvoices.add(overdueOpenings).min(receivables);
+        // Vadesi geçmiş: açık satış faturaları + vadesi geçmiş açılış borçları. Üst sınır her carinin kendi bakiyesidir:
+        // toplam alacakla sınırlamak, borcunu ödemiş carinin açılışını başkasının alacağı yüzünden gecikmiş gösteriyordu.
+        BigDecimal overdue = dec("select coalesce(sum(least(o.amount, b.balance)), 0) from ("
+                + "select party_id, sum(amount) as amount from ("
+                + "select i.party_id, " + open + " as amount from invoice i where i.direction = 'SALES' "
+                + "and i.invoice_type <> 'IADE' and i.status in " + POSTED + " and i.due_date < ? "
+                + "union all select party_id, debit_try from party_transaction "
+                + "where source_type = 'OPENING' and debit_try > 0 and due_date < ?) x group by party_id) o "
+                + "join (select party_id, sum(debit_try - credit_try) as balance from party_transaction group by party_id) b "
+                + "on b.party_id = o.party_id where b.balance > 0", today, today);
         BigDecimal cash = dec("""
                 select coalesce(sum(m.amount_in - m.amount_out), 0) from treasury_movement m
                 join treasury_account a on a.id = m.treasury_account_id where a.currency_code = 'TRY'
