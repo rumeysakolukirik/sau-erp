@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
+import { formatAmount, formatDate, formatMoney, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 
 export default function PaymentDetailPage() {
@@ -38,9 +38,15 @@ export default function PaymentDetailPage() {
             <h1>
               {PAYMENT_DIRECTIONS[p.direction]} {p.paymentNo}{' '}
               {p.status === 'CANCELLED' && <span className="badge muted-badge">İptal</span>}
+              {p.advance && <span className="badge">Avans</span>}
             </h1>
             <div className="actions">
               <Link className="button" to="/finans/fisler">‹ Liste</Link>
+              {canEdit && p.status === 'POSTED' && p.direction === 'COLLECTION' && (p.advance || Number(p.unallocatedAmount) > 0) && (
+                <button type="button" onClick={() => act(() => api.put(`/payments/${id}/advance?value=${!p.advance}`))}>
+                  {p.advance ? 'Avans işaretini kaldır' : 'Avans olarak işaretle'}
+                </button>
+              )}
               {canEdit && p.status === 'POSTED' && (
                 <button type="button" onClick={() => {
                   const reason = window.prompt('İptal gerekçesi');
@@ -59,7 +65,7 @@ export default function PaymentDetailPage() {
               <dt>Tarih / yöntem</dt>
               <dd>{formatDate(p.paymentDate)} · {PAYMENT_METHODS[p.method]}</dd>
               <dt>Tutar</dt>
-              <dd><b>{formatMoney(p.amount)} {p.currencyCode}</b></dd>
+              <dd><b>{formatAmount(p.amount, p.currencyCode)}</b></dd>
               {p.accountCode && (<><dt>Hesap</dt><dd><Link to={`/finans/hesaplar/${p.accountId}`}>{p.accountCode}</Link></dd></>)}
               {p.chequeId && (<><dt>Çek/senet</dt><dd><Link to="/finans/cekler">{p.chequeSerialNo}</Link></dd></>)}
               <dt>Kapanan / kalan</dt>

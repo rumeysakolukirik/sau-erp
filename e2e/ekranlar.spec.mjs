@@ -5,6 +5,7 @@
  */
 import { test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { seedMarket } from './market.mjs';
 import { log, seed } from './seed.mjs';
 
 const OUT = new URL('./ekranlar/', import.meta.url).pathname;
@@ -13,6 +14,7 @@ const report = [];
 
 test('ekran turu', async ({ page }) => {
   const data = await seed();
+  const market = await seedMarket();
   const api = (p) => `${process.env.API_URL ?? 'http://localhost:8080/api/v1'}${p}`;
   void api;
 
@@ -64,10 +66,10 @@ test('ekran turu', async ({ page }) => {
   if (invoice) await shot('11-fatura-detay', `/faturalar/${invoice}`, 'Fatura detayı (e-Fatura/e-Arşiv, durum)');
   await shot('12-fatura-yeni', '/faturalar/yeni', 'Yeni satış faturası');
   await shot('13-gelen-faturalar', '/gelen-kutusu', 'Gelen faturalar (fatura kabul)');
-  const inboxLink = page.locator('a[href^="/gelen-kutusu/"]').filter({ hasText: /GLN/ }).first();
+  const inboxLink = page.locator('a[href^="/gelen-kutusu/"]').filter({ hasText: 'GLN2027000000002' }).first();
   if (await inboxLink.count()) {
     const href = await inboxLink.getAttribute('href');
-    await shot('14-gelen-fatura-detay', href, 'Gelen fatura: kontroller ve karar');
+    await shot('14-gelen-fatura-detay', href, 'Gelen fatura: onay adımları, kontroller ve karar');
   }
   await shot('15-tahsilat-odeme', '/finans/fisler', 'Tahsilat / ödeme fişleri');
   await shot('16-kasa-banka', '/finans/hesaplar', 'Kasa ve banka');
@@ -86,6 +88,46 @@ test('ekran turu', async ({ page }) => {
   });
   await shot('22-veri-gecisi', '/veri-gecisi', 'Veri geçişi');
   await shot('23-tanimlar', '/tanimlar', 'Tanımlar');
+  await shot('24-parametre-merkezi', '/parametreler', 'Parametre Merkezi');
+  await shot('25-e-postalar', '/e-postalar', 'E-postalar');
+  await shot('26-bildirim-ayarlari', '/bildirimler', 'Bildirim ayarlarım');
+  await shot('27-kacak-radari', '/radar', 'Kaçak Radarı', async () => {
+    await page.getByRole('button', { name: 'Sessiz zam' }).first().click();
+    await page.getByText('Önerilen adım').waitFor();
+  });
+  await shot('28-raporlar-karlilik', '/raporlar', 'Raporlar: kârlılık', async () => {
+    await page.getByRole('button', { name: 'Kârlılık' }).click();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(400);
+  });
+  if (data.cheap) await shot('29-maliyet-alti-uyarisi', `/faturalar/${data.cheap.id}`, 'Fatura detayı: maliyet altı satış uyarısı');
+
+  // Market zinciri senaryosu
+  await shot('30-partiler-ve-skt', '/stok/partiler', 'Partiler ve son kullanma tarihleri');
+  await shot('31-transferler', '/stok/transferler', 'Şubeler arası transferler');
+  if (market.proposal) await shot('32-transfer-onerisi', `/stok/transferler/${market.proposal.id}`, 'Transfer önerisi: hesap ve onay adımları');
+  if (market.milk) await shot('33-transfer-eksik-teslim', `/stok/transferler/${market.milk.id}`, 'Transfer: eksik teslim');
+  await shot('34-gun-sonu-satisi', '/stok/gun-sonu', 'Gün sonu satışı');
+  await shot('35-radar-elde-kalacak-mal', '/radar', 'Kaçak Radarı: tarihi geçecek mal', async () => {
+    await page.getByRole('button', { name: 'Tarihi yaklaşan stok' }).first().click();
+    await page.getByText('Önerilen adım').waitFor();
+  });
+  await shot('36-fatura-klavyeyle', '/faturalar/yeni', 'Yeni fatura: iki kalem yalnızca klavyeyle', async () => {
+    const key = (k) => page.keyboard.press(k);
+    await page.keyboard.type('B-101');
+    await key('Enter'); // sonuç gelmeden basılır: barkod okuyucu gibi
+    await page.locator('.selected').waitFor();
+    await page.getByRole('button', { name: '+ Kalem' }).focus();
+    await key('Tab');
+    for (const [code, quantity, count] of [['G-001', '6', 2], ['G-004', '3', 3]]) {
+      await page.keyboard.type(code);
+      await key('Enter');
+      await page.locator('.selected').nth(count - 1).waitFor();
+      await page.keyboard.type(quantity);
+      await key('Enter');
+    }
+    await page.getByLabel(/^Ürün 3/).waitFor();
+  });
 });
 
 test.afterAll(() => {

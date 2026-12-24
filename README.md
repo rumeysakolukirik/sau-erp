@@ -1,31 +1,50 @@
-# ERP — Web Tabanlı Ticari Yönetim Uygulaması
+# SAÜ ERP
 
-Sakarya Üniversitesi 2026-2027 dönem projesi. Fatura kesme (e-Fatura / e-Arşiv), fatura kabul, cari takip, stok ve finans yönetimi.
+[![CI](https://github.com/rumeysakolukirik/sau-erp/actions/workflows/ci.yml/badge.svg)](https://github.com/rumeysakolukirik/sau-erp/actions/workflows/ci.yml)
 
-## Teknoloji Yığını
+**Yalnızca kaydetmez: kaçağı bulur, kanıtını gösterir, çözümünü hazırlar.**
 
-| Katman | Teknoloji |
+Fatura, cari, stok ve finans işlerini yöneten web ve mobil ERP uygulaması. Sakarya Üniversitesi 2026-2027 dönem projesi.
+
+> **In English:** An ERP for invoicing (Turkish e-Invoice / e-Archive), accounts, inventory and finance that also looks for money leaks, such as stock that will expire before it sells, and proposes a fix. Spring Boot, React, React Native, PostgreSQL, Keycloak, jBPM.
+
+## Bir örnek: 75 koli yoğurt
+
+Örnek firma, bir merkez deposu ve beş şubesi olan bir market zinciri.
+
+1. Serdivan şubesinde 120 koli yoğurt var. Günde 5 koli satılıyor, son güne 9 gün kaldı. **75 koli elde kalacak: 11.250 TL kayıp.**
+2. Kaçak Radarı bunu tarih geçmeden bulur ve hesabını gösterir.
+3. Sistem, aynı yoğurdu günde 10 koli satan Adapazarı şubesine 70 koli göndermeyi önerir.
+4. Bölge müdürü onaylar, mal sevk edilir, iki şubenin stoğu güncellenir. **10.500 TL'lik mal kurtulur.**
+
+![Transfer önerisi: 70 kolinin hesabı ve onay düğmesi](docs/img/ekranlar/transfer-onerisi.png)
+
+## Ekranlar
+
+| Bugün Masası: sıradaki işler | Kaçak Radarı: kayıp ve kanıtı |
 |---|---|
-| Backend | Java 21, Spring Boot 3, Spring Data JPA, Flyway, Log4j2 |
-| Web | React (Vite), React Router |
-| Mobil | React Native (Expo SDK 58) — [mobile/README.md](mobile/README.md) |
-| Veritabanı | PostgreSQL 16 |
-| Kimlik | Keycloak + OpenLDAP (SSO, 2FA, rol bazlı yetki) |
-| İş akışı | jBPM |
-| Loglama | Log4j2 → Kafka → OpenSearch |
-| İzleme | OpenTelemetry → OpenSearch |
-| Çalıştırma | Docker Compose |
+| ![Bugün Masası](docs/img/ekranlar/bugun-masasi.png) | ![Kaçak Radarı](docs/img/ekranlar/kacak-radari.png) |
 
-## Dokümanlar
+**Bayi markete kesilen fatura**
 
-| Doküman | Açıklama |
-|---|---|
-| [Yol Haritası](docs/00-yol-haritasi.md) | Sprint planı, önceliklendirme, riskler |
-| [İş Analiz Dokümanı](docs/01-is-analiz-dokumani.md) | Roller, gereksinimler, süreçler, iş kuralları, raporlar |
-| [Veritabanı Şeması](docs/02-veritabani-semasi.md) | ER diyagramları, tasarım ilkeleri, kısıtlar |
-| [Teknik Analiz Dokümanı](docs/03-teknik-analiz-dokumani.md) | Mimari, katmanlar, API standartları, güvenlik, loglama, test, CI/CD |
-| [DevOps: CI/CD, Kubernetes, Performans](docs/05-devops-ci-cd.md) | CI hattı, CD tasarımı, Kubernetes manifestleri, k6 yük testi |
-| [API Endpoint Listesi](docs/04-api-endpoint-listesi.md) | Uç noktalar, parametreler, örnek yanıtlar |
+![Bayi faturası](docs/img/ekranlar/bayi-faturasi.png)
+
+Ekranlardaki firmalar ve tutarlar örnektir.
+
+## Neler çalışıyor?
+
+- **Fatura kesme:** e-Fatura ve e-Arşiv, PDF, müşteriye e-posta. Gönderim, gerçek entegratör yerine deneme entegratörüyle yapılır.
+- **Fatura kabul:** elle, dosyayla veya e-postayla gelen fatura; otomatik kontroller ve jBPM ile adım adım onay.
+- **Cari ve finans:** ekstre, risk limiti, tahsilat, ödeme, kasa, banka, çek ve senet, yaşlandırma.
+- **Stok:** irsaliye, ağırlıklı ortalama maliyet, parti ve son kullanma tarihi, şubeler arası transfer.
+- **Kaçak Radarı:** faturası kesilmeyen irsaliye, sessiz zam, zararına satış ve tarihi yaklaşan stok dahil dokuz kural.
+- **Yönetim:** Bugün Masası, Parametre Merkezi, raporlar, CSV ile veri geçişi.
+- **Mobil:** cari, stok, barkod okutma, tahsilat ve fatura onayı.
+- **Güvenlik:** tek oturum, iki adımlı doğrulama, role göre yetki.
+
+## Sırada ne var?
+
+Bunlar planlandı, henüz kodda yok: merkezden fiyat değişikliği, teklif ve sipariş, "Neden bu rakam?" izi, ürün geri çağırma, yapay zekâ asistanı.
 
 ## Çalıştırma
 
@@ -35,64 +54,55 @@ Gereken: Docker Desktop.
 docker compose up -d --build
 ```
 
-| Adres | Ne |
+Web uygulaması http://localhost:3000 adresinde açılır. En hızlı deneme için `satis` kullanıcısı ve `Sifre123!` şifresiyle girin; bu kullanıcılar yalnızca geliştirme içindir. İlk kurulumda veritabanı boştur, örnek veriler için bkz. [demo-data](demo-data/README.md).
+
+Diğer kullanıcılar, Gmail ayarı ve log izleme: [Kurulum ve Ayarlar](docs/06-kurulum.md).
+
+## Teknoloji
+
+| Katman | Teknoloji |
 |---|---|
-| http://localhost:3000 | Web uygulaması (Keycloak girişine yönlendirir) |
-| http://localhost:8080/swagger-ui | API belgesi |
-| http://localhost:8080/actuator/health | Sağlık kontrolü |
-| http://localhost:8180 | Keycloak yönetim konsolu (`admin` / `admin`) |
+| Backend | Java 21, Spring Boot 3.5, Spring Data JPA, Flyway |
+| İş akışı | jBPM 10.2 (BPMN) |
+| Web | React 18, Vite |
+| Mobil | React Native, Expo SDK 58 ([mobile](mobile/README.md)) |
+| Veritabanı | PostgreSQL 16 |
+| Kimlik | Keycloak, OpenLDAP |
+| Log ve izleme | Log4j2, Kafka, OpenTelemetry, OpenSearch |
+| Test | JUnit 5, Testcontainers, Vitest, Playwright, k6 |
+| Çalıştırma | Docker Compose, Kubernetes, GitHub Actions |
 
-### Deneme kullanıcıları (yalnızca geliştirme)
-
-Kullanıcılar OpenLDAP'ta (`infra/openldap/ldif/01-erp.ldif`), roller LDAP gruplarından gelir. Hepsinin şifresi `Sifre123!`.
-
-| Kullanıcı | Rol | 2FA |
-|---|---|---|
-| `yonetici` | YONETICI | Zorunlu — ilk girişte Google/Microsoft Authenticator ile QR kodu okutulur |
-| `muhasebe` | MUHASEBE | Zorunlu |
-| `satis` | SATIS | Yok |
-| `depo` | DEPO | Yok |
-
-> Apple Silicon (M1/M2/M3) Mac'lerde OpenLDAP imajı yalnızca amd64 olduğu için emülasyonla çalışır; ilk açılış birkaç dakika sürebilir.
-
-### Gözlemlenebilirlik (loglar, trace'ler, metrikler → OpenSearch)
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+```mermaid
+flowchart LR
+    WEB[React web] --> API[Spring Boot API + jBPM]
+    MOB[React Native] --> API
+    WEB -. giriş .-> KC[Keycloak]
+    MOB -. giriş .-> KC
+    KC --> LDAP[(OpenLDAP)]
+    API --> DB[(PostgreSQL)]
+    API --> ENT[Deneme e-Fatura entegratörü]
+    API -- loglar --> KAFKA[Kafka] --> OS[(OpenSearch)]
+    API -- izler --> OTEL[OpenTelemetry] --> OS
 ```
 
-| Adres | Ne |
+## Belgeler
+
+| Belge | İçerik |
 |---|---|
-| http://localhost:5601 | OpenSearch Dashboards — Discover (`erp-logs-*`, `erp-metrics-*`), Observability → Trace analytics |
+| [Yol Haritası](docs/00-yol-haritasi.md) | Sprint planı ve durumu |
+| [İş Analizi](docs/01-is-analiz-dokumani.md) | Roller, gereksinimler, iş kuralları (ilk sürüm) |
+| [Veritabanı Şeması](docs/02-veritabani-semasi.md) | Tablolar, ilişkiler, kısıtlar |
+| [Teknik Analiz](docs/03-teknik-analiz-dokumani.md) | Mimari, güvenlik, süreçler, test |
+| [API Listesi](docs/04-api-endpoint-listesi.md) | Uç noktalar ve örnek yanıtlar |
+| [DevOps](docs/05-devops-ci-cd.md) | CI, Kubernetes, yük testi |
+| [Kurulum ve Ayarlar](docs/06-kurulum.md) | Kullanıcılar, e-posta, log izleme |
 
-Her API yanıtındaki `X-Trace-Id` (arayüzde hata mesajındaki "İz no") ile Dashboards'ta o isteğin logları ve trace'i bulunur.
-
-Docker'sız geliştirme ve testler için bkz. [Teknik Analiz §11](docs/03-teknik-analiz-dokumani.md#11-geliştirme-ortamı).
-
-## Proje Yapısı
+## Klasörler
 
 ```
-backend/    Spring Boot API (Java 21, Maven)
-frontend/   React (Vite)
-mobile/     React Native (Expo)
-docs/       Analiz dokümanları
-docker-compose.yml
-.github/workflows/ci.yml
+backend/     Spring Boot API             k8s/         Kubernetes dosyaları
+frontend/    React web uygulaması        e2e/         Playwright ekran turu
+mobile/      React Native uygulaması     perf/        k6 yük testleri
+infra/       Keycloak, LDAP, izleme      demo-data/   Örnek veriler
+docs/        Analiz ve tasarım belgeleri
 ```
-
-## Durum
-
-| Sprint | Durum |
-|---|---|
-| S0 — Analiz ve tasarım | ✅ |
-| S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
-| S2 — Keycloak, 2FA, roller | ✅ |
-| S3 — Cari kartlar, hareketler, ekstre | ✅ |
-| S4 — Stok ve irsaliye | ✅ |
-| S5 — Satış faturası, e-Fatura/e-Arşiv | ✅ |
-| S6 — Fatura kabul (gelen kutusu, onay akışı) | ✅ |
-| S7 — Finans (kasa, banka, tahsilat, ödeme, çek/senet, kapama, mutabakat) | ✅ |
-| S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
-| S9 — Raporlar, yönetici panosu, mali müşavir paketi, veri geçişi ([demo-data](demo-data/README.md)) | ✅ |
-| S10 — Mobil uygulama (React Native) | ✅ |
-| S11 — Ekstralar: Kubernetes (kind), k6 yük testi, liste sanallaştırma, CI/CD dokümanı ([docs/05](docs/05-devops-ci-cd.md)) | ✅ |

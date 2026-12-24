@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import EmailHistory from '../../components/EmailHistory.jsx';
 import Field from '../../components/Field.jsx';
+import SendEmailForm from '../../components/SendEmailForm.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
@@ -12,14 +14,28 @@ import { formatDate, formatMoney, LEGAL_TYPES, PARTY_ROLES, TXN_SOURCES } from '
 const today = () => new Date().toISOString().slice(0, 10);
 const yearStart = () => `${new Date().getFullYear()}-01-01`;
 
-function Statement({ partyId, reloadKey }) {
+function Statement({ partyId, email, reloadKey, onSent }) {
   const [range, setRange] = useState({ from: yearStart(), to: today() });
   const [applied, setApplied] = useState(range);
   const st = useApi(() => api.get(`/parties/${partyId}/statement`, applied), [partyId, applied.from, applied.to, reloadKey]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
+  const [mailing, setMailing] = useState(false);
+  const [message, setMessage] = useState(null);
+  const query = new URLSearchParams(applied);
 
   return (
+    <>
+    {mailing && (
+      <SendEmailForm title={`Ekstreyi PDF ekiyle gönder (${formatDate(applied.from)} - ${formatDate(applied.to)})`} defaultTo={email}
+        onClose={() => setMailing(false)}
+        onSend={async (body) => {
+          await api.post(`/parties/${partyId}/statement/email?${query}`, body);
+          setMailing(false);
+          onSent();
+        }} />
+    )}
     <section className="card">
+      {message && <div className="alert">{message}</div>}
       <div className="page-head">
         <h2>Cari ekstre (TL)</h2>
         <form
@@ -32,6 +48,8 @@ function Statement({ partyId, reloadKey }) {
           <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
           <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
           <button type="submit">Getir</button>
+          <button type="button" onClick={() => api.openBlob(`/parties/${partyId}/statement/pdf?${query}`).catch((err) => setMessage(err.message))}>PDF</button>
+          <button type="button" onClick={() => setMailing(true)}>E-posta gönder</button>
         </form>
       </div>
       <DataState {...st}>
@@ -84,6 +102,7 @@ function Statement({ partyId, reloadKey }) {
         )}
       </DataState>
     </section>
+    </>
   );
 }
 
@@ -137,7 +156,7 @@ function ManualTransactionForm({ partyId, onSaved }) {
           <input value={form.description} onChange={set('description')} maxLength={500} />
         </Field>
         <div className="wide">
-          <button type="submit" className="primary">
+          <button type="submit">
             Hareketi kaydet
           </button>
         </div>
@@ -150,6 +169,7 @@ export default function PartyDetailPage() {
   const { id } = useParams();
   const { hasRole } = useAuth();
   const [reloadKey, setReloadKey] = useState(0);
+  const [mailKey, setMailKey] = useState(0);
   const [message, setMessage] = useState(null);
   const party = useApi(() => api.get(`/parties/${id}`), [id, reloadKey]);
   const reload = () => setReloadKey((k) => k + 1);
@@ -222,7 +242,7 @@ export default function PartyDetailPage() {
                 <dd>{[p.email, p.phone].filter(Boolean).join(' · ') || '—'}</dd>
               </dl>
             </section>
-            <section className="card">
+            {p.balance && <section className="card">
               <h2>Bakiye ve risk (TL)</h2>
               <dl className="dl">
                 <dt>Vadesi geçmiş</dt>
@@ -241,13 +261,13 @@ export default function PartyDetailPage() {
                   {p.balance.riskExceeded && ' · LİMİT AŞILDI'}
                 </dd>
               </dl>
-            </section>
+            </section>}
           </div>
 
           <div className="grid">
             <section className="card">
               <h2>Adresler</h2>
-              {p.addresses.length === 0 && <p className="muted">Adres yok.</p>}
+              {p.addresses.length === 0 && <p className="muted">Adres yok. Düzenle ekranından ekleyebilirsiniz.</p>}
               {p.addresses.map((a) => (
                 <p key={a.id}>
                   <b>{a.addressType === 'BILLING' ? 'Fatura' : 'Sevk'}</b>
@@ -259,7 +279,7 @@ export default function PartyDetailPage() {
             </section>
             <section className="card">
               <h2>İletişim kişileri</h2>
-              {p.contacts.length === 0 && <p className="muted">Kişi yok.</p>}
+              {p.contacts.length === 0 && <p className="muted">Kişi yok. Düzenle ekranından ekleyebilirsiniz.</p>}
               {p.contacts.map((c) => (
                 <p key={c.id}>
                   <b>{c.fullName}</b> {c.jobTitle && `· ${c.jobTitle}`}
@@ -271,7 +291,8 @@ export default function PartyDetailPage() {
           </div>
 
           {(finance || hasRole('SATIS')) && <PartyFinancePanel party={p} onChange={reload} />}
-          {editor && (finance || p.partyRole !== 'SUPPLIER') && <Statement partyId={id} reloadKey={reloadKey} />}
+          {editor && (finance || p.partyRole !== 'SUPPLIER') && <Statement partyId={id} email={p.email} reloadKey={reloadKey} onSent={() => setMailKey((k) => k + 1)} />}
+          {editor && <EmailHistory path={`/parties/${id}/emails`} reloadKey={mailKey} />}
           {finance && p.active && <ManualTransactionForm partyId={id} onSaved={reload} />}
         </>
       )}

@@ -423,7 +423,8 @@ public class InvoiceService {
                 inv.getOriginalInvoiceId(), originalNo,
                 // Tembel koleksiyon işlem içinde kopyalanır; aksi halde JSON'a yazarken oturum kapalı olur
                 new java.util.LinkedHashSet<>(inv.getDespatchIds()), inv.getNotes(), inv.getVersion(),
-                lines, history, submissions, inv.getApprovedAt(), inv.getCreatedAt());
+                lines, history, submissions, inv.getApprovedAt(), inv.getCreatedAt(), inv.getDisputedAt(),
+                inv.getDisputeNote());
     }
 
     /** Gönderim kaydını DTO'ya çevirir (XML hariç; XML ayrı uç noktadan). */

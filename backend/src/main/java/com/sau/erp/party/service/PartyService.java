@@ -91,7 +91,10 @@ public class PartyService {
 
     public PartyDetailDto get(Long id) {
         Party party = find(id);
-        return PartyDetailDto.from(party, balanceOf(party));
+        // BR-28: depo rolü bakiye ve risk bilgisini göremez; alanlar yanıta hiç yazılmaz
+        boolean financeVisible = currentUser.hasRole(Roles.YONETICI) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.SATIS);
+        return PartyDetailDto.from(party, financeVisible ? balanceOf(party) : null);
     }
 
     public StatementDto statement(Long id, LocalDate from, LocalDate to) {
@@ -150,6 +153,11 @@ public class PartyService {
     /** VKN/TCKN ile cari (gelen fatura eşleştirmesi, FKB-03). */
     public java.util.Optional<Party> findByTaxId(String taxId) {
         return taxId == null ? java.util.Optional.empty() : partyRepository.findFirstByTaxId(taxId);
+    }
+
+    /** E-postanın gönderenini tanıma (EPS-04). Bir adres birden çok kartta yazılı olabilir. */
+    public List<Party> findActiveSuppliersByEmail(String email) {
+        return email == null || email.isBlank() ? List.of() : partyRepository.findActiveSuppliersByEmail(email);
     }
 
     /** Liste ekranları için toplu cari okuma. */

@@ -55,7 +55,7 @@ flowchart LR
 | Web | React 18, React Router 6, Vite, Context API | S1 | ✅ iskelet |
 | Veritabanı | PostgreSQL 16 | S0–S1 | ✅ V1 şema |
 | Kimlik | Keycloak 26 + OpenLDAP; OIDC, TOTP 2FA | S2 | ✅ |
-| İş akışı | Durum makinesi (`ApprovalWorkflow`; jBPM'e geçilebilir) | S6 | ✅ |
+| İş akışı | jBPM 10.2 (Apache KIE), backend içinde | S14 | ✅ |
 | Loglama | Log4j2 (ECS JSON) → Kafka → Data Prepper → OpenSearch | S8 | ✅ |
 | İzleme | Micrometer Tracing (OpenTelemetry) + OTLP metrik → OTel Collector → Data Prepper → OpenSearch | S8 | ✅ |
 | Mobil | React Native (Expo SDK 58), React Navigation 7 | S10 | ✅ |
@@ -311,27 +311,59 @@ Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics
 
 **Doğrulama:** CI'daki *Gözlemlenebilirlik* işi tüm sistemi bu katmanla ayağa kaldırır, bilinen bir trace id ile API çağrısı yapar ve aynı trace id'nin hem log (Kafka yolu) hem span (OTel yolu) olarak OpenSearch'e ulaştığını, metriklerin yazıldığını doğrular (`infra/ci/verify-observability.sh`).
 
-## 7. İş Akışı (S6)
+## 7. İş Akışı (jBPM, S14)
 
-İlk süreç: **Gelen fatura onayı** (İş Analiz §6.2). Akış `ApprovalWorkflow` arayüzü arkasındadır; şu an **uygulama içi durum makinesi** (`StateMachineApprovalWorkflow`) ile çalışır.
+İlk süreç **gelen fatura onayıdır** (AKS-01). Akış koda değil şemaya yazılıdır: `backend/src/main/resources/bpmn/gelen-fatura-onayi.bpmn`. Süreci **jBPM 10.2** (Apache KIE) yürütür. Ayrı sunucu veya container gerekmez; motor backend uygulamasının içinde çalışır.
 
-```mermaid
-stateDiagram-v2
-    [*] --> IN_REVIEW: belge alındı, kontroller çalıştı
-    IN_REVIEW --> ACCEPTED: kabul (tutar ≤ limit veya yönetici)
-    IN_REVIEW --> PENDING_APPROVAL: kabul (tutar > limit, muhasebe)
-    PENDING_APPROVAL --> ACCEPTED: yönetici kabul
-    IN_REVIEW --> REJECTED: ret (gerekçe)
-    PENDING_APPROVAL --> REJECTED: yönetici ret
-    IN_REVIEW --> ACCEPTED: 8 gün doldu (ticari, otomatik)
-    ACCEPTED --> REGISTERED: alış faturasına aktarım
-```
+![Gelen fatura onayı](img/gelen-fatura-onayi.png)
 
-**jBPM kararı:** Spec jBPM'i isteğe bağlı bırakıyor ("yönetilebilir"). jBPM 7.x `javax` tabanlıdır ve Spring Boot 3 (`jakarta`) ile birlikte çalışmaz; yerini alan Apache KIE ayrı bir çalışma ortamı ister. Projede tek ve basit bir onay süreci olduğundan, ek container ve bağımlılık yükü yerine durum makinesi seçildi. jBPM'e geçmek için `ApprovalWorkflow`'un süreç motorunu çağıran bir uygulaması yazılır, `inbox_document.process_instance_id` süreç örneğini tutar; servisler ve API değişmez.
+| Parça | Görevi |
+|---|---|
+| `gelen-fatura-onayi.bpmn` | Adımlar, limit ayrımı, hatırlatma. BPMN 2.0'dır, bpmn.io gibi araçlarda açılır |
+| `kogito-maven-plugin` | Derlemede şemayı Java koduna çevirir; hatalı şema derlemeyi durdurur |
+| `ApprovalWorkflow` | Servislerin bildiği arayüz. jBPM sınıfları bu arayüzün arkasında kalır |
+| `JbpmApprovalWorkflow` | Yetkiyi denetler, bekleyen adımı tamamlar. Sıradaki adımı şema seçer |
+| `ProcessStepRecorder` | Her adımın kişisini ve zamanını `process_step` tablosuna yazar (AKS-03) |
+| `InboxDeadlineReminder` | Şemadaki "Hatırlatma" adımı; e-postayı kuyruğa koyar |
+| `JbpmConfig` | jBPM'i Spring'e tanıtır |
+
+**Bir kabul nasıl ilerler?** `POST /inbox/{id}/accept` → `InboxDecisionService.accept` kontrolleri yeniden çalıştırır → `JbpmApprovalWorkflow.onAccept` BR-13 yetkisini denetler, `inceleme` görevini `karar=KABUL` ve `onayGerekli` ile tamamlar → şemadaki ayrım belgeyi yönetici onayına veya aktarıma götürür → belgenin durumu, sürecin durduğu adımdan belirlenir.
+
+**Yeniden başlatma:** süreç durumu bellekte değil `process_instances` tablosundadır. Uygulama kapanıp açılınca süreç kaldığı adımdan sürer (`InboxProcessIntegrationTest`).
+
+**Hata olursa:** süreç kaydı, belge, denetim kaydı ve e-posta kuyruğu aynı transaction'dadır. Örneğin entegratör yanıtı kabul etmezse hepsi birlikte geri alınır; belge ile süreç ayrı düşmez.
+
+**Hatırlatma:** `InboxScheduler` her sabah 08:10'da yanıt süresine `inbox.dueSoonDays` (varsayılan 2) gün veya daha az kalan belgelerin sürecine `sureYaklasti` sinyali gönderir. E-posta, belge hangi adımda bekliyorsa o role gider; aynı adım için bir kez gönderilir. Saat jBPM zamanlayıcısında değil günlük görevdedir, çünkü motorun varsayılan zamanlayıcısı bellektedir ve uygulama kapanınca kaybolur.
+
+**Güvenlik:** jBPM her süreç için REST uçları da üretir. Bunlar `JbpmConfig`'te kapalıdır; açık kalsalardı süreç, rol ve limit denetimi atlanarak ilerletilebilirdi.
+
+**jBPM kararı:** S6'da akış, uygulama içi durum makinesiyle yazılmıştı; o sırada jBPM 7'nin Spring Boot 3 ile çalışmadığı ve yerini alanın ayrı ortam istediği varsayılmıştı. jBPM 10 Spring Boot 3 üzerinde ve uygulamanın içinde çalıştığı için akış jBPM'e taşındı. Bedeli: uygulama paketi yaklaşık 100 MB'tan 134 MB'a çıktı ve veritabanına motorun dört tablosu eklendi.
+
+**Eski belgeler:** jBPM'den önce alınmış açık belge, üzerinde ilk işlem yapıldığında (veya hatırlatma gününde) bulunduğu adımdan sürece alınır; geçmiş kişi ve zaman belgedeki kayıttan taşınır.
 
 **Zamanlanmış görev:** `InboxScheduler` her gece 02:15'te (Europe/Istanbul) 8 günlük yanıt süresi dolmuş ticari faturaları — gelen ve giden — kabul edilmiş sayar (BR-11). Aynı işlem `POST /api/v1/inbox/auto-accept-expired` ile elle de çalıştırılabilir.
 
 **Güvenlik:** Gelen UBL XML dış kaynaklıdır; ayrıştırıcıda DTD ve dış varlıklar kapalıdır (XXE). Yüklenen dosyalar rastgele adla `erp.storage.dir` altında saklanır, tür ve boyut sınırlıdır, SHA-256 tutulur.
+
+### 7.1 E-postayla gelen faturalar (EPS-04, S15)
+
+Kod `com.sau.erp.inbox.mail` paketindedir. `MailInboxScheduler` 5 dakikada bir `MailInboxReader`'ı çalıştırır; o da kutuyu `ImapMailbox` ile okuyup her e-postayı `MailIntakeService`'e verir.
+
+| Ek | Sonuç |
+|---|---|
+| XML, gönderen tanınıyor | Alanlar okunur, belge gelen kutusunda açılır, onay süreci başlar |
+| PDF, aynı e-postada XML var | O belgenin görüntüsü olur |
+| PDF tek başına | "Bilgi bekliyor": muhasebe alanları girer, dosya hazırdır |
+| Gönderen tanınmıyor | Karantina: muhasebe "Göndereni tanıyorum" derse işlenir |
+| Tür, boyut (10 MB) veya içerik uygun değil | Alınmaz, nedeni listede görünür |
+
+**Aynı e-posta iki kez işlenmez:** `inbox_mail.message_key` tekildir ve e-postanın işlenmesi bu kaydı açmakla başlar. İki uygulama kopyası aynı anda okusa bile ikincisi boş döner. **Aynı fatura iki kez açılmaz:** dosyanın SHA-256 değeri, ETTN ve gönderen + fatura no denetlenir.
+
+**Gönderen nasıl tanınır?** Adres, aktif bir tedarikçi kartındaki e-posta ile aynı olmalı ve XML'deki VKN/TCKN o tedarikçiye ait olmalıdır. Gönderen adresi taklit edilebildiği için posta sunucusunun DMARC sonucu "fail" ise ek karantinaya düşer. Posta sunucusu bu sonucu yazmıyorsa taklit yakalanamaz; bu yüzden hiçbir fatura kendiliğinden kabul edilmez, hepsi kontrol ve onaydan geçer.
+
+**Hata olursa:** her e-posta kendi transaction'ındadır, birinin hatası diğerlerini durdurmaz; hatalı olan 7 gün boyunca her okumada yeniden denenir. Bağlantı veya şifre hatası ekranda ve Bugün Masası'nda görünür. Kutu salt okunur açıldığı için neyin işlendiğini posta kutusu değil veritabanı bilir. Uygulama uzun süre kapalı kalırsa son başarılı okumadan devam edilir.
+
+**e-Faturanın aslı sonra gelirse:** entegratörden aynı ETTN ulaştığında ikinci belge açılmaz; açık olan belge resmî e-Faturaya dönüşür ve yanıt süresi o gün başlar. Tutarı farklıysa ve belge yönetici onayındaysa dönüştürülmez, `409` döner.
 
 ## 8. Dağıtım (Docker Compose)
 
@@ -342,7 +374,6 @@ stateDiagram-v2
 | `frontend` | `./frontend` (Node build → nginx) | 3000 | `/api` → backend proxy |
 | `keycloak`, `openldap` | — | 8180, 389 | S2 |
 | `kafka`, `opensearch`, `opensearch-dashboards`, `data-prepper`, `otel-collector`, `opensearch-init` | resmi imajlar | 29092, 9200, 5601, 4317/4318 | `docker-compose.observability.yml` ile eklenir |
-| `jbpm` | — | — | S6, profil `workflow` |
 
 Çalıştırma:
 
@@ -407,3 +438,37 @@ cd frontend && npm install && npm run dev
 - **CSV**: `CsvWriter` Türkçe Excel'in doğrudan açabileceği biçimde yazar (UTF-8 BOM, `;`, virgüllü ondalık, gg.aa.yyyy). `=`, `+`, `-`, `@` ile başlayan metinlerin başına `'` eklenir (CSV/formül enjeksiyonu). Mali müşavir paketi `ZipOutputStream` ile bellekte üretilir.
 - **Veri geçişi** (`migration` paketi): (1) dosya `CsvReader` ile okunur, ayraç başlıktan tespit edilir; (2) tüm satırlar veritabanına yazılmadan doğrulanır (kod/VKN tekilliği, kontrol haneleri, tanımlı birim/KDV/döviz, ikinci açılış engeli); (3) hata yoksa `TransactionTemplate` ile tek transaction'da yazılır; (4) dosyanın kontrol toplamı ile veritabanından okunan toplam karşılaştırılır, tutmazsa transaction geri alınır; (5) paket kaydı ve satır hataları her durumda ayrı transaction'da saklanır. Aynı dosya SHA-256 ile tanınır.
 - **Geri alma**: aktarılan kayıtlar `migration_batch_id` ile işaretlidir. Geri alma bu kayıtları siler (açılış kayıtları için ters kayıt yerine silme, çünkü paket "hiç aktarılmamış" sayılır). Kayıt başka belgede kullanılmışsa yabancı anahtar ihlali iş kuralı hatasına çevrilir; stok veya kasa bakiyesinin eksiye düşeceği durumlar önceden kontrol edilir.
+
+## Şube, bölge ve SKT (S16)
+
+- **Kim nereyi görür** (`BranchScope`): bölge müdürü kendi bölgesinin şubelerini, şubeye atanan depo çalışanı kendi şubesini görür. Rol jetondan (Keycloak), alan `app_user` tablosundan gelir. Bölgesi atanmamış bölge müdürü hiçbir şube görmez; eksik ayar fazla yetki vermez.
+- **Partisiz hareket olmaz** (BR-30): tarih takibi açık üründe alış faturası, alış irsaliyesi, açılış ve sayım parti ister. Kural tek yerdedir: `LotService.receive`.
+- **Çıkışta tarihi en yakın parti önce gider** (FEFO, `LotService.allocate`). Miktar bir partiye sığmazsa çıkış birden çok harekete bölünür. Başka parti seçilirse gerekçe zorunludur ve harekette saklanır.
+- **Tarihi geçen parti** (BR-29): STT geçtiyse satış durur, yalnızca imha edilir. TETT geçtiyse parti ayrılır; yönetici gerekçe yazarak satışa açabilir.
+- **Eşzamanlı çıkış:** ürün satırı `SELECT ... FOR UPDATE` ile kilitlenir. İkinci işlem birincinin bitmesini bekler ve kalan miktarı görür. `LotIntegrationTest`, 10 adetlik partiden aynı anda 8 kişinin 3'er adet çıkarmasını dener: üçü geçer, stok eksiye düşmez.
+- **Neden şubeden hızlı transfer yok?** Şubeden çıkış yetkili onayı ister (TRF-02).
+
+## Gün sonu satışı ve transfer önerisi (S17)
+
+**Satıştan öneriye yol:** şubenin gün sonu CSV dosyası → `BranchSalesService` stoktan düşer → `ExpiryForecastService` satış hızını ve partileri toplar → `TransferPlanner` elde kalacak miktarı ve öneriyi hesaplar → `TransferProposalService` öneriyi açar ve jBPM sürecini başlatır.
+
+| Sınıf | Görevi |
+|---|---|
+| `TransferPlanner` | Saf hesap; veritabanı bilmez. İş analizindeki örnek (120 koli, günde 5 satış, 9 gün; öneri 70 koli) birim testidir |
+| `ExpiryForecastService` | Satış hızı ve partiler. Kaçak Radarı (KR-11) ile öneri aynı sınıfı kullanır, iki ekran farklı sayı göstermez |
+| `TransferService` | Onay, sevk, teslim, fark açıklama. Yetki ve stok hareketleri buradadır |
+| `TransferWorkflow` | jBPM'e bağlanan tek sınıf |
+| `BranchSalesService` | Dosya denetimi ve satış hareketleri |
+
+![Transfer süreci](img/subeler-arasi-transfer.png)
+
+- **Satış hızı:** gün sonu dosyası gelen günlerin ortalaması. Stoğu olmayan gün sayılmaz, yoksa rafı boş şube "az satıyor" sanılır. Dosyası gelmeyen gün sıfır satış değil, bilinmeyen gündür.
+- **Elde kalacak miktar:** partiler tarih sırasıyla satılır; önceki partiye giden satış sonrakine sayılmaz.
+- **Alıcının yeri:** alıcının kendi malı da elde kalmayacak kadar mal önerilir. Yolda geçen gün düşülür, yoldaki mal alıcının stoğuna sayılır.
+- **Öneri çıkmayan durumlar:** başka bölge, kurtarılan tutarın taşıma masrafından az olması, maliyeti bilinmeyen ürün, daha önce reddedilmiş aynı yol.
+- **Öneri güncel kalır:** yeni satış dosyası ve gece görevi (02:45) hesabı yeniler. Gerek kalmayan öneri geri çekilir, onaylanan öneri değişmez.
+- **Yoldaki mal** (BR-31): çıkış hareketi sevkte, giriş hareketi teslimde yazılır. Arada iki şubenin stoğunda da görünmez, satılamaz.
+- **Eksik teslim:** eksik miktar önce gönderene geri yazılır, sonra fire veya sayım farkı olarak düşülür. Fire o günkü ortalama maliyetle değerlenir.
+- **Süre aşımı** (AKS-02): bölge müdürü 24 saat içinde karar vermezse `TransferScheduler` adımı `SURE_DOLDU` ile kapatır, şema işi yöneticiye geçirir.
+- **Fatura neden yok?** Kendi şubesine mal göndermek satış değildir; sevk irsaliyesi yeter (BR-33). Bayi markete ise fatura kesilir.
+- **Aynı anda işlem:** transfer satırı ve ürün satırı kilitlenir; iki kişi aynı transferi sevk edemez. Dosya yükleme ve öneri yenileme PostgreSQL danışma kilidiyle sıraya girer.

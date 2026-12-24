@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { partyLabel, productLabel, searchParties, searchProducts } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors, formatMoney } from '../../utils/format.js';
+import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
+import { afterLineEnter, withoutBlankTail } from '../../utils/keyboard.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyLine = () => ({
@@ -67,12 +68,51 @@ export default function InvoiceFormPage() {
       .catch((e) => setMessage(e.message));
   }, [editing, id]);
 
+  // İmleç: kalemlerdeki kutular ref ile tutulur, kalemler çizildikten sonra hedefe gidilir
+  const partyBox = useRef(null);
+  const boxes = useRef([]);
+  const focusTarget = useRef(null);
+  const boxRef = (i, field) => (el) => {
+    boxes.current[i] = { ...boxes.current[i], [field]: el };
+  };
+  useEffect(() => {
+    const target = focusTarget.current;
+    if (!target) return;
+    focusTarget.current = null;
+    const box = boxes.current[target.line]?.[target.field];
+    box?.focus();
+    box?.select?.();
+  }, [lines]);
+  useEffect(() => {
+    if (!editing) partyBox.current?.focus();
+  }, [editing]);
+
+  const addLine = () => {
+    focusTarget.current = { line: lines.length, field: 'product' };
+    setLines([...lines, emptyLine()]);
+  };
+  const onLineKeyDown = (i) => (e) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.target.type !== 'number') return;
+    e.preventDefault();
+    const target = afterLineEnter(lines, i);
+    focusTarget.current = target;
+    setLines(target.add ? [...lines, emptyLine()] : [...lines]);
+  };
+  // Ctrl+Enter her kutudan taslağı kaydeder
+  const onFormKeyDown = (e) => {
+    if (e.key !== 'Enter' || !e.ctrlKey) return;
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+  };
+
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const setLine = (i, patch) => setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
-  const pickProduct = (i, product) =>
+  const pickProduct = (i, product) => {
+    if (product) focusTarget.current = { line: i, field: 'quantity' };
     setLine(i, product
-      ? { product, description: product.name, unitId: product.unitId, unitPrice: product.salesPrice ?? '' }
+      ? { product, description: product.name, unitId: product.unitId, unitPrice: product.salesPrice ?? '', vatRate: Number(product.vatRate) }
       : { product: null });
+  };
 
   const tevkifat = form.invoiceType === 'TEVKIFAT';
   const istisna = form.invoiceType === 'ISTISNA';
@@ -92,7 +132,7 @@ export default function InvoiceFormPage() {
       exchangeRate: form.currencyCode === 'TRY' ? null : toNull(form.exchangeRate),
       notes: toNull(form.notes),
       version: form.version,
-      lines: lines.map((l) => ({
+      lines: withoutBlankTail(lines).map((l) => ({
         productId: l.product?.id ?? null,
         description: toNull(l.description),
         quantity: Number(l.quantity),
@@ -116,7 +156,7 @@ export default function InvoiceFormPage() {
   };
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onKeyDown={onFormKeyDown}>
       <div className="page-head">
         <h1>{editing ? 'Fatura taslağını düzenle' : 'Yeni satış faturası'}</h1>
         <div className="actions">
@@ -135,7 +175,7 @@ export default function InvoiceFormPage() {
 
       <section className="card form-grid">
         <Field label="Müşteri" required error={errors.partyId} wide>
-          <SearchSelect value={form.party} onChange={(party) => setForm({ ...form, party })}
+          <SearchSelect ref={partyBox} value={form.party} onChange={(party) => setForm({ ...form, party })}
             search={(q) => searchParties(q, 'CUSTOMER')} label={partyLabel} />
         </Field>
         <Field label="Fatura tipi" error={errors.invoiceType}>
@@ -188,25 +228,26 @@ export default function InvoiceFormPage() {
       <section className="card">
         <div className="page-head">
           <h2>Kalemler</h2>
-          <button type="button" onClick={() => setLines([...lines, emptyLine()])}>
+          <button type="button" onClick={addLine}>
             + Kalem
           </button>
         </div>
+        <p className="muted"><small>Klavyeyle: ürünü yazıp <kbd>Enter</kbd> ile seçin, miktarı yazıp <kbd>Enter</kbd> ile yeni kaleme geçin. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> taslağı kaydeder.</small></p>
         {errors.lines && <div className="alert">{errors.lines}</div>}
         {lines.map((l, i) => {
           const c = calculateLine(l);
           const e = (k) => errors[`lines[${i}].${k}`];
           return (
-            <div key={i} className="form-grid sub">
+            <div key={i} className="form-grid sub" onKeyDown={onLineKeyDown(i)}>
               <Field label={`Ürün ${i + 1} (boş: serbest satır)`} wide error={e('productId')}>
-                <SearchSelect value={l.product} onChange={(p) => pickProduct(i, p)} search={(q) => searchProducts(q)}
+                <SearchSelect ref={boxRef(i, 'product')} value={l.product} onChange={(p) => pickProduct(i, p)} search={(q) => searchProducts(q)}
                   label={productLabel} disabled={Boolean(l.despatchLineId)} />
               </Field>
               <Field label="Açıklama" error={e('description')} wide>
                 <input value={l.description} onChange={(ev) => setLine(i, { description: ev.target.value })} maxLength={500} />
               </Field>
               <Field label="Miktar" required error={e('quantity')}>
-                <input type="number" step="0.0001" min="0" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} />
+                <input ref={boxRef(i, 'quantity')} type="number" step="0.0001" min="0" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} />
               </Field>
               {!l.product && (
                 <Field label="Birim" error={e('unitId')}>
@@ -286,7 +327,7 @@ export default function InvoiceFormPage() {
           </dt>
           <dd className="num">
             <b>
-              {formatMoney(totals.payable)} {form.currencyCode}
+              {formatAmount(totals.payable, form.currencyCode)}
             </b>
           </dd>
         </dl>

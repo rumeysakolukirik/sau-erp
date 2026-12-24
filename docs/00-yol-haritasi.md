@@ -76,3 +76,30 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | UBL-TR XML karmaşıklığı | Orta | Yalnızca zorunlu alanlar; GİB örnek XML'leri referans alınır |
 | jBPM öğrenme eğrisi | Orta | Önce durum makinesiyle (status alanı) yapılır, jBPM tek akış (fatura kabul onayı) için eklenir |
 | Kapsam büyümesi | Yüksek | MoSCoW listesine bağlı kalınır, "Could" kalemler yalnızca "Must" bitince |
+
+## Sprint Durumu
+
+| Sprint | Durum |
+|---|---|
+| S0 — Analiz ve tasarım | ✅ |
+| S1 — Teknik temel (iskelet, Compose, CI) | ✅ |
+| S2 — Keycloak, 2FA, roller | ✅ |
+| S3 — Cari kartlar, hareketler, ekstre | ✅ |
+| S4 — Stok ve irsaliye | ✅ |
+| S5 — Satış faturası, e-Fatura/e-Arşiv | ✅ |
+| S6 — Fatura kabul (gelen kutusu, onay akışı) | ✅ |
+| S7 — Finans (kasa, banka, tahsilat, ödeme, çek/senet, kapama, mutabakat) | ✅ |
+| S8 — Loglama → Kafka → OpenSearch, OpenTelemetry trace ve metrik | ✅ |
+| S9 — Raporlar, yönetici panosu, mali müşavir paketi, veri geçişi ([demo-data](../demo-data/README.md)) | ✅ |
+| S10 — Mobil uygulama (React Native) | ✅ |
+| S11 — Ekstralar: Kubernetes (kind), k6 yük testi, liste sanallaştırma, CI/CD dokümanı ([docs/05](05-devops-ci-cd.md)) | ✅ |
+| S12 — Gerçek e-posta, Parametre Merkezi, Bugün Masası, PDF belgeler | ✅ |
+| S13 — Ağırlıklı ortalama maliyet, kârlılık raporu, Kaçak Radarı | ✅ |
+| S14 — Gelen fatura onayı jBPM süreciyle, onay adımları ekranı | ✅ |
+| S15 — E-postayla gelen faturaların kutuya alınması (IMAP) | ✅ |
+| S16 — Şube, bölge, parti ve SKT takibi | ✅ |
+| S17 — Gün sonu satışı, elde kalacak miktar ve şubeler arası transfer (jBPM) | ✅ |
+| S18 — Market zinciri örnek verisi ([market.mjs](../e2e/market.mjs)) ve ekran düzeni | ✅ |
+| S19 — Faturayı klavyeyle girme (arama kutusunda ok ve Enter, kalemde Enter, Ctrl+Enter) | ✅ |
+| S20 — Bugün Masası satırında son tarih ve tek işlem düğmesi | ✅ |
+| S21 — Kısa README, ayrı kurulum belgesi ([docs/06](06-kurulum.md)) | ✅ |

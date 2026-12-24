@@ -6,6 +6,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.inbox.domain.CheckOutcome;
 import com.sau.erp.inbox.domain.InboxDocument;
 import com.sau.erp.inbox.domain.InboxDocumentLine;
@@ -58,12 +59,13 @@ public class InboxService {
     private final AppUserRepository userRepository;
     private final InvoiceRepository invoiceRepository;
     private final ApprovalWorkflow workflow;
+    private final ParameterService parameters;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InboxService(InboxDocumentRepository repository, InboxCheckService checkService, PartyService partyService,
                         ProductService productService, AttachmentService attachmentService,
                         AppUserRepository userRepository, InvoiceRepository invoiceRepository,
-                        ApprovalWorkflow workflow,
+                        ApprovalWorkflow workflow, ParameterService parameters,
             com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.checkService = checkService;
@@ -73,6 +75,7 @@ public class InboxService {
         this.userRepository = userRepository;
         this.invoiceRepository = invoiceRepository;
         this.workflow = workflow;
+        this.parameters = parameters;
         this.metrics = metrics;
     }
 
@@ -123,22 +126,76 @@ public class InboxService {
 
     /**
      * Entegratörden gelen e-Fatura (UBL-TR XML). Gerçekte entegratör çağırır; sahte entegratörle
-     * bu uç noktaya XML gönderilerek simüle edilir. Ticari faturada yanıt süresi alındığı günden 8 gündür.
+     * bu uç noktaya XML gönderilerek simüle edilir. Ticari faturada yanıt süresi alındığı günden başlar (parametre, varsayılan 8 gün).
      */
     @Transactional
     public InboxDetailDto receiveEInvoice(String xml) {
         UblInvoiceParser.Parsed p = UblInvoiceParser.parse(xml);
-        if (repository.existsByEttn(p.ettn())) {
+        var existing = repository.findByEttn(p.ettn());
+        if (existing.isPresent()) {
+            return officialCopy(existing.get(), xml, p);
+        }
+        return receive(fromUbl(InboxSource.E_INVOICE, xml, p));
+    }
+
+    /** E-postayla gelen XML fatura (EPS-04). Dosyası da belgede durur. */
+    @Transactional
+    public InboxDetailDto receiveFromMail(String xml, Long attachmentId) {
+        InboxDocument d = fromUbl(InboxSource.EMAIL, xml, UblInvoiceParser.parse(xml));
+        d.setAttachmentId(attachmentId);
+        return receive(d);
+    }
+
+    /** E-postadaki PDF, aynı e-postadaki XML faturanın okunabilir görüntüsüdür; belgede XML dosyası yerine o gösterilir. */
+    @Transactional
+    public void showAttachment(Long id, Long attachmentId) {
+        find(id).setAttachmentId(attachmentId);
+    }
+
+    /**
+     * Aynı e-Fatura önce e-postayla gelmiş olabilir. Belge hâlâ açıksa ikinci kayıt açılmaz, resmî e-Faturaya dönüşür ve
+     * yanıt süresi başlar. Tutarı değişmiş belge onay bekliyorsa dönüştürülmez: yönetici gördüğü tutarı onaylamalıdır.
+     */
+    private InboxDetailDto officialCopy(InboxDocument d, String xml, UblInvoiceParser.Parsed p) {
+        boolean same = p.senderTaxId().equals(d.getSenderTaxId()) && p.invoiceNo().equals(d.getInvoiceNo())
+                && p.currencyCode().equals(d.getCurrencyCode()) && p.payableAmount().compareTo(d.getPayableAmount()) == 0;
+        boolean convertible = d.getSource() == InboxSource.EMAIL && d.getStatus().isOpen()
+                && (same || d.getStatus() != InboxStatus.PENDING_APPROVAL);
+        if (!convertible) {
             throw new BusinessException(ErrorCode.CONFLICT, "Bu ETTN ile belge gelen kutusunda zaten var: " + p.ettn());
         }
-        InboxDocument d = new InboxDocument(InboxSource.E_INVOICE);
-        d.applyHeader(p.senderTaxId(), p.senderTitle(), p.invoiceNo(), p.ettn(), p.profile(), p.invoiceType(),
+        d.replaceLines(List.of());
+        repository.saveAndFlush(d);
+        applyUbl(d, p);
+        d.becomeEInvoice(xml);
+        prepare(d);
+        recheck(d);
+        log.info("E-postayla gelen fatura resmî e-Faturaya dönüştü: id={} no={}", d.getId(), d.getInvoiceNo());
+        return toDetail(repository.saveAndFlush(d));
+    }
+
+    private static InboxDocument fromUbl(InboxSource source, String xml, UblInvoiceParser.Parsed p) {
+        InboxDocument d = new InboxDocument(source);
+        applyUbl(d, p);
+        d.setRawXml(xml);
+        return d;
+    }
+
+    private static void applyUbl(InboxDocument d, UblInvoiceParser.Parsed p) {
+        d.applyHeader(p.senderTaxId(), truncate(p.senderTitle(), 250), p.invoiceNo(), p.ettn(), p.profile(), p.invoiceType(),
                 p.issueDate(), null, p.currencyCode(), p.exchangeRate(), p.taxExclusiveAmount(), p.vatTotal(),
                 p.payableAmount());
-        d.setRawXml(xml);
         d.replaceLines(p.lines().stream().map(l -> new InboxDocumentLine(truncate(l.description(), 500),
                 truncate(l.sellerItemCode(), 50), l.quantity(), truncate(l.unitCode(), 5), l.unitPrice(),
                 l.lineAmount(), l.vatRate(), l.vatAmount())).toList());
+    }
+
+    /** E-postayla gelen PDF'in elle girilen bilgileri (EPS-04). Kaynak ve dosya e-postadan alınır, istekten değil. */
+    @Transactional
+    public InboxDetailDto createFromMail(ManualInboxRequest req, Long attachmentId) {
+        InboxDocument d = new InboxDocument(InboxSource.EMAIL);
+        applyManual(d, req);
+        d.setAttachmentId(attachmentId);
         return receive(d);
     }
 
@@ -180,15 +237,22 @@ public class InboxService {
         return toDetail(repository.saveAndFlush(d));
     }
 
-    private InboxDetailDto receive(InboxDocument d) {
+    /** Yanıt süresi, tedarikçi ve ürün eşleşmeleri. */
+    private void prepare(InboxDocument d) {
         if (d.isCommercial()) {
-            d.setResponseDeadline(LocalDate.now(TR).plusDays(8));
+            d.setResponseDeadline(LocalDate.now(TR).plusDays(
+                    parameters.getInt(ParameterService.COMMERCIAL_RESPONSE_DAYS, 8)));
         }
         partyService.findByTaxId(d.getSenderTaxId()).ifPresent(p -> d.setPartyId(p.getId()));
         matchProducts(d);
+    }
+
+    private InboxDetailDto receive(InboxDocument d) {
+        prepare(d);
         InboxDocument saved = repository.save(d);
         recheck(saved);
         saved.changeStatus(InboxStatus.IN_REVIEW);
+        workflow.start(saved);
         metrics.inboxReceived(saved.getSource().name());
         log.info("Gelen kutusu: id={} kaynak={} gönderen={} no={} tutar={} {} senaryo={}", saved.getId(),
                 saved.getSource(), saved.getSenderTaxId(), saved.getInvoiceNo(), saved.getPayableAmount(),
@@ -298,9 +362,9 @@ public class InboxService {
         String attachmentName = d.getAttachmentId() == null ? null : attachmentService.find(d.getAttachmentId()).getFileName();
         String purchaseNo = d.getPurchaseInvoiceId() == null ? null
                 : invoiceRepository.findById(d.getPurchaseInvoiceId()).map(i -> i.getInvoiceNo()).orElse(null);
-        Map<Long, String> productCodes = new HashMap<>();
+        Map<Long, com.sau.erp.stock.domain.Product> products = new HashMap<>();
         d.getLines().stream().map(InboxDocumentLine::getMatchedProductId).filter(Objects::nonNull).distinct()
-                .forEach(pid -> productCodes.put(pid, productService.find(pid).getCode()));
+                .forEach(pid -> products.put(pid, productService.find(pid)));
         BigDecimal amountTry = d.getPayableAmount() == null ? BigDecimal.ZERO
                 : d.getPayableAmount().multiply(d.getExchangeRate() == null ? BigDecimal.ONE : d.getExchangeRate());
         BigDecimal limit = workflow.approvalLimit();
@@ -310,15 +374,19 @@ public class InboxService {
                 d.getCurrencyCode(), d.getExchangeRate(), d.getTaxExclusiveAmount(), d.getVatTotal(),
                 d.getPayableAmount(), d.getRawXml() != null, d.getAttachmentId(), attachmentName,
                 d.getResponseDeadline(), daysLeft(d, LocalDate.now(TR)), d.getResponseSentAt(), d.getRejectReason(),
+                d.getObjectionMethod(), d.getObjectionReference(), d.getObjectionDate(),
                 d.getAssignedTo(), users.get(d.getAssignedTo()), amountTry.compareTo(limit) > 0, limit,
                 d.getApprovalRequestedAt(), d.getDecidedAt(), users.get(d.getDecidedBy()),
                 d.getPurchaseInvoiceId(), purchaseNo, d.getVersion(),
-                d.getLines().stream().map(l -> new InboxDetailDto.Line(l.getId(), l.getLineNo(), l.getDescription(),
-                        l.getSellerItemCode(), l.getQuantity(), l.getUnitCode(), l.getUnitPrice(), l.getLineAmount(),
-                        l.getVatRate(), l.getVatAmount(), l.getMatchedProductId(),
-                        productCodes.get(l.getMatchedProductId()))).toList(),
+                d.getLines().stream().map(l -> {
+                    var product = products.get(l.getMatchedProductId());
+                    return new InboxDetailDto.Line(l.getId(), l.getLineNo(), l.getDescription(), l.getSellerItemCode(),
+                            l.getQuantity(), l.getUnitCode(), l.getUnitPrice(), l.getLineAmount(), l.getVatRate(),
+                            l.getVatAmount(), l.getMatchedProductId(), product == null ? null : product.getCode(),
+                            product != null && product.tracksExpiry());
+                }).toList(),
                 d.getChecks().stream().map(c -> new InboxDetailDto.Check(c.getCheckCode(), c.getResult(), c.getMessage()))
-                        .toList());
+                        .toList(), workflow.steps(d));
     }
 
     private Map<Long, String> userNames() {

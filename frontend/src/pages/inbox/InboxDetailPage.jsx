@@ -3,12 +3,18 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { partyLabel, productLabel, searchParties, searchProducts } from '../../api/lookups.js';
 import DataState from '../../components/DataState.jsx';
+import { LotFields } from '../../components/LotFields.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import ProcessSteps from '../../components/ProcessSteps.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
-  CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, PROFILES,
+  formatAmount,
+  formatUnit,
+  CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
+import { approvalSteps } from './approvalSteps.js';
+import RejectForm from './RejectForm.jsx';
 
 const ICON = { PASS: '✓', WARN: '!', FAIL: '✗' };
 
@@ -18,13 +24,16 @@ export default function InboxDetailPage() {
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState(null);
   const [xml, setXml] = useState(null);
-  const [register, setRegister] = useState({ warehouseId: '', receiveStock: true });
+  const [rejecting, setRejecting] = useState(false);
+  const [register, setRegister] = useState({ warehouseId: '', receiveStock: true, lots: {} });
   const doc = useApi(() => api.get(`/inbox/${id}`), [id, reload]);
   const warehouses = useApi(() => api.get('/warehouses'));
   const clerk = hasRole('MUHASEBE');
   const manager = hasRole('YONETICI');
   const users = useApi(() => (clerk || manager ? api.get('/users') : Promise.resolve([])), [clerk, manager]);
   const d = doc.data;
+  const trackedLines = (d?.lines ?? []).filter((l) => l.tracksExpiry);
+  const steps = d ? approvalSteps(d) : [];
   const open = d && ['NEW', 'IN_REVIEW', 'PENDING_APPROVAL'].includes(d.status);
 
   const run = async (path, body, confirmText) => {
@@ -38,9 +47,10 @@ export default function InboxDetailPage() {
     }
   };
 
-  const reject = () => {
-    const reason = window.prompt('Ret gerekçesi (zorunlu)');
-    if (reason && reason.trim()) run('reject', { reason });
+  const reject = async (body) => {
+    await api.post(`/inbox/${id}/reject`, body);
+    setRejecting(false);
+    setReload((r) => r + 1);
   };
 
   const showXml = async () => {
@@ -89,19 +99,22 @@ export default function InboxDetailPage() {
                 </button>
               )}
               {open && (d.status !== 'PENDING_APPROVAL' ? clerk || manager : manager) && (
-                <button type="button" onClick={reject}>
+                <button type="button" onClick={() => setRejecting(true)}>
                   Reddet
                 </button>
               )}
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          {rejecting && open && <RejectForm document={d} onReject={reject} onClose={() => setRejecting(false)} />}
           {d.status === 'PENDING_APPROVAL' && (
-            <div className="info">
+            <div className="info waiting">
               Onay limiti ({formatMoney(d.approvalLimit)} TL) aşıldığı için yönetici onayı bekleniyor
               {d.approvalRequestedAt && ` · ${new Date(d.approvalRequestedAt).toLocaleString('tr-TR')}`}.
             </div>
           )}
+
+          <ProcessSteps title="Onay adımları" steps={steps} />
 
           <div className="grid">
             <section className="card">
@@ -141,13 +154,19 @@ export default function InboxDetailPage() {
                 <dd>
                   Matrah {formatMoney(d.taxExclusiveAmount)} · KDV {formatMoney(d.vatTotal)} ·{' '}
                   <b>
-                    {formatMoney(d.payableAmount)} {d.currencyCode}
+                    {formatAmount(d.payableAmount, d.currencyCode)}
                   </b>
                 </dd>
                 {d.rejectReason && (
                   <>
                     <dt>Ret gerekçesi</dt>
                     <dd>{d.rejectReason}</dd>
+                  </>
+                )}
+                {d.objectionMethod && (
+                  <>
+                    <dt>İtiraz</dt>
+                    <dd>{OBJECTION_METHODS[d.objectionMethod]} · {d.objectionReference} · {formatDate(d.objectionDate)}</dd>
                   </>
                 )}
                 {d.decidedAt && (
@@ -244,7 +263,7 @@ export default function InboxDetailPage() {
                       {l.description} {l.sellerItemCode && <small className="muted">({l.sellerItemCode})</small>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatMoney(l.unitPrice)}</td>
                     <td className="num">{formatMoney(l.lineAmount)}</td>
@@ -290,10 +309,20 @@ export default function InboxDetailPage() {
                 <button type="button" className="primary" onClick={() => run('register', {
                   warehouseId: register.receiveStock && register.warehouseId ? Number(register.warehouseId) : null,
                   receiveStock: register.receiveStock,
+                  lots: register.receiveStock ? trackedLines.map((l) => ({
+                    lineId: l.id, lotNo: register.lots[l.id]?.lotNo ?? null, expiryDate: register.lots[l.id]?.expiryDate || null,
+                  })) : [],
                 }, 'Alış faturası oluşturulacak; cari alacak ve stok hareketleri yazılacak. Devam edilsin mi?')}>
                   Kayda al
                 </button>
               </div>
+              {register.receiveStock && trackedLines.map((l) => (
+                <div key={l.id} className="form-grid sub">
+                  <div><b>{l.description}</b><br /><small className="muted">{formatQty(l.quantity)} · partiyle izleniyor</small></div>
+                  <LotFields value={register.lots[l.id] ?? {}}
+                    onChange={(patch) => setRegister({ ...register, lots: { ...register.lots, [l.id]: { ...register.lots[l.id], ...patch } } })} />
+                </div>
+              ))}
             </section>
           )}
 

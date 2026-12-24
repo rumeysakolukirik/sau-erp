@@ -2,8 +2,8 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
 import { breadcrumb, visibleMenu } from './menu.js';
+import { ROLE_LABELS } from '../utils/format.js';
 
-const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo' };
 
 function initials(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toLocaleUpperCase('tr-TR')).join('');
@@ -12,7 +12,7 @@ function initials(name = '') {
 export default function Layout() {
   const { user, hasRole, logout } = useAuth();
   const { pathname } = useLocation();
-  const groups = visibleMenu(hasRole);
+  const groups = visibleMenu(hasRole, Boolean(user.warehouseId));
   const crumbs = breadcrumb(pathname);
 
   return (

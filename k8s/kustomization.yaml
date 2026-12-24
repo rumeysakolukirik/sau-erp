@@ -11,6 +11,7 @@ resources:
   - postgres.yaml
   - openldap.yaml
   - keycloak.yaml
+  - mailpit.yaml
   - backend.yaml
   - frontend.yaml
   - ingress.yaml
@@ -28,6 +29,9 @@ configMapGenerator:
       - KEYCLOAK_ISSUER_URI=http://keycloak.erp.localtest.me/realms/erp
       - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/erp/protocol/openid-connect/certs
       - ERP_STORAGE_DIR=/data/files
+      - MAIL_HOST=mailpit
+      - MAIL_PORT=1025
+      - APP_URL=http://erp.localtest.me
       - TZ=Europe/Istanbul
   - name: keycloak-realm
     files:

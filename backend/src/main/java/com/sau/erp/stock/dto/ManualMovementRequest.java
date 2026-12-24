@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
+ * Partiyle izlenen üründe girişte lotNo ve expiryDate, sayım eksiğinde lotId zorunludur (BR-30).
  * Elle stok hareketi: OPENING (açılış, miktar pozitif) veya COUNT_ADJ (sayım farkı, + fazla / - eksik).
  */
 public record ManualMovementRequest(
@@ -20,5 +21,8 @@ public record ManualMovementRequest(
         @NotNull LocalDate movementDate,
         @NotNull @Digits(integer = 14, fraction = 4) BigDecimal quantity,
         @DecimalMin("0") @Digits(integer = 14, fraction = 4) BigDecimal unitCost,
-        @NotBlank @Size(max = 500) String description) {
+        @NotBlank @Size(max = 500) String description,
+        @Size(max = 50) String lotNo,
+        LocalDate expiryDate,
+        Long lotId) {
 }

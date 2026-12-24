@@ -75,7 +75,7 @@ export default function PartyFinancePanel({ party, onChange }) {
               </button>
             )}
           </div>
-          {recons.data?.length === 0 ? <p className="muted">Mutabakat yok.</p> : (
+          {recons.data?.length === 0 ? <p className="muted">Mutabakat yok. Muhasebe dönem sonunda buradan gönderir.</p> : (
             <table>
               <thead>
                 <tr><th>Tarih</th><th className="num">Bizim bakiye</th><th className="num">Karşı taraf</th><th className="num">Fark</th><th>Durum</th><th /></tr>

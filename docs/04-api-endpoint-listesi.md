@@ -174,7 +174,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
 |---|---|---|---|---|
 | GET | `/api/v1/inbox` | `openOnly` (varsayılan `true`), `status`, `source` (`E_INVOICE`\|`EMAIL`\|`PAPER`), `assignedTo`, `page`, `size` | Gelen kutusu; yanıt süresi yakın olan önce | MUHASEBE, YONETICI, DEPO |
-| GET | `/api/v1/inbox/{id}` | — | Detay: satırlar, kontrol sonuçları, eşleşmeler, onay durumu | MUHASEBE, YONETICI, DEPO |
+| GET | `/api/v1/inbox/{id}` | — | Detay: satırlar, kontrol sonuçları, eşleşmeler, onay adımları (`steps`) | MUHASEBE, YONETICI, DEPO |
 | GET | `/api/v1/inbox/{id}/xml` | — | Gelen e-Faturanın UBL XML'i | MUHASEBE, YONETICI, DEPO |
 | POST | `/api/v1/inbox/e-invoices` | gövde: `{ "xml": "<Invoice…>" }` | Entegratörden e-Fatura al (mock). Gönderen ve ürünler otomatik eşleşir; ticari faturada 8 günlük süre başlar → `201` | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox` | gövde: `ManualInboxRequest` | E-posta / kâğıt fatura girişi (dosya önce `/attachments` ile yüklenir) → `201` | MUHASEBE |
@@ -185,13 +185,21 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/inbox/{id}/recheck` | — | Kontrolleri yeniden çalıştır | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox/{id}/accept` | — | Kabul. Kontrol hatası (FAIL) varsa `422`; tutar onay limitini aşarsa ve kullanıcı yönetici değilse `PENDING_APPROVAL`; ticari faturada KABUL yanıtı gönderilir | MUHASEBE, YONETICI (onay bekleyende yalnız YONETICI) |
 | POST | `/api/v1/inbox/{id}/reject` | `{ "reason": "…" }` (zorunlu) | Ret; ticari faturada RED yanıtı; süre dolduysa `422` | MUHASEBE, YONETICI |
-| POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
+| POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true, "lots": [{ "lineId": 7, "lotNo": "P1", "expiryDate": "2027-01-10" }] }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
 | POST | `/api/v1/inbox/auto-accept-expired` | `asOf` (ISO tarih, isteğe bağlı) | Süresi dolan ticari faturaları (gelen + giden) kabul edilmiş say; günlük görev de çalıştırır | YONETICI |
 | POST | `/api/v1/attachments` | multipart `file` | Dosya yükle (PDF, XML, PNG, JPEG; ≤10 MB) → `201` | MUHASEBE, YONETICI |
 | GET | `/api/v1/attachments/{id}` | — | Dosyayı indir | MUHASEBE, YONETICI, DEPO |
 | GET | `/api/v1/users` | — | Aktif kullanıcılar (atama için) | MUHASEBE, YONETICI |
+| GET | `/api/v1/inbox-mail` · `/{id}` | `openOnly` (varsayılan `true`), `page`, `size` | E-postayla gelen ekler (S15) | MUHASEBE, YONETICI |
+| GET | `/api/v1/inbox-mail/state` | — | Posta kutusu tanımlı mı, son okuma, hata, bekleyen sayısı | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox-mail/fetch` | — | Kutuyu şimdi oku → `{ mails, files, failed }` | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/release` | — | Gönderen tanındı: e-postanın karantinadaki ekleri işlenir | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/complete` | gövde: `ManualInboxRequest` | PDF'in bilgilerini gir → gelen belge, `201` | MUHASEBE |
+| POST | `/api/v1/inbox-mail/{id}/dismiss` | — | Fatura değil: listeden kaldır | MUHASEBE |
 
 **Kontroller:** `PARTY_MATCH`, `DUPLICATE` (BR-12), `TOTALS`, `VAT_CALC`, `PRODUCT_MATCH`, `DESPATCH_MATCH`, `DEADLINE` — sonuç `PASS` / `WARN` / `FAIL`. `FAIL` (süre hariç) kabulü engeller.
+
+**Onay adımları (`steps`, AKS-03):** `[{ nodeId, name, role, enteredAt, completedAt, completedByName, result }]`. `completedAt` yoksa belge o adımda, `role` rolünde bekliyor. `result`: `KABUL`, `RED`, `SURE_DOLDU` (sistem), `AKTARILDI`. Akış için bkz. [Teknik Analiz §7](03-teknik-analiz-dokumani.md#7-iş-akışı-jbpm-s14).
 
 **Örnek yanıt (kısaltılmış):** `POST /api/v1/inbox/e-invoices`
 
@@ -269,9 +277,9 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | Metot | Endpoint | Parametreler | Açıklama | Yetki |
 |---|---|---|---|---|
 | GET | `/api/v1/warehouses` | — | Depolar | Tüm roller |
-| POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address` | Depo oluştur / güncelle | DEPO, YONETICI |
+| POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address`, `kind` (`CENTRAL`\|`BRANCH`), `regionId` (şubede zorunlu) | Depo veya şube oluştur / güncelle | DEPO (merkez), YONETICI |
 | POST | `/api/v1/warehouses/{id}/deactivate` · `/activate` | — | Pasif depoya hareket girilemez | DEPO, YONETICI |
-| GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama | Tüm roller |
+| GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama; satış fiyatı ve KDV oranı da döner | Tüm roller |
 | GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı | Tüm roller |
 | POST / PUT | `/api/v1/products` · `/{id}` | gövde: `ProductRequest` (+`version`) | Ürün/hizmet kartı. Hizmet stok takip edilmez; stokta miktarı olan ürünün birimi değişmez | DEPO, YONETICI |
 | POST | `/api/v1/products/{id}/deactivate` · `/activate` | — | Pasif ürünle belge düzenlenemez | DEPO, YONETICI |
@@ -279,7 +287,23 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/stock/below-minimum` | — | Minimum stok altındaki ürünler (tüm depolar toplamı) | Tüm roller |
 | GET | `/api/v1/stock/movements` | `productId` veya `warehouseId`, `page`, `size` | Hareket geçmişi (belge izi: `despatchLineId`, `transferGroup`) | Tüm roller |
 | POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description` | Elle hareket → `201` | DEPO |
-| POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Depolar arası transfer (çıkış + giriş, aynı `transferGroup`) → `201` | DEPO |
+| POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Merkez depoları arası transfer (çıkış + giriş, aynı `transferGroup`) → `201`. Şubeye veya şubeden `422`: `/transfers` kullanılır | DEPO |
+| GET | `/api/v1/stock/lots` | `productId`, `warehouseId`, `status` (`OK,NEAR,SEPARATED,ALLOWED,EXPIRED`) | Stoktaki partiler, tarihi en yakın olan önce (SKT-01) | Tüm roller, BOLGE_MUDURU |
+| POST | `/api/v1/stock/lots/waste` | gövde: `lotId`, `warehouseId`, `quantity`, `description` | İmha: fire hareketi (SKT-04) | DEPO |
+| POST | `/api/v1/stock/lots/{id}/allow-sale` | gövde: `note` | TETT'si geçen partiyi satışa açar; STT için `422` (BR-29) | YONETICI |
+| POST | `/api/v1/branch-sales` | çok parçalı: `file` (CSV: `sube_kodu;tarih;urun_kodu;miktar;tutar`) | Gün sonu satışını işler → `201`. Aynı dosya `409`, hatalı satır `400` ve hiçbir satır yazılmaz (SUB-02) | DEPO (kendi şubesi), MUHASEBE |
+| GET | `/api/v1/branch-sales` | — | İşlenen son 100 dosya | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU |
+| GET | `/api/v1/transfers` · `/{id}` | `status` (virgülle birden çok) | Transferler; ayrıntıda hesap, adımlar ve `actions` (kullanıcının yapabildikleri) | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU (kendi alanı) |
+| POST | `/api/v1/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `note`, `lines[{productId, quantity}]` | Merkezden şubeye dağıtım → `201` | DEPO (merkez) |
+| POST | `/api/v1/transfers/refresh` | — | Önerileri bugünkü stok ve satışla yeniler (TRF-01) | YONETICI, BOLGE_MUDURU |
+| POST | `/api/v1/transfers/{id}/approve` · `/reject` | gövde (ret): `reason` | Öneriye karar (TRF-02). Süresi geçince yalnızca yönetici (AKS-02) | BOLGE_MUDURU, YONETICI |
+| POST | `/api/v1/transfers/{id}/ship` · `/cancel` | gövde: `vehiclePlate` · `reason` | Sevk irsaliyesini numaralar ve stoktan düşer (TRF-03) · sevkten önce vazgeçer | DEPO (gönderen) |
+| POST | `/api/v1/transfers/{id}/receive` | gövde: `lines[{lineId, quantity}]` | Sayılan miktar stoğa girer (BR-31). Gönderen kişi teslim alamaz | DEPO (alan) |
+| POST | `/api/v1/transfers/{id}/differences` | gövde: `lineId`, `kind` (`WASTE`\|`COUNT`\|`RETURN`), `note` | Eksik teslimi açıklar | BOLGE_MUDURU, YONETICI |
+| GET | `/api/v1/transfers/{id}/pdf` | — | Sevk irsaliyesi PDF'i; sevkten önce `422` | YONETICI, MUHASEBE, DEPO, BOLGE_MUDURU |
+| GET / POST | `/api/v1/regions` | gövde: `code`, `name` | Bölgeler | Okuma: tümü · Yazma: YONETICI |
+| GET | `/api/v1/regions/users` | — | Depo çalışanı ve bölge müdürlerinin gördüğü yer | YONETICI |
+| PUT | `/api/v1/regions/users/{userId}` | gövde: `regionId`, `warehouseId` | Bölge veya şube atar (SUB-01) | YONETICI |
 
 **Örnek yanıt:** `GET /api/v1/stock/balances?productId=7`
 
@@ -306,7 +330,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/despatches/{id}/approve` | — | Onay: stok hareketleri oluşur; satış irsaliyesine `IRS<yıl><9 hane>` numarası verilir. Yetersiz stok → `422` | DEPO |
 | POST | `/api/v1/despatches/{id}/cancel` | — | Taslak doğrudan; onaylı irsaliye ters kayıtla iptal. Faturalanmış irsaliye iptal edilemez | DEPO |
 
-**Kurallar:** Satış irsaliyesi yalnızca müşteriye, alış irsaliyesi yalnızca tedarikçiye; pasif cari/ürün/depo kullanılamaz; alış irsaliyesinde tedarikçinin irsaliye numarası zorunlu ve tedarikçi bazında tekil; hizmet kalemleri stok hareketi üretmez; negatif stok `stock.allowNegative` parametresine bağlı (varsayılan kapalı).
+**Kurallar:** Satış irsaliyesi yalnızca müşteriye, alış irsaliyesi yalnızca tedarikçiye; pasif cari/ürün/depo kullanılamaz; alış irsaliyesinde tedarikçinin irsaliye numarası zorunlu ve tedarikçi bazında tekil; hizmet kalemleri stok hareketi üretmez; negatif stok `stock.allowNegative` parametresine bağlı (varsayılan kapalı); `purpose` (`SALE`, `SAMPLE`, `CONSIGNMENT`) satış irsaliyesinin amacıdır, numune ve konsinye için fatura beklenmez.
 
 **Örnek istek:** `POST /api/v1/despatches`
 
@@ -427,6 +451,56 @@ POST /api/v1/migration/PARTY?dryRun=true   (file=cari.csv)
   "failureMessage": "3 satırda hata var; hiçbir kayıt aktarılmadı. Düzeltip yeniden deneyin.",
   "errors": [ { "rowNo": 3, "field": "vkn_tckn", "message": "Geçerli bir VKN giriniz (10 hane, kontrol hanesi tutmalı)" } ] } }
 ```
+
+## Parametre Merkezi, Bugün Masası ve e-posta (S12)
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/parameters?asOf=` | YON, MUH | Parametreler; `asOf` verilirse o günkü değerler (PRM-01, BR-23) |
+| GET | `/parameters/{key}/history` | YON, MUH | Değişiklik geçmişi (PRM-02) |
+| PUT | `/parameters/{key}` | YON | `{value, validFrom?, note?}`; tür ve aralık denetlenir, geçmiş tarih verilemez |
+| GET | `/work-items` | Tümü | Role göre iş listesi; sıra: yasal süre, TL etkisi, bekleme süresi (BGN-01). `dueDate` ekrandaki son tarihtir: yasal süre, yoksa vade veya yanıt süresi. Depoya tutar verilmez |
+| GET | `/invoices/{id}/pdf` | MUH, SAT, YON | Fatura PDF görüntüsü (FKS-12) |
+| GET | `/parties/{id}/statement/pdf?from=&to=` | MUH, SAT, YON | Ekstre PDF'i |
+| POST | `/invoices/{id}/email` | MUH, SAT, YON | `{to, note?}`; faturayı PDF ekiyle sıraya alır, `202` (EPS-01) |
+| POST | `/parties/{id}/statement/email?from=&to=` | MUH, SAT, YON | `{to, note?}`; ekstreyi sıraya alır, `202` |
+| GET | `/invoices/{id}/emails`, `/parties/{id}/emails` | MUH, SAT, YON | Gönderimler ve sonuçları |
+| GET | `/emails?status=&page=&size=`, `/emails/{id}` | MUH, YON | Giden e-postalar; çalışan bildirimlerini yalnızca YON görür |
+| PUT | `/emails/{id}` | MUH, YON | Taslağı düzenle `{to, subject, body}` |
+| POST | `/emails/{id}/approve` · `/cancel` · `/retry` | MUH, YON | Taslağı onayla · göndermekten vazgeç · hatalıyı yeniden dene |
+| POST | `/emails/reminders/prepare?day=` | MUH, YON | Vade hatırlatma taslaklarını şimdi hazırla (normalde her gün 08:00, EPS-02) |
+| GET, PUT | `/me/notifications` | Tümü | Kendi bildirim adresim ve aboneliklerim (EPS-03) |
+| POST | `/me/notifications/test` · `/summary` | Tümü | Kendime deneme e-postası · bugünün özeti (dakikada bir) |
+| POST, DELETE | `/invoices/{id}/dispute` | MUH, YON | İtirazlı işaretle `{note}` / kaldır; itirazlıya hatırlatma gitmez (BR-24) |
+
+**E-posta kuyruğu:** e-posta, işi yapan işlemle aynı transaction'da `email_message` tablosuna yazılır ve 15 saniyede bir çalışan görevle
+SMTP üzerinden gönderilir. Posta sunucusu kapalıysa iş durmaz; 1 ve 5 dakika sonra yeniden denenir, üçüncü hatada `FAILED` olur ve
+Bugün Masası'na düşer. `event_key` aynı olay için ikinci e-postayı, `FOR UPDATE SKIP LOCKED` iki uygulama kopyasının aynı kaydı almasını engeller.
+
+**Değişen kurallar:** `invoice.selfApprovalLimitTry` üstündeki satış faturasını hazırlayan onaylayamaz, `403` (BR-26) · e-Arşiv iptali alıcıya
+iletildikten sonra `invoice.eArchiveCancelDays` günle sınırlı, `422` (BR-17) · ticari fatura yanıt süresi `inbox.commercialResponseDays`
+parametresinden okunur (BR-11) · temel e-Faturanın reddi `objectionMethod` (`KEP`, `NOTER`, `TAAHHUTLU_MEKTUP`), `objectionReference` ve
+`objectionDate` ister, `400` (BR-25) · DEPO rolüne cari kartta `balance` ve `riskLimit` dönmez (BR-28).
+
+## Maliyet ve Kaçak Radarı (S13)
+
+| Metot | Yol | Rol | Açıklama |
+|---|---|---|---|
+| GET | `/products/{id}/cost` | MUH, YON | Ağırlıklı ortalama maliyet, son alış fiyatı, stok değeri (MAL-01) |
+| GET | `/invoices/{id}/cost-check` | MUH, SAT, YON | Maliyet altı satır uyarısı; SATIS yalnızca uyarıyı görür, tutarları görmez |
+| GET | `/reports/margins?from&to&groupBy=invoice\|product\|party` | MUH, YON | Kâr ve marj; maliyeti bilinmeyen satışlar ayrı sütunda |
+| GET | `/radar/summary` | MUH, YON | Sınıf toplamları (kayıp, risk, bağlı para ayrı), son tarama, yanlış alarm oranı, aylık kazanım |
+| GET | `/radar/findings?status&rule&category&includeMinor&page&size` | MUH, YON | Bulgular; `status` yoksa açık ve incelenenler, TL etkisine göre |
+| GET | `/radar/findings/{id}` | MUH, YON | Bulgu, kanıt belgesi ve önerilen adım |
+| POST | `/radar/scan` | MUH, YON | Taramayı şimdi çalıştırır |
+| POST | `/radar/findings/{id}/take` · `/resolve` · `/false-alarm` | MUH, YON | İncelemeye al · çözüldü (not ve kazanılan tutar) · yanlış alarm `{reason}` |
+| POST | `/radar/findings/{id}/false-alarm/decision?approved=` | MUH, YON | Yüksek tutarlı yanlış alarm için ikinci kişinin kararı |
+| POST | `/radar/findings/{id}/invoice-draft` | MUH | Faturalanmamış irsaliyeden fatura taslağı, `201` (RAD-10) |
+| PUT | `/payments/{id}/advance?value=` | MUH, YON | Tahsilatı avans olarak işaretler; KR-07 uyarmaz |
+
+**Kurallar:** KR-01, 02, 03, 04, 06, 07, 08, 10 ve 11. KR-05 satın alma siparişini, KR-09 iskonto onayını gerektirdiği için yok.
+KR-10'un iptal süresi bölümü yalnızca itirazlı e-Arşiv faturalarına bakar. Tarama her gece 03:00'te ve belge onaylarından
+kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 
 ## Sistem
 

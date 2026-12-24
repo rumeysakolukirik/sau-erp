@@ -60,7 +60,7 @@ docker build -t erp-frontend:latest --build-arg VITE_KEYCLOAK_URL=http://keycloa
 infra/ci/verify-k8s.sh
 ```
 
-Sonra tarayıcıda http://erp.localtest.me (kullanıcılar README'deki gibi).
+Sonra tarayıcıda http://erp.localtest.me (kullanıcılar [Kurulum ve Ayarlar](06-kurulum.md)'daki gibi).
 
 ## 4. Performans testi (`perf/k6/erp-load.js`)
 

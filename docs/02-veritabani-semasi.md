@@ -25,7 +25,7 @@
 |---|---|
 | Ortak tanımlar | `app_user`, `company`, `currency`, `exchange_rate`, `unit`, `vat_rate`, `invoice_series`, `app_parameter`, `attachment` |
 | Cari | `party`, `party_address`, `party_contact`, `party_transaction`, `reconciliation` |
-| Stok | `product`, `warehouse`, `stock_movement`, `despatch`, `despatch_line` |
+| Stok | `region`, `product`, `warehouse`, `stock_lot`, `stock_movement`, `despatch`, `despatch_line` |
 | Fatura | `invoice`, `invoice_line`, `invoice_despatch`, `invoice_status_history`, `einvoice_submission` |
 | Fatura kabul | `inbox_document`, `inbox_document_line`, `inbox_check_result` |
 | Finans | `treasury_account`, `treasury_movement`, `payment`, `payment_allocation`, `cheque`, `cheque_movement` |
@@ -316,7 +316,7 @@ erDiagram
         date response_deadline
         varchar reject_reason
         bigint assigned_to FK
-        bigint process_instance_id "jBPM"
+        varchar process_instance_id "jBPM süreç kimliği (UUID)"
         bigint purchase_invoice_id FK
     }
     INBOX_DOCUMENT_LINE {
@@ -346,6 +346,10 @@ erDiagram
     INBOX_DOCUMENT ||--o{ INBOX_CHECK_RESULT : ""
     ATTACHMENT |o--o{ INBOX_DOCUMENT : ""
 ```
+
+**E-postayla gelen ekler (V11):** `inbox_mail` alınan her e-postayı (tekil `message_key`), `inbox_mail_file` her eki ve sonucunu tutar (`IMPORTED`, `WAITING`, `QUARANTINED`, `DUPLICATE`, `REJECTED`, `DISMISSED`); kutuya alınan ek `inbox_document_id` ile belgeye bağlanır. `inbox_mail_state` tek satırdır: son okuma zamanı ve hatası.
+
+**Onay süreci (V10):** `process_step` her adımın kişisini ve zamanını tutar. `process_instances`, `correlation_instances`, `business_key_mapping` ve `event_types` jBPM'in kendi tablolarıdır; uygulama kodu bunlara yazmaz.
 
 ### 3.6 Finans
 
@@ -461,3 +465,30 @@ Uygulama katmanında kontrol edilenler: VKN/TCKN algoritması, kapama toplamın�
 | `V6__data_migration.sql` ✅ | Veri geçişi: `party`, `product`, `treasury_movement` tablolarına `migration_batch_id` (geri alma için), paket hata mesajı ve geri alma bilgisi. Demo verisi SQL yerine `demo-data/` CSV'leri ile veri geçişi ekranından yüklenir | S9 |
 | `V7__indexes_reporting.sql` | Rapor sorguları için ek indeksler (ölçümden sonra) | S9 |
 | `V8__balance_snapshots.sql` | Gerekirse dönem sonu bakiye özet tabloları | S9 |
+
+## Şube, bölge ve parti (V12)
+
+| Tablo / sütun | Ne tutar |
+|---|---|
+| `region` | Şubelerin bağlı olduğu bölge |
+| `warehouse.kind`, `region_id` | Merkez deposu (`CENTRAL`) veya şube (`BRANCH`). Şubede bölge zorunludur (CHECK) |
+| `app_user.region_id`, `warehouse_id` | Bölge müdürünün bölgesi, şube çalışanının şubesi. Rol Keycloak'tan, alan buradan gelir |
+| `product.expiry_kind`, `expiry_warn_days` | Doluysa ürün partiyle izlenir: `STT` veya `TETT`. Boşsa ürün eskisi gibi çalışır |
+| `stock_lot` | Parti no, tarih, tarih türü ve TETT için yönetici kararı. `(product_id, lot_no)` tekildir |
+| `stock_movement.lot_id`, `lot_reason` | Hareketin partisi ve en yakın tarihli parti atlandıysa gerekçesi. Partinin miktarı bu hareketlerin toplamıdır |
+| `stock_movement.movement_type = 'WASTE'` | Fire (imha) |
+| `despatch_line.lot_no`, `expiry_date`, `lot_id`, `lot_reason` | Alışta gelen parti, satışta seçilen parti |
+
+Partinin miktarı ayrı bir sütunda tutulmaz; hareketlerden toplanır. Böylece stok toplamı ile parti toplamı birbirinden ayrılamaz.
+
+## Gün sonu satışı ve transfer (V13)
+
+| Tablo / sütun | Ne tutar |
+|---|---|
+| `branch_sales_file` | İşlenen dosya. `sha256` tekildir: aynı dosya ikinci kez işlenmez (SUB-02) |
+| `branch_sale` | Şube, gün, ürün, miktar ve tutar. `(warehouse_id, sale_date, product_id)` tekildir |
+| `branch_transfer` | Transfer belgesi: öneri (`PROPOSAL`) veya merkezden dağıtım (`MANUAL`), durum, sevk irsaliyesi no, önerinin hesabı, jBPM süreç kimliği |
+| `branch_transfer_line` | Ürün, parti, gönderilen ve teslim alınan miktar, farkın açıklaması |
+| `stock_movement.transfer_group` | Transferin çıkış ve giriş hareketlerini bağlar (`branch_transfer.movement_group`) |
+
+Kuralların bir kısmı veritabanında da durur: irsaliye numarası olmadan `SHIPPED` olunamaz, teslim alınan miktar gönderileni aşamaz, açıklamasız fark kapanamaz. Yoldaki mal ayrı bir depoda tutulmaz; çıkış yazılmış, giriş henüz yazılmamıştır.

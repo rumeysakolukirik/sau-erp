@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { productLabel, searchProducts } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
+import { LotFields, LotSelect } from '../../components/LotFields.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { fieldErrors, formatQty } from '../../utils/format.js';
 
@@ -10,10 +12,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 const goodsOnly = (q) => searchProducts(q, { type: 'GOODS' }).then((items) => items.filter((p) => p.trackStock));
 
 function ManualMovement({ warehouses }) {
-  const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: today(), quantity: '', unitCost: '', description: '' });
+  const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: today(), quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const tracked = Boolean(form.product?.expiryKind);
+  const incoming = Number(form.quantity) >= 0;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -27,9 +32,10 @@ function ManualMovement({ warehouses }) {
         quantity: Number(form.quantity),
         unitCost: form.unitCost === '' ? null : Number(form.unitCost),
         description: form.description,
+        ...(tracked && (incoming ? { lotNo: form.lotNo, expiryDate: form.expiryDate || null } : { lotId: Number(form.lotId) || null })),
       });
       setMessage({ ok: true, text: `Kaydedildi: ${m.productCode} ${formatQty(m.quantity)} (${m.warehouseCode})` });
-      setForm({ ...form, quantity: '', unitCost: '', description: '' });
+      setForm({ ...form, quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
       setErrors({});
     } catch (err) {
       setMessage({ ok: false, text: err.message });
@@ -67,6 +73,13 @@ function ManualMovement({ warehouses }) {
         <Field label="Miktar" required error={errors.quantity}>
           <input type="number" step="0.0001" value={form.quantity} onChange={set('quantity')} />
         </Field>
+        {tracked && incoming && <LotFields value={form} onChange={(patch) => setForm({ ...form, ...patch })} errors={errors} />}
+        {tracked && !incoming && (
+          <Field label="Eksik çıkan parti" required error={errors.lotId}>
+            <LotSelect productId={form.product.id} warehouseId={form.warehouseId} value={form.lotId}
+              onChange={(lotId) => setForm({ ...form, lotId })} empty="Parti seçin" includeExpired />
+          </Field>
+        )}
         <Field label="Birim maliyet" error={errors.unitCost}>
           <input type="number" min="0" step="0.0001" value={form.unitCost} onChange={set('unitCost')} />
         </Field>
@@ -113,7 +126,8 @@ function Transfer({ warehouses }) {
 
   return (
     <section className="card">
-      <h2>Depolar arası transfer</h2>
+      <h2>Merkez depoları arası transfer</h2>
+      <p className="muted">Şubeye giden mal için <Link to="/stok/transferler/yeni">Şubeye mal gönder</Link> ekranını kullanın.</p>
       {message && <div className={message.ok ? 'info' : 'alert'}>{message.text}</div>}
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -170,7 +184,7 @@ export default function StockOperationsPage() {
     <>
       <h1>Stok İşlemleri</h1>
       <ManualMovement warehouses={active} />
-      <Transfer warehouses={active} />
+      <Transfer warehouses={active.filter((w) => w.kind === 'CENTRAL')} />
     </>
   );
 }

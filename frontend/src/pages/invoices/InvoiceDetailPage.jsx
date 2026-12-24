@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import EmailHistory from '../../components/EmailHistory.jsx';
+import SendEmailForm from '../../components/SendEmailForm.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import {
+  formatAmount,
+  formatUnit,
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
 import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
@@ -70,7 +74,7 @@ function ReturnForm({ invoice, onDone }) {
               <tr key={l.id}>
                 <td>{l.description}</td>
                 <td className="num">
-                  {formatQty(l.quantity)} {l.unitCode}
+                  {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                 </td>
                 <td className="num">
                   <input
@@ -114,7 +118,7 @@ function ReturnForm({ invoice, onDone }) {
             </dt>
             <dd className="num">
               <b>
-                {formatMoney(preview.payable)} {invoice.currencyCode}
+                {formatAmount(preview.payable, invoice.currencyCode)}
               </b>
             </dd>
           </dl>
@@ -130,6 +134,32 @@ function ReturnForm({ invoice, onDone }) {
   );
 }
 
+/** Maliyet altı satış uyarısı (MAL-03). Satış rolüne sunucu tutar göndermez. */
+function CostWarning({ check, draft }) {
+  if (!check?.belowCost) return null;
+  return (
+    <div className="notice" role="status">
+      <b>{draft ? 'Bu fatura maliyetin altında satış içeriyor.' : 'Bu faturada maliyetin altında satış var.'}</b>
+      {check.totalDifferenceTry !== undefined && ` Toplam fark ${formatMoney(check.totalDifferenceTry)} ₺.`}
+      <ul>
+        {check.lines.map((l) => (
+          <li key={l.lineNo}>
+            {l.description}
+            {l.kind && `: satış ${formatMoney(l.unitPriceTry)} ₺, ${l.kind === 'BELOW_AVERAGE'
+              ? `ortalama maliyet ${formatMoney(l.averageCost)} ₺` : `son alış ${formatMoney(l.lastPurchasePrice)} ₺ (yerine koyma zararı)`}, fark ${formatMoney(l.differenceTry)} ₺`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Onay notundaki belge türü ve senaryo kodlarını adıyla yazar. */
+const readableNote = (note) => {
+  const [kind, profile] = note.split(' / ');
+  return DOCUMENT_KINDS[kind] && PROFILES[profile] ? `${DOCUMENT_KINDS[kind]} · ${PROFILES[profile]} senaryo` : note;
+};
+
 export default function InvoiceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -138,11 +168,14 @@ export default function InvoiceDetailPage() {
   const [message, setMessage] = useState(null);
   const [ubl, setUbl] = useState(null);
   const [showReturn, setShowReturn] = useState(false);
+  const [mailTo, setMailTo] = useState(null);   // null: form kapalı
   const invoice = useApi(() => api.get(`/invoices/${id}`), [id, reload]);
+  const costCheck = useApi(() => api.get(`/invoices/${id}/cost-check`), [id, reload]);
   const inv = invoice.data;
 
   const drafter = hasRole('SATIS') || hasRole('MUHASEBE');
   const approver = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const valid = inv && !['DRAFT', 'CANCELLED', 'REJECTED'].includes(inv.status);
 
   const run = async (path, { confirmText, body } = {}) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -168,6 +201,25 @@ export default function InvoiceDetailPage() {
   const reject = () => {
     const reason = window.prompt('Ret gerekçesi');
     if (reason) run('receiver-response', { body: { accepted: false, reason } });
+  };
+
+  const dispute = () => {
+    const note = window.prompt('Müşterinin itirazı (bu faturaya vade hatırlatması gönderilmez)');
+    if (note && note.trim()) run('dispute', { body: { note } });
+  };
+
+  const resolveDispute = async () => {
+    try {
+      await api.delete(`/invoices/${id}/dispute`);
+      setReload((r) => r + 1);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  const openMailForm = async () => {
+    const party = await api.get(`/parties/${inv.partyId}`).catch(() => null);
+    setMailTo(party?.email ?? '');
   };
 
   const showUbl = async () => {
@@ -228,6 +280,21 @@ export default function InvoiceDetailPage() {
                   </button>
                 </>
               )}
+              {inv.invoiceNo && (
+                <button type="button" onClick={() => api.openBlob(`/invoices/${id}/pdf`).catch((e) => setMessage(e.message))}>
+                  PDF
+                </button>
+              )}
+              {valid && (
+                <button type="button" onClick={openMailForm}>
+                  E-posta gönder
+                </button>
+              )}
+              {valid && inv.invoiceType !== 'IADE' && approver && (
+                <button type="button" onClick={inv.disputedAt ? resolveDispute : dispute}>
+                  {inv.disputedAt ? 'İtirazı kaldır' : 'İtirazlı işaretle'}
+                </button>
+              )}
               {inv.ettn && (
                 <button type="button" onClick={showUbl}>
                   UBL XML
@@ -246,6 +313,16 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          <CostWarning check={costCheck.data} draft={inv.status === 'DRAFT'} />
+          {inv.disputedAt && <div className="alert">İtirazlı fatura: {inv.disputeNote}. Vade hatırlatması gönderilmez.</div>}
+          {mailTo !== null && (
+            <SendEmailForm title="Faturayı PDF ekiyle gönder" defaultTo={mailTo} onClose={() => setMailTo(null)}
+              onSend={async (body) => {
+                await api.post(`/invoices/${id}/email`, body);
+                setMailTo(null);
+                setReload((r) => r + 1);
+              }} />
+          )}
           {showReturn && <ReturnForm invoice={inv} onDone={() => setShowReturn(false)} />}
 
           <div className="grid">
@@ -310,7 +387,7 @@ export default function InvoiceDetailPage() {
                 </dt>
                 <dd className="num">
                   <b>
-                    {formatMoney(inv.payableAmount)} {inv.currencyCode}
+                    {formatAmount(inv.payableAmount, inv.currencyCode)}
                   </b>
                 </dd>
                 {inv.currencyCode !== 'TRY' && (
@@ -347,7 +424,7 @@ export default function InvoiceDetailPage() {
                       {l.exemptionCode && <small className="muted"> · istisna {l.exemptionCode}</small>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatMoney(l.unitPrice)}</td>
                     <td className="num">{Number(l.discountRate) ? Number(l.discountRate) : ''}</td>
@@ -369,7 +446,7 @@ export default function InvoiceDetailPage() {
                 {inv.history.map((h, i) => (
                   <li key={i}>
                     <b>{INVOICE_STATUSES[h.toStatus]}</b> <small className="muted">{new Date(h.changedAt).toLocaleString('tr-TR')}</small>
-                    {h.note && <div className="muted">{h.note}</div>}
+                    {h.note && <div className="muted">{readableNote(h.note)}</div>}
                   </li>
                 ))}
               </ul>
@@ -387,6 +464,8 @@ export default function InvoiceDetailPage() {
               </ul>
             </section>
           </div>
+
+          {inv.invoiceNo && <EmailHistory path={`/invoices/${id}/emails`} reloadKey={reload} />}
 
           {ubl && (
             <section className="card">

@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
+import { formatAmount, formatDate, formatMoney, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
 
 export default function PaymentListPage() {
   const { hasRole } = useAuth();
@@ -65,7 +65,7 @@ export default function PaymentListPage() {
                     {p.partyCode} · {p.partyName}
                   </td>
                   <td className="num">
-                    {formatMoney(p.amount)} {p.currencyCode}
+                    {formatAmount(p.amount, p.currencyCode)}
                   </td>
                   <td className="num">{Number(p.unallocatedAmount) ? formatMoney(p.unallocatedAmount) : '—'}</td>
                 </tr>

@@ -2,6 +2,7 @@ package com.sau.erp.invoice.service;
 
 import com.sau.erp.audit.AuditService;
 import com.sau.erp.common.exception.BusinessException;
+import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.logging.RequestContext;
 import com.sau.erp.common.parameter.ParameterService;
@@ -33,7 +34,6 @@ import com.sau.erp.party.domain.PartyAddress;
 import com.sau.erp.party.domain.TransactionSource;
 import com.sau.erp.party.dto.BalanceDto;
 import com.sau.erp.party.service.PartyService;
-import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.service.DespatchService;
 import com.sau.erp.stock.service.ProductService;
@@ -135,6 +135,9 @@ public class InvoiceLifecycleService {
             throw new BusinessException("Kalemi olmayan fatura onaylanamaz");
         }
         boolean isReturn = inv.getInvoiceType() == InvoiceType.IADE;
+        if (!isReturn) {
+            requireSecondPerson(inv);
+        }
         Party party = partyService.requireForDocument(inv.getPartyId(), true);
         List<String> notes = new ArrayList<>();
 
@@ -171,7 +174,8 @@ public class InvoiceLifecycleService {
 
         // BR-05: irsaliyeden sonra en geç 7 gün
         if (!inv.getDespatchIds().isEmpty()) {
-            int maxDays = Integer.parseInt(parameters.get("invoice.maxDaysAfterDespatch", "7"));
+            int maxDays = Integer.parseInt(parameters.get(ParameterService.MAX_DAYS_AFTER_DESPATCH, "7",
+                    inv.getIssueDate()));
             LocalDate latest = despatchDates(inv);
             if (latest != null && ChronoUnit.DAYS.between(latest, inv.getIssueDate()) > maxDays) {
                 notes.add("UYARI: fatura irsaliyeden " + maxDays + " günden sonra düzenlendi (BR-05)");
@@ -217,9 +221,13 @@ public class InvoiceLifecycleService {
         for (InvoiceLine l : inv.getLines()) {
             Product p = l.getProductId() == null ? null : products.get(l.getProductId());
             if (p != null && p.movesStock() && l.getDespatchLineId() == null) {
-                stockService.recordInvoiceMovement(p.getId(), inv.getWarehouseId(), inv.getIssueDate(),
-                        isReturn ? MovementType.SALES_RETURN : MovementType.SALE,
-                        isReturn ? l.getQuantity() : l.getQuantity().negate(), l.getId(), desc, userId);
+                if (isReturn) {
+                    stockService.recordInvoiceReturn(p, inv.getWarehouseId(), inv.getIssueDate(), l.getQuantity(), l.getId(),
+                            l.getOriginalLineId(), originalDespatchLine(l), desc, userId);
+                } else {
+                    stockService.recordInvoiceSale(p, inv.getWarehouseId(), inv.getIssueDate(), l.getQuantity(), l.getId(),
+                            desc, userId);
+                }
             }
         }
         // Cari hareket (BR-08: belge dövizi + TL karşılığı)
@@ -284,7 +292,8 @@ public class InvoiceLifecycleService {
             Long userId = currentUser.currentUserId();
             inv.changeStatus(InvoiceStatus.DELIVERED, userId);
             history(inv, InvoiceStatus.SENT, InvoiceStatus.DELIVERED,
-                    inv.getProfile() == InvoiceProfile.TICARIFATURA ? "Alıcıya ulaştı; kabul/ret yanıtı bekleniyor (8 gün)"
+                    inv.getProfile() == InvoiceProfile.TICARIFATURA ? "Alıcıya ulaştı; kabul/ret yanıtı bekleniyor ("
+                            + parameters.getInt(ParameterService.COMMERCIAL_RESPONSE_DAYS, 8) + " gün)"
                             : "Alıcıya ulaştı", userId);
         }
         return invoiceService.toDetail(inv);
@@ -329,6 +338,7 @@ public class InvoiceLifecycleService {
                     throw new BusinessException("Alıcıya iletilmiş e-Fatura iptal edilemez; iade faturası düzenleyin");
                 }
                 // İade edilen kısım zaten geri alındı; asıl fatura da ters kaydedilirse stok ve cari iki kez düzelir
+                requireArchiveCancelWindow(inv);
                 Integer activeReturns = jdbc.queryForObject("""
                         select count(*) from invoice
                         where original_invoice_id = ? and status not in ('CANCELLED', 'REJECTED')
@@ -348,26 +358,49 @@ public class InvoiceLifecycleService {
     }
 
     /**
-     * Alıcıya ulaşmasından 8 gün geçmiş ve yanıt gelmemiş ticari satış faturalarını kabul edilmiş sayar (BR-11).
+     * Alıcıya ulaşmasından sonra yanıt süresi (parametre, varsayılan 8 gün) geçmiş ve yanıt gelmemiş ticari satış faturalarını kabul edilmiş sayar (BR-11).
      * Zamanlanmış görev çağırır; asOf, testte ve yönetim ekranında tarih verilebilmesi içindir.
      */
     public int autoAcceptExpiredSales(java.time.Instant asOf) {
-        List<Long> ids = jdbc.queryForList("""
-                select i.id from invoice i
+        Map<Long, Integer> expired = new LinkedHashMap<>();
+        jdbc.query("""
+                select i.id, min(h.changed_at) as delivered_at from invoice i
+                join invoice_status_history h on h.invoice_id = i.id and h.to_status = 'DELIVERED'
                 where i.direction = 'SALES' and i.status = 'DELIVERED' and i.profile = 'TICARIFATURA'
-                  and exists (select 1 from invoice_status_history h
-                              where h.invoice_id = i.id and h.to_status = 'DELIVERED' and h.changed_at < ?)
-                """, Long.class, java.sql.Timestamp.from(asOf.minus(8, ChronoUnit.DAYS)));
-        for (Long id : ids) {
+                group by i.id order by i.id
+                """, rs -> {
+            java.time.Instant delivered = rs.getTimestamp("delivered_at").toInstant();
+            // Süre, belgenin ulaştığı gün geçerli olan parametreden okunur (BR-23)
+            int days = Integer.parseInt(parameters.get(ParameterService.COMMERCIAL_RESPONSE_DAYS, "8",
+                    LocalDate.ofInstant(delivered, TR)));
+            if (delivered.isBefore(asOf.minus(days, ChronoUnit.DAYS))) {
+                expired.put(rs.getLong("id"), days);
+            }
+        });
+        expired.forEach((id, days) -> {
             Invoice inv = invoiceService.find(id);
             inv.changeStatus(InvoiceStatus.ACCEPTED, null);
             history(inv, InvoiceStatus.DELIVERED, InvoiceStatus.ACCEPTED,
-                    "8 gün içinde yanıt gelmedi; kabul edilmiş sayıldı (BR-11)", null);
+                    days + " gün içinde yanıt gelmedi; kabul edilmiş sayıldı (BR-11)", null);
+        });
+        if (!expired.isEmpty()) {
+            log.info("Süresi dolan {} ticari satış faturası kabul edilmiş sayıldı", expired.size());
         }
-        if (!ids.isEmpty()) {
-            log.info("Süresi dolan {} ticari satış faturası kabul edilmiş sayıldı", ids.size());
+        return expired.size();
+    }
+
+    /** İtiraz işareti (BR-24): itirazlı faturaya vade hatırlatması gönderilmez. note boşsa itiraz kaldırılır. */
+    public InvoiceDetailDto dispute(Long id, String note) {
+        Invoice inv = invoiceService.find(id);
+        if (!inv.getStatus().isPosted()) {
+            throw new BusinessException("Yalnızca onaylanmış fatura itirazlı işaretlenebilir (durum: " + inv.getStatus() + ")");
         }
-        return ids.size();
+        Long userId = currentUser.currentUserId();
+        boolean on = note != null && !note.isBlank();
+        inv.markDisputed(on ? note.trim() : null, userId);
+        history(inv, inv.getStatus(), inv.getStatus(), on ? "İtiraz: " + note.trim() : "İtiraz kaldırıldı", userId);
+        audit.record("INVOICE", id, on ? "DISPUTE" : "DISPUTE_RESOLVED", null, Map.of("note", on ? note.trim() : ""), userId);
+        return invoiceService.toDetail(inv);
     }
 
     /** Onaylı faturanın UBL-TR XML'i (onaydan önce numara/ETTN olmadığı için üretilmez). */
@@ -382,6 +415,41 @@ public class InvoiceLifecycleService {
 
     // ------------------------------------------------------------------ yardımcılar
 
+    /** BR-26: parametredeki tutarın üstündeki faturayı, taslağı hazırlayan veya son düzenleyen kişi onaylayamaz. */
+    private void requireSecondPerson(Invoice inv) {
+        BigDecimal limit = parameters.getDecimal(ParameterService.SELF_APPROVAL_LIMIT, new BigDecimal("50000"));
+        BigDecimal amountTry = inv.getPayableAmount().multiply(inv.getExchangeRate()).setScale(2, RoundingMode.HALF_UP);
+        Long userId = currentUser.currentUserId();
+        if (amountTry.compareTo(limit) > 0 && userId != null
+                && (userId.equals(inv.getCreatedBy()) || userId.equals(inv.getUpdatedBy()))) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, limit.toPlainString()
+                    + " TL üstündeki faturayı, taslağı hazırlayandan farklı biri onaylamalıdır (BR-26)");
+        }
+    }
+
+    /** BR-17: e-Arşiv fatura, alıcıya iletilmesinden sonra yalnızca parametredeki süre içinde iptal edilir. */
+    private void requireArchiveCancelWindow(Invoice inv) {
+        if (inv.getDocumentKind() != DocumentKind.E_ARCHIVE) {
+            return;
+        }
+        LocalDate delivered = null;
+        for (InvoiceStatusHistory h : historyRepository.findByInvoiceIdOrderByIdAsc(inv.getId())) {
+            if (h.getFromStatus() != h.getToStatus()
+                    && (h.getToStatus() == InvoiceStatus.SENT || h.getToStatus() == InvoiceStatus.DELIVERED)) {
+                delivered = LocalDate.ofInstant(h.getChangedAt(), TR);   // teslim bilgisi varsa gönderimin yerine geçer
+            }
+        }
+        if (delivered == null) {
+            return;
+        }
+        int days = Integer.parseInt(parameters.get(ParameterService.E_ARCHIVE_CANCEL_DAYS, "8", delivered));
+        if (LocalDate.now(TR).isAfter(delivered.plusDays(days))) {
+            throw new BusinessException("e-Arşiv faturanın " + days + " günlük iptal süresi "
+                    + delivered.plusDays(days).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                    + " tarihinde doldu; iade faturası düzenleyin (BR-17)");
+        }
+    }
+
     private void reverse(Invoice inv, String description, Long userId) {
         Integer allocations = jdbc.queryForObject("select count(*) from payment_allocation where invoice_id = ?",
                 Integer.class, inv.getId());
@@ -394,6 +462,12 @@ public class InvoiceLifecycleService {
         int party = partyService.reverseInvoice(inv.getId(), today, description, userId);
         despatchService.applyInvoiced(despatchDeltas(inv, BigDecimal.ONE.negate()));
         log.info("Fatura ters kaydı: {} stok={} cari={}", inv.getInvoiceNo(), stock, party);
+    }
+
+    /** İade edilen satır irsaliyeyle çıktıysa o irsaliye satırı. */
+    private Long originalDespatchLine(InvoiceLine l) {
+        return l.getOriginalLineId() == null ? null
+                : lineRepository.findById(l.getOriginalLineId()).map(InvoiceLine::getDespatchLineId).orElse(null);
     }
 
     private Map<Long, BigDecimal> despatchDeltas(Invoice inv, BigDecimal sign) {
