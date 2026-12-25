@@ -42,10 +42,15 @@ public class CurrentUserService {
                 username);
         String email = jwt.getClaimAsString("email");
 
-        AppUser user = repository.findByKeycloakId(keycloakId).orElseGet(() -> {
+        AppUser user = findUser(jwt).orElseGet(() -> {
             log.info("Yeni kullanıcı kaydı oluşturuluyor: username={}", username);
             return new AppUser(keycloakId, username, fullName, email);
         });
+        if (!keycloakId.equals(user.getKeycloakId())) {
+            log.warn("Kullanıcının Keycloak kimliği değişmiş, mevcut kayda bağlanıyor: id={} username={}",
+                    user.getId(), username);
+            user.relink(keycloakId);
+        }
         List<String> roles = appRoles(authentication);
         user.syncProfile(username, fullName, email, String.join(",", roles), Instant.now());
         repository.save(user);
@@ -62,7 +67,7 @@ public class CurrentUserService {
         if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt)) {
             return null;
         }
-        return repository.findByKeycloakId(toUuid(jwt.getToken().getSubject()))
+        return findUser(jwt.getToken())
                 .map(AppUser::getId)
                 .orElseGet(() -> syncAndGet(jwt).id());
     }
@@ -71,7 +76,17 @@ public class CurrentUserService {
     @Transactional(readOnly = true)
     public java.util.Optional<AppUser> currentUser() {
         return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt
-                ? repository.findByKeycloakId(toUuid(jwt.getToken().getSubject())) : java.util.Optional.empty();
+                ? findUser(jwt.getToken()) : java.util.Optional.empty();
+    }
+
+    /**
+     * Önce Keycloak kimliğiyle, bulunamazsa kullanıcı adıyla arar. Keycloak verisi yeniden kurulduğunda aynı LDAP
+     * kullanıcısı yeni bir kimlik alır; kullanıcı adı LDAP'ta ve Keycloak'ta tekildir, kullanıcı kendisi değiştiremez.
+     */
+    private java.util.Optional<AppUser> findUser(Jwt jwt) {
+        java.util.Optional<AppUser> byId = repository.findByKeycloakId(toUuid(jwt.getSubject()));
+        String username = jwt.getClaimAsString("preferred_username");
+        return byId.isPresent() || username == null || username.isBlank() ? byId : repository.findByUsername(username);
     }
 
     /** Oturumdaki kullanıcının verilen uygulama rolüne sahip olup olmadığı. */

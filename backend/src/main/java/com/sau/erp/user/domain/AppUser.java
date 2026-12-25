@@ -85,6 +85,11 @@ public class AppUser {
         this.lastLoginAt = seenAt;
     }
 
+    /** Kimlik sunucusu yeniden kurulunca aynı kullanıcı yeni bir kimlik numarası alır; kayıt o numaraya bağlanır. */
+    public void relink(UUID keycloakId) {
+        this.keycloakId = keycloakId;
+    }
+
     public void applyNotificationSettings(String notificationEmail, boolean approvals, boolean dailySummary) {
         this.notificationEmail = notificationEmail;
         this.notifyApprovals = approvals;
