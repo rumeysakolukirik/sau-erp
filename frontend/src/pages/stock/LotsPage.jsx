@@ -75,7 +75,7 @@ export default function LotsPage() {
   const [action, setAction] = useState(null);
   const warehouses = useApi(() => api.get('/warehouses'));
   const lots = useApi(
-    () => api.get('/stock/lots', { ...(status && { status }), ...(warehouseId && { warehouseId }) }),
+    (signal) => api.get('/stock/lots', { ...(status && { status }), ...(warehouseId && { warehouseId }) }, { signal }),
     [status, warehouseId, reload],
   );
 

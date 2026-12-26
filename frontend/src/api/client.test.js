@@ -54,6 +54,14 @@ describe('api istemcisi ve kimlik', () => {
     expect(options.headers.Authorization).toBe('Bearer abc.def.ghi');
   });
 
+  it('iptal sinyali fetch çağrısına iletilir', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200, json: async () => ({ success: true, data: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const { signal } = new AbortController();
+    await api.get('/parties', { q: 'a' }, { signal });
+    expect(fetchMock.mock.calls[0][1].signal).toBe(signal);
+  });
+
   it('401 yanıtında onUnauthorized çağrılır ve UNAUTHORIZED hatası fırlar', async () => {
     stubFetch(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Oturum açmanız gerekiyor' } });
     const onUnauthorized = vi.fn();

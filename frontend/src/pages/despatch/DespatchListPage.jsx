@@ -14,7 +14,7 @@ export default function DespatchListPage() {
   const params = { page, size: 20 };
   if (filters.direction) params.direction = filters.direction;
   if (filters.status) params.status = filters.status;
-  const result = useApi(() => api.get('/despatches', params), [page, filters.direction, filters.status]);
+  const result = useApi((signal) => api.get('/despatches', params, { signal }), [page, filters.direction, filters.status]);
 
   return (
     <>

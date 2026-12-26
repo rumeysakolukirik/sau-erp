@@ -8,7 +8,7 @@ import { formatUnit, formatQty } from '../../utils/format.js';
 export default function StockStatusPage() {
   const warehouses = useApi(() => api.get('/warehouses'));
   const [warehouseId, setWarehouseId] = useState('');
-  const balances = useApi(() => api.get('/stock/balances', warehouseId ? { warehouseId } : undefined), [warehouseId]);
+  const balances = useApi((signal) => api.get('/stock/balances', warehouseId ? { warehouseId } : undefined, { signal }), [warehouseId]);
   const belowMin = useApi(() => api.get('/stock/below-minimum'));
 
   return (

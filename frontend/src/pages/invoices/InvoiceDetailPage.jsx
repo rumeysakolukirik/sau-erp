@@ -12,6 +12,7 @@ import {
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
 import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
+import { toast } from '../../utils/toast.js';
 
 function ReturnForm({ invoice, onDone }) {
   const navigate = useNavigate();
@@ -163,6 +164,9 @@ const readableNote = (note) => {
 const SUBMISSION = { SUCCESS: 'Başarılı', FAILED: 'Hata', PENDING: 'Yanıt bekleniyor' };
 const WATCH_MS = 10_000;
 
+/** Tamamlanınca kısa bildirim çıkan işlemler. Gönderimin sonucu durum rozetinde ve tarihçede görünür. */
+const DONE = { approve: 'Fatura onaylandı', cancel: 'Fatura iptal edildi', dispute: 'Fatura itirazlı olarak işaretlendi' };
+
 export default function InvoiceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -199,6 +203,7 @@ export default function InvoiceDetailPage() {
     setMessage(null);
     try {
       await api.post(`/invoices/${id}/${path}`, body);
+      if (DONE[path]) toast(DONE[path]);
       setReload((r) => r + 1);
     } catch (err) {
       setMessage(err.message);
@@ -209,6 +214,7 @@ export default function InvoiceDetailPage() {
     if (!window.confirm('Taslak silinsin mi?')) return;
     try {
       await api.delete(`/invoices/${id}`);
+      toast('Fatura taslağı silindi');
       navigate('/faturalar');
     } catch (err) {
       setMessage(err.message);

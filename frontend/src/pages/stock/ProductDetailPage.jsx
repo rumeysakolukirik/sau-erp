@@ -15,7 +15,7 @@ export default function ProductDetailPage() {
   const [page, setPage] = useState(0);
   const [message, setMessage] = useState(null);
   const product = useApi(() => api.get(`/products/${id}`), [id, reload]);
-  const movements = useApi(() => api.get('/stock/movements', { productId: id, page, size: 20 }), [id, page, reload]);
+  const movements = useApi((signal) => api.get('/stock/movements', { productId: id, page, size: 20 }, { signal }), [id, page, reload]);
   const seesCost = hasRole('MUHASEBE') || hasRole('YONETICI');
   const cost = useApi(() => (seesCost ? api.get(`/products/${id}/cost`) : Promise.resolve(null)), [id, seesCost, reload]);
   const p = product.data;
