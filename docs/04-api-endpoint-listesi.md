@@ -280,7 +280,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address`, `kind` (`CENTRAL`\|`BRANCH`), `regionId` (şubede zorunlu) | Depo veya şube oluştur / güncelle | DEPO (merkez), YONETICI |
 | POST | `/api/v1/warehouses/{id}/deactivate` · `/activate` | — | Pasif depoya hareket girilemez | DEPO, YONETICI |
 | GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama; satış fiyatı ve KDV oranı da döner | Tüm roller |
-| GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı | Tüm roller |
+| GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı. Yalnızca SATIS rolü olana `purchasePrice` dönmez (MAL-03) | Tüm roller |
 | POST / PUT | `/api/v1/products` · `/{id}` | gövde: `ProductRequest` (+`version`) | Ürün/hizmet kartı. Hizmet stok takip edilmez; stokta miktarı olan ürünün birimi değişmez | DEPO, YONETICI |
 | POST | `/api/v1/products/{id}/deactivate` · `/activate` | — | Pasif ürünle belge düzenlenemez | DEPO, YONETICI |
 | GET | `/api/v1/stock/balances` | `warehouseId`, `productId` (isteğe bağlı) | Ürün + depo bazında anlık stok | Tüm roller |

@@ -438,6 +438,12 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## Alış fiyatının gizlenmesi (S26)
+
+Yalnızca SATIS rolü olan kullanıcıya ürün kartında alış fiyatı gönderilmez (MAL-03). Alan ekranda gizlenmekle kalmaz, sunucu yanıta hiç yazmaz; tarayıcının ağ sekmesinden de görülemez. DEPO rolü kartı düzenlediği için fiyatı görmeyi sürdürür, aksi halde kaydederken fiyat silinirdi.
+
+Test: `StockIntegrationTest`.
+
 ## Kur farkı (S25)
 
 **Sorun:** 100 USD'lik fatura 30 kurdan kesilip 35 kurdan tahsil edilirse döviz borcu kapanır, ama TL cari 500 TL açık kalır. BR-27 bu farkın hesaplanıp ayrı satırda gösterilmesini ister.
