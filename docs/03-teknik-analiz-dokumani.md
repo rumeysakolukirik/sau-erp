@@ -237,6 +237,7 @@ sequenceDiagram
 | Yetki | URL seviyesinde `SecurityFilterChain` + metot seviyesinde `@PreAuthorize` |
 | Denetim | Kritik işlemler `audit_log`'a, JWT'deki kullanıcı ile |
 | Kullanıcı kaydı | İlk API çağrısında (`GET /api/v1/me`) token'daki kullanıcı `app_user` tablosuna yazılır/güncellenir |
+| HTTP güvenlik başlıkları | Web arayüzü (`frontend/nginx.conf`): `X-Frame-Options: SAMEORIGIN`, CSP `frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, sürüm gizli. API: Spring Security varsayılanları (`DENY`, `nosniff`, `no-store`). CI: `verify-k8s.sh` ve `SecurityHeadersIntegrationTest` |
 
 ### 5.1 Uygulama (S2)
 
