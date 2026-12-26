@@ -110,7 +110,9 @@ public class Cheque {
 
     public void moveTo(ChequeStatus status, Long holderPartyId, Long accountId) {
         this.status = status;
-        if (holderPartyId != null) {
+        if (status == ChequeStatus.PORTFOLIO) {
+            this.currentHolderPartyId = null;   // cirosu iptal edilen çek yeniden bizdedir
+        } else if (holderPartyId != null) {
             this.currentHolderPartyId = holderPartyId;
         }
         if (accountId != null) {

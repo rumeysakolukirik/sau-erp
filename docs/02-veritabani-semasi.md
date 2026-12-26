@@ -503,3 +503,7 @@ Kuralların bir kısmı veritabanında da durur: irsaliye numarası olmadan `SHI
 | `created_by`, `created_at` | Kaydeden kullanıcı ve zaman |
 
 Satır, oluşan kayıtla aynı transaction'da yazılır. Kayıt geri alınırsa anahtar da serbest kalır.
+
+## Çek serisinin tekilliği (V17)
+
+Alınan çekte tür, banka ve seri numarası birlikte tekildir. İade edilmiş ya da fişi iptal edilmiş çek (`RETURNED`) bu kuralın dışındadır; böylece yanlış girilen çek düzeltilip yeniden girilebilir.
