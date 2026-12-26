@@ -107,3 +107,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S23 — Entegratör simülasyonu: durumun kendiliğinden sorgulanması ve yanıt gelmemesi ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
 | S24 — "Neden bu rakam?": cari bakiye, stok, maliyet ve kârdan kaynak hareketlere inme | ✅ |
 | S25 — Dövizli tahsilat ve ödemede kur farkı, muhasebe kararı (BR-27) | ✅ |
+| S26 — Satış rolü ürün kartında alış fiyatını görmez (MAL-03) | ✅ |

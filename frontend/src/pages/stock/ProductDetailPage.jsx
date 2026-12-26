@@ -18,6 +18,7 @@ export default function ProductDetailPage() {
   const product = useApi(() => api.get(`/products/${id}`), [id, reload]);
   const movements = useApi((signal) => api.get('/stock/movements', { productId: id, page, size: 20 }, { signal }), [id, page, reload]);
   const seesCost = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const seesPurchasePrice = seesCost || hasRole('DEPO') || hasRole('BOLGE_MUDURU');
   const cost = useApi(() => (seesCost ? api.get(`/products/${id}/cost`) : Promise.resolve(null)), [id, seesCost, reload]);
   const p = product.data;
 
@@ -67,10 +68,14 @@ export default function ProductDetailPage() {
                 <dd>%{Number(p.vatRate)}</dd>
                 <dt>Barkod</dt>
                 <dd>{p.barcode ?? '—'}</dd>
-                <dt>Alış / Satış</dt>
-                <dd>
-                  {formatMoney(p.purchasePrice)} / {formatAmount(p.salesPrice, p.currencyCode)}
-                </dd>
+                {seesPurchasePrice && (
+                  <>
+                    <dt>Alış fiyatı</dt>
+                    <dd>{p.purchasePrice == null ? 'Tanımsız' : formatAmount(p.purchasePrice, p.currencyCode)}</dd>
+                  </>
+                )}
+                <dt>Satış fiyatı</dt>
+                <dd>{p.salesPrice == null ? 'Tanımsız' : formatAmount(p.salesPrice, p.currencyCode)}</dd>
               </dl>
             </section>
             <section className="card">
@@ -87,7 +92,7 @@ export default function ProductDetailPage() {
                       <WhyLink to={`/iz/stok/${id}`} what="Toplam stok" />
                     </dd>
                     <dt>Minimum</dt>
-                    <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
+                    <dd>{p.minStock == null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
                     {cost.data && (
                       <>
                         <dt>Ortalama maliyet</dt>

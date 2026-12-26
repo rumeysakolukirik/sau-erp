@@ -256,10 +256,10 @@ export default function PartyDetailPage() {
                   {editor && (finance || p.partyRole !== 'SUPPLIER') && <WhyLink to={`/iz/cari/${id}`} what="Bakiye" />}
                 </dd>
                 <dt>Risk limiti</dt>
-                <dd>{p.balance.riskLimit === null ? 'Tanımsız' : formatMoney(p.balance.riskLimit)}</dd>
+                <dd>{p.balance.riskLimit == null ? 'Tanımsız' : formatMoney(p.balance.riskLimit)}</dd>
                 <dt>Kullanılabilir risk</dt>
                 <dd className={p.balance.riskExceeded ? 'debt' : ''}>
-                  {p.balance.availableRisk === null ? '—' : formatMoney(p.balance.availableRisk)}
+                  {p.balance.availableRisk == null ? '—' : formatMoney(p.balance.availableRisk)}
                   {p.balance.riskExceeded && ' · LİMİT AŞILDI'}
                 </dd>
               </dl>
