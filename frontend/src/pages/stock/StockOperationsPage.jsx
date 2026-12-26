@@ -7,12 +7,12 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { LotFields, LotSelect } from '../../components/LotFields.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { fieldErrors, formatQty } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
-const goodsOnly = (q) => searchProducts(q, { type: 'GOODS' }).then((items) => items.filter((p) => p.trackStock));
+const goodsOnly = (q, signal) => searchProducts(q, { type: 'GOODS' }, signal).then((items) => items.filter((p) => p.trackStock));
 
 function ManualMovement({ warehouses }) {
-  const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: today(), quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
+  const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: localIsoDate(), quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -97,7 +97,7 @@ function ManualMovement({ warehouses }) {
 }
 
 function Transfer({ warehouses }) {
-  const [form, setForm] = useState({ fromWarehouseId: '', toWarehouseId: '', movementDate: today(), description: '' });
+  const [form, setForm] = useState({ fromWarehouseId: '', toWarehouseId: '', movementDate: localIsoDate(), description: '' });
   const [lines, setLines] = useState([{ product: null, quantity: '' }]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);

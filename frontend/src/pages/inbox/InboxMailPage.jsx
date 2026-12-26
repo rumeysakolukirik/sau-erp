@@ -43,7 +43,7 @@ export default function InboxMailPage() {
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const state = useApi(() => api.get('/inbox-mail/state'), [version]);
-  const result = useApi(() => api.get('/inbox-mail', { openOnly, page, size: 20 }), [openOnly, page, version]);
+  const result = useApi((signal) => api.get('/inbox-mail', { openOnly, page, size: 20 }, { signal }), [openOnly, page, version]);
 
   const run = async (action) => {
     setBusy(true);

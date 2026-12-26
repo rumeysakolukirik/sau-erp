@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatUnit, DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { toast } from '../../utils/toast.js';
 
 export default function DespatchDetailPage() {
   const { id } = useParams();
@@ -21,6 +22,7 @@ export default function DespatchDetailPage() {
     setMessage(null);
     try {
       const inv = await api.post('/invoices/from-despatches', { despatchIds: [Number(id)] });
+      toast('İrsaliyeden fatura taslağı açıldı');
       navigate(`/faturalar/${inv.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -33,6 +35,7 @@ export default function DespatchDetailPage() {
     setMessage(null);
     try {
       await api.post(`/despatches/${id}/${action}`);
+      toast(action === 'approve' ? 'İrsaliye onaylandı, stok güncellendi' : 'İrsaliye iptal edildi');
       setReload((r) => r + 1);
     } catch (err) {
       setMessage(err.message);

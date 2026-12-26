@@ -23,9 +23,8 @@ Sıradaki alan web arayüzüydü; fatura, fatura kabul, cari, stok, finans, rapo
 - **Senaryo:** Saat 01.00'de yeni fatura, tahsilat, irsaliye, stok hareketi veya gelen fatura ekranı açılır.
 - **Yanlış sonuç:** Tarih kutusuna dünün tarihi gelir. Ayın 1'inde kasa ekstresi geçen ayı, 1 Ocak'ta cari ekstre
   başlangıcı bitişinden sonra olan bir aralığı ister. Neden: `toISOString()` UTC'ye çevirir.
-- **Düzeltme:** Yedi ekranda hazır olan `localIsoDate()` kullanıldı. **Kalan:** Yaşlandırma ve Stok İşlemleri ekranları; açık PR #37
-  aynı satırların yanını değiştirdiği için o birleşince düzeltilecek.
-- **Test:** `utils/today.test.js` kaynak kodu tarar; `toISOString()` yeniden kullanılırsa kırılır (kalan iki ekran listede yazılı).
+- **Düzeltme:** Hazır olan `localIsoDate()` bütün ekranlarda kullanılıyor (Yaşlandırma ve Stok İşlemleri, PR #37 birleştikten sonra eklendi).
+- **Test:** `utils/today.test.js` kaynak kodu tarar; `toISOString()` yeniden kullanılırsa kırılır.
 
 ### 3. Mutabakat itirazında karşı tarafın bakiyesi yanlış kaydediliyordu
 - **Senaryo:** İtirazda bakiye olarak `1.500` yazılır, ya da kutu boş bırakılıp Tamam'a basılır.

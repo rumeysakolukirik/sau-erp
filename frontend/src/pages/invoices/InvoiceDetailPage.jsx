@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
@@ -12,6 +12,7 @@ import {
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
 import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
+import { toast } from '../../utils/toast.js';
 
 function ReturnForm({ invoice, onDone }) {
   const navigate = useNavigate();
@@ -160,6 +161,12 @@ const readableNote = (note) => {
   return DOCUMENT_KINDS[kind] && PROFILES[profile] ? `${DOCUMENT_KINDS[kind]} · ${PROFILES[profile]} senaryo` : note;
 };
 
+const SUBMISSION = { SUCCESS: 'Başarılı', FAILED: 'Hata', PENDING: 'Yanıt bekleniyor' };
+const WATCH_MS = 10_000;
+
+/** Tamamlanınca kısa bildirim çıkan işlemler. Gönderimin sonucu durum rozetinde ve tarihçede görünür. */
+const DONE = { approve: 'Fatura onaylandı', cancel: 'Fatura iptal edildi', dispute: 'Fatura itirazlı olarak işaretlendi' };
+
 export default function InvoiceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -175,6 +182,20 @@ export default function InvoiceDetailPage() {
 
   const drafter = hasRole('SATIS') || hasRole('MUHASEBE');
   const approver = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const awaiting = inv?.submissions.at(-1)?.status === 'PENDING';
+  const moving = awaiting || inv?.status === 'SENT';
+
+  // Yoldaki faturanın durumu sunucuda kendiliğinden ilerler; değişince sayfa yenilenir
+  useEffect(() => {
+    if (!moving) return undefined;
+    const progress = (i) => `${i.status} ${i.submissions.map((s) => s.status).join(' ')}`;
+    const timer = setInterval(() => {
+      api.get(`/invoices/${id}`)
+        .then((next) => progress(next) !== progress(inv) && setReload((r) => r + 1))
+        .catch(() => {}); // bağlantı kesikse sonraki turda yeniden bakılır
+    }, WATCH_MS);
+    return () => clearInterval(timer);
+  }, [moving, id, inv]);
   const valid = inv && !['DRAFT', 'CANCELLED', 'REJECTED'].includes(inv.status);
 
   const run = async (path, { confirmText, body } = {}) => {
@@ -182,6 +203,7 @@ export default function InvoiceDetailPage() {
     setMessage(null);
     try {
       await api.post(`/invoices/${id}/${path}`, body);
+      if (DONE[path]) toast(DONE[path]);
       setReload((r) => r + 1);
     } catch (err) {
       setMessage(err.message);
@@ -192,6 +214,7 @@ export default function InvoiceDetailPage() {
     if (!window.confirm('Taslak silinsin mi?')) return;
     try {
       await api.delete(`/invoices/${id}`);
+      toast('Fatura taslağı silindi');
       navigate('/faturalar');
     } catch (err) {
       setMessage(err.message);
@@ -260,12 +283,12 @@ export default function InvoiceDetailPage() {
                   Onayla
                 </button>
               )}
-              {(inv.status === 'APPROVED' || inv.status === 'ERROR') && approver && (
+              {(inv.status === 'APPROVED' || inv.status === 'ERROR') && !awaiting && approver && (
                 <button type="button" className="primary" onClick={() => run('send')}>
                   {inv.status === 'ERROR' ? 'Yeniden gönder' : 'Entegratöre gönder'}
                 </button>
               )}
-              {inv.status === 'SENT' && (
+              {(inv.status === 'SENT' || awaiting) && (
                 <button type="button" onClick={() => run('refresh-status')}>
                   Durumu sorgula
                 </button>
@@ -305,7 +328,7 @@ export default function InvoiceDetailPage() {
                   İade oluştur
                 </button>
               )}
-              {!['CANCELLED', 'REJECTED'].includes(inv.status) && approver && (
+              {!['CANCELLED', 'REJECTED'].includes(inv.status) && !awaiting && approver && (
                 <button type="button" onClick={() => run(`cancel`, { confirmText: 'Fatura iptal edilecek; onaylıysa stok ve cari hareketleri ters kayıtla geri alınacak. Devam edilsin mi?' })}>
                   İptal et
                 </button>
@@ -313,6 +336,12 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
           {message && <div className="alert">{message}</div>}
+          {awaiting && (
+            <div className="info waiting" role="status">
+              Entegratörden henüz yanıt gelmedi. Faturanın ulaşıp ulaşmadığı kendiliğinden sorgulanıyor; ulaşmadıysa yeniden
+              gönderilecek. Bir şey yapmanız gerekmez.
+            </div>
+          )}
           <CostWarning check={costCheck.data} draft={inv.status === 'DRAFT'} />
           {inv.disputedAt && <div className="alert">İtirazlı fatura: {inv.disputeNote}. Vade hatırlatması gönderilmez.</div>}
           {mailTo !== null && (
@@ -457,8 +486,11 @@ export default function InvoiceDetailPage() {
               <ul className="timeline">
                 {inv.submissions.map((s) => (
                   <li key={s.attemptNo}>
-                    <b>Deneme {s.attemptNo}</b> · {s.status === 'SUCCESS' ? 'Başarılı' : 'Hata'} · {s.responseCode} {s.responseMessage}
-                    <div className="muted">{new Date(s.sentAt).toLocaleString('tr-TR')}</div>
+                    <b>Deneme {s.attemptNo}</b> · {SUBMISSION[s.status]}{s.responseMessage && ` · ${s.responseCode ?? ''} ${s.responseMessage}`}
+                    <div className="muted">
+                      {new Date(s.sentAt).toLocaleString('tr-TR')}
+                      {s.checkedAt && ` · son sorgu ${new Date(s.checkedAt).toLocaleString('tr-TR')}`}
+                    </div>
                   </li>
                 ))}
               </ul>

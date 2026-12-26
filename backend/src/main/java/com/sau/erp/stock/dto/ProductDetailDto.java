@@ -27,4 +27,11 @@ public record ProductDetailDto(Long id, String code, String name, ProductType pr
                 p.isTrackStock(), p.getMinStock(), p.getExpiryKind(), p.getExpiryWarnDays(), p.isActive(), p.getVersion(),
                 total, below, stock, p.getCreatedAt(), p.getUpdatedAt());
     }
+
+    /** MAL-03: satış rolü maliyeti göremez; alan yanıta hiç yazılmaz. */
+    public ProductDetailDto withoutPurchasePrice() {
+        return new ProductDetailDto(id, code, name, productType, unitId, unitCode, unitName, vatRateId, vatRate, barcode,
+                null, salesPrice, currencyCode, trackStock, minStock, expiryKind, expiryWarnDays, active, version,
+                totalQuantity, belowMinimum, stock, createdAt, updatedAt);
+    }
 }

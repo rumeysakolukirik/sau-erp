@@ -33,18 +33,19 @@ Ekranlardaki firmalar ve tutarlar örnektir.
 
 ## Neler çalışıyor?
 
-- **Fatura kesme:** e-Fatura ve e-Arşiv, PDF, müşteriye e-posta. Gönderim, gerçek entegratör yerine deneme entegratörüyle yapılır.
+- **Fatura kesme:** e-Fatura ve e-Arşiv, PDF, müşteriye e-posta. Durumu kendiliğinden izlenir; yanıt gelmezse fatura iki kez gitmesin diye önce sorgulanır. Gerçek entegratör yerine deneme entegratörü kullanılır.
 - **Fatura kabul:** elle, dosyayla veya e-postayla gelen fatura; otomatik kontroller ve jBPM ile adım adım onay.
-- **Cari ve finans:** ekstre, risk limiti, tahsilat, ödeme, kasa, banka, çek ve senet, yaşlandırma.
+- **Cari ve finans:** ekstre, risk limiti, tahsilat, ödeme, kasa, banka, çek ve senet, yaşlandırma, dövizli faturada kur farkı.
 - **Stok:** irsaliye, ağırlıklı ortalama maliyet, parti ve son kullanma tarihi, şubeler arası transfer.
 - **Kaçak Radarı:** faturası kesilmeyen irsaliye, sessiz zam, zararına satış ve tarihi yaklaşan stok dahil dokuz kural.
+- **Neden bu rakam?** Bakiye, stok, maliyet ve kârın yanındaki bağlantı, rakamı oluşturan hareketleri belgesi ve onaylayanıyla gösterir.
 - **Yönetim:** Bugün Masası, Parametre Merkezi, raporlar, CSV ile veri geçişi.
 - **Mobil:** cari, stok, barkod okutma, tahsilat ve fatura onayı.
 - **Güvenlik:** tek oturum, iki adımlı doğrulama, role göre yetki.
 
 ## Sırada ne var?
 
-Bunlar planlandı, henüz kodda yok: merkezden fiyat değişikliği, teklif ve sipariş, "Neden bu rakam?" izi, ürün geri çağırma, yapay zekâ asistanı.
+Bunlar planlandı, henüz kodda yok: merkezden fiyat değişikliği, teklif ve sipariş, ürün geri çağırma, yapay zekâ asistanı.
 
 ## Çalıştırma
 

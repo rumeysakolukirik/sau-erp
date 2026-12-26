@@ -16,8 +16,12 @@ import {
 import { approvalSteps } from './approvalSteps.js';
 import { daysLeftText } from './inboxForm.js';
 import RejectForm from './RejectForm.jsx';
+import { toast } from '../../utils/toast.js';
 
 const ICON = { PASS: '✓', WARN: '!', FAIL: '✗' };
+
+/** Tamamlanınca kısa bildirim çıkan işlemler. Büyük tutarlı fatura kabulden sonra yönetici onayı bekler. */
+const DONE = { accept: 'Kararınız kaydedildi', register: 'Fatura kaydedildi, stok ve cari güncellendi' };
 
 export default function InboxDetailPage() {
   const { id } = useParams();
@@ -42,6 +46,7 @@ export default function InboxDetailPage() {
     setMessage(null);
     try {
       await api.post(`/inbox/${id}/${path}`, body);
+      if (DONE[path]) toast(DONE[path]);
       setReload((r) => r + 1);
     } catch (err) {
       setMessage([err.message, ...(err.details ?? []).map((x) => x.message)].join(' · '));
@@ -215,7 +220,7 @@ export default function InboxDetailPage() {
               {open && clerk && (
                 <>
                   <SearchSelect value={null} onChange={(p) => p && run('match-party', { id: p.id })}
-                    search={(q) => searchParties(q || d.senderTaxId, 'SUPPLIER')} label={partyLabel}
+                    search={(q, signal) => searchParties(q || d.senderTaxId, 'SUPPLIER', signal)} label={partyLabel}
                     placeholder="Tedarikçi ara ve eşleştir…" />
                   {!d.partyId && (
                     <Link className="button" to={`/cari/yeni?role=SUPPLIER&taxId=${d.senderTaxId}&title=${encodeURIComponent(d.senderTitle ?? '')}`}>
@@ -279,7 +284,7 @@ export default function InboxDetailPage() {
                       )}
                       {open && clerk && (
                         <SearchSelect value={null} onChange={(p) => p && run(`lines/${l.id}/match-product`, { id: p.id })}
-                          search={(q) => searchProducts(q)} label={productLabel} placeholder="Ürün ara…" />
+                          search={(q, signal) => searchProducts(q, {}, signal)} label={productLabel} placeholder="Ürün ara…" />
                       )}
                     </td>
                   </tr>

@@ -125,8 +125,14 @@ erp:
       folder: ${MAIL_INBOX_FOLDER:INBOX}
       poll-delay-ms: 300000
   integrator:
+    check-delay-ms: 30000          # Yoldaki faturaların durumu bu aralıkla sorgulanır (ENT-01)
+    response-wait: 60s             # Yanıtı gelmeyen gönderim bu süreden önce sorgulanmaz (ENT-02)
     mock:
-      # Bu VKN/TCKN'lere gönderim sahte entegratörde hata verir (hata + yeniden gönderim senaryosu, FKS-07)
-      fail-tax-ids: 1357924685
+      # Simülatörün senaryoları, alıcının VKN'sine göre (örnek cariler: demo-data/01-cari-kartlar.csv)
+      fail-tax-ids: 1357924685             # Gönderim geri çevrilir; fatura HATA olur (FKS-07)
+      slow-tax-ids: 5401000050             # M-005 Hendek Gıda: belge 5 dakika sonra ulaşır
+      slow-delivery: 5m
+      lost-response-tax-ids: 5401000035    # M-003 Sapanca Otelcilik: belge alınır, yanıtı kaybolur
+      lost-request-tax-ids: 5401000093     # T-003 Sakarya Bilişim: ilk gönderim entegratöre ulaşmaz
   logging:
     slow-request-ms: 2000          # Bu süreyi aşan istekler WARN seviyesinde loglanır

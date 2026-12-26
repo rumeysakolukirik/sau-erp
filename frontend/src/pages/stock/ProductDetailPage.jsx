@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, formatUnit, formatDate, formatMoney, formatQty, MOVEMENT_TYPES, PRODUCT_TYPES } from '../../utils/format.js';
@@ -15,8 +16,9 @@ export default function ProductDetailPage() {
   const [page, setPage] = useState(0);
   const [message, setMessage] = useState(null);
   const product = useApi(() => api.get(`/products/${id}`), [id, reload]);
-  const movements = useApi(() => api.get('/stock/movements', { productId: id, page, size: 20 }), [id, page, reload]);
+  const movements = useApi((signal) => api.get('/stock/movements', { productId: id, page, size: 20 }, { signal }), [id, page, reload]);
   const seesCost = hasRole('MUHASEBE') || hasRole('YONETICI');
+  const seesPurchasePrice = seesCost || hasRole('DEPO') || hasRole('BOLGE_MUDURU');
   const cost = useApi(() => (seesCost ? api.get(`/products/${id}/cost`) : Promise.resolve(null)), [id, seesCost, reload]);
   const p = product.data;
 
@@ -66,10 +68,14 @@ export default function ProductDetailPage() {
                 <dd>%{Number(p.vatRate)}</dd>
                 <dt>Barkod</dt>
                 <dd>{p.barcode ?? '—'}</dd>
-                <dt>Alış / Satış</dt>
-                <dd>
-                  {formatMoney(p.purchasePrice)} / {formatAmount(p.salesPrice, p.currencyCode)}
-                </dd>
+                {seesPurchasePrice && (
+                  <>
+                    <dt>Alış fiyatı</dt>
+                    <dd>{p.purchasePrice == null ? 'Tanımsız' : formatAmount(p.purchasePrice, p.currencyCode)}</dd>
+                  </>
+                )}
+                <dt>Satış fiyatı</dt>
+                <dd>{p.salesPrice == null ? 'Tanımsız' : formatAmount(p.salesPrice, p.currencyCode)}</dd>
               </dl>
             </section>
             <section className="card">
@@ -82,14 +88,15 @@ export default function ProductDetailPage() {
                     <dt>Toplam</dt>
                     <dd className={p.belowMinimum ? 'debt' : ''}>
                       {formatQty(p.totalQuantity)} {formatUnit(p.unitCode)}
-                      {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}
+                      {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}{' '}
+                      <WhyLink to={`/iz/stok/${id}`} what="Toplam stok" />
                     </dd>
                     <dt>Minimum</dt>
                     <dd>{p.minStock == null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
                     {cost.data && (
                       <>
                         <dt>Ortalama maliyet</dt>
-                        <dd>{cost.data.averageCost === undefined ? 'Bilinmiyor' : `${formatMoney(cost.data.averageCost)} ₺`}</dd>
+                        <dd>{cost.data.averageCost === undefined ? 'Bilinmiyor' : <>{formatMoney(cost.data.averageCost)} ₺ <WhyLink to={`/iz/maliyet/${id}`} what="Ortalama maliyet" /></>}</dd>
                         <dt>Son alış</dt>
                         <dd>{cost.data.lastPurchasePrice === undefined ? '—' : `${formatMoney(cost.data.lastPurchasePrice)} ₺`}</dd>
                         <dt>Stok değeri</dt>
@@ -104,7 +111,7 @@ export default function ProductDetailPage() {
                           <td>
                             {s.warehouseCode} · {s.warehouseName}
                           </td>
-                          <td className="num">{formatQty(s.quantity)}</td>
+                          <td className="num">{formatQty(s.quantity)} <WhyLink to={`/iz/stok/${id}?warehouseId=${s.warehouseId}`} what={s.warehouseName} /></td>
                         </tr>
                       ))}
                     </tbody>

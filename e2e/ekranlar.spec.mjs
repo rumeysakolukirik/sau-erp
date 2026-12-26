@@ -56,6 +56,7 @@ test('ekran turu', async ({ page }) => {
 
   await shot('02-ana-sayfa-yonetici-panosu', '/', 'Yönetici panosu');
   await shot('03-cari-liste', '/cari', 'Cari hesaplar');
+  if (party) await shot('04b-neden-bu-rakam', `/iz/cari/${party}`, 'Neden bu rakam? Cari bakiyenin hareketleri');
   if (party) await shot('04-cari-detay-ekstre', `/cari/${party}`, 'Cari detay, risk ve ekstre');
   await shot('05-cari-yeni', '/cari/yeni', 'Yeni cari formu');
   await shot('06-urunler', '/stok/urunler', 'Ürünler');
@@ -72,6 +73,7 @@ test('ekran turu', async ({ page }) => {
     await shot('14-gelen-fatura-detay', href, 'Gelen fatura: onay adımları, kontroller ve karar');
   }
   await shot('15-tahsilat-odeme', '/finans/fisler', 'Tahsilat / ödeme fişleri');
+  if (data.foreignPayment) await shot('15b-kur-farki', `/finans/fisler/${data.foreignPayment.id}`, 'Dövizli tahsilat ve kur farkı');
   await shot('16-kasa-banka', '/finans/hesaplar', 'Kasa ve banka');
   await shot('17-cek-senet', '/finans/cekler', 'Çek ve senet');
   await shot('18-yaslandirma', '/finans/yaslandirma', 'Alacak yaşlandırma');

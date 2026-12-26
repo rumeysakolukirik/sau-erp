@@ -26,6 +26,7 @@ import com.sau.erp.invoice.domain.InvoiceLine;
 import com.sau.erp.invoice.domain.InvoiceProfile;
 import com.sau.erp.invoice.domain.InvoiceType;
 import com.sau.erp.invoice.integrator.IntegratorClient;
+import com.sau.erp.invoice.integrator.IntegratorUnavailableException;
 import com.sau.erp.invoice.repository.InvoiceRepository;
 import com.sau.erp.mail.NotificationService;
 import com.sau.erp.party.domain.Party;
@@ -302,7 +303,12 @@ public class InboxDecisionService {
     }
 
     private void respond(InboxDocument d, boolean accepted, String reason) {
-        IntegratorClient.SendResult r = integrator.sendApplicationResponse(d.getEttn(), accepted, reason);
+        IntegratorClient.SendResult r;
+        try {
+            r = integrator.sendApplicationResponse(d.getEttn(), accepted, reason);
+        } catch (IntegratorUnavailableException e) {
+            throw new BusinessException("Entegratöre şu an ulaşılamıyor; karar kaydedilmedi, biraz sonra yeniden deneyin");
+        }
         if (!r.success()) {
             throw new BusinessException("Uygulama yanıtı entegratöre iletilemedi: " + r.code() + " " + r.message());
         }

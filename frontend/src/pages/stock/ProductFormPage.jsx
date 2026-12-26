@@ -4,6 +4,7 @@ import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { EXPIRY_KINDS, fieldErrors } from '../../utils/format.js';
+import { toast } from '../../utils/toast.js';
 
 const EMPTY = {
   code: '', name: '', productType: 'GOODS', unitId: '', vatRateId: '', barcode: '',
@@ -16,7 +17,7 @@ export default function ProductFormPage() {
   const editing = Boolean(id);
   const navigate = useNavigate();
   const units = useApi(() => api.get('/definitions/units'));
-  const vats = useApi(() => api.get('/definitions/vat-rates', { activeOnly: true }));
+  const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -58,6 +59,7 @@ export default function ProductFormPage() {
     };
     try {
       const saved = editing ? await api.put(`/products/${id}`, body) : await api.post('/products', body);
+      toast('Ürün kaydedildi');
       navigate(`/stok/urunler/${saved.id}`);
     } catch (err) {
       setMessage(err.message);
