@@ -6,7 +6,7 @@ import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
-import { fieldErrors, formatDate, formatMoney, TREASURY_TYPES } from '../../utils/format.js';
+import { formatAmount, fieldErrors, formatDate, formatMoney, TREASURY_TYPES } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const monthStart = () => `${today().slice(0, 8)}01`;
@@ -18,7 +18,7 @@ export default function AccountStatementPage() {
   const [range, setRange] = useState({ from: monthStart(), to: today() });
   const [applied, setApplied] = useState(range);
   const [reload, setReload] = useState(0);
-  const st = useApi(() => api.get(`/treasury-accounts/${id}/statement`, applied), [id, applied.from, applied.to, reload]);
+  const st = useApi((signal) => api.get(`/treasury-accounts/${id}/statement`, applied, { signal }), [id, applied.from, applied.to, reload]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
   const accounts = useApi(() => api.get('/treasury-accounts'), [reload]);
   const [mv, setMv] = useState({ movementType: 'EXPENSE', movementDate: today(), amount: '', description: '' });
@@ -47,7 +47,7 @@ export default function AccountStatementPage() {
       <div className="page-head">
         <h1>
           {account ? `${account.code} · ${account.name}` : 'Hesap ekstresi'}{' '}
-          {account && <span className="badge">{formatMoney(account.balance)} {account.currencyCode}</span>}
+          {account && <span className="badge">{formatAmount(account.balance, account.currencyCode)}</span>}
         </h1>
         <Link className="button" to="/finans/hesaplar">
           ‹ Hesaplar

@@ -1,6 +1,8 @@
+import Skeleton from './Skeleton.jsx';
+
 /** Yükleniyor / hata durumlarını tek yerde gösterir. */
 export default function DataState({ loading, error, children }) {
-  if (loading) return <p className="muted">Yükleniyor…</p>;
+  if (loading) return <Skeleton />;
   if (error) {
     return (
       <div className="alert">

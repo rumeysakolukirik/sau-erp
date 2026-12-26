@@ -4,7 +4,8 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
+import { formatAmount, formatDate, formatMoney, formatQty, PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '../../utils/format.js';
+import ExchangeDifferences from './ExchangeDifferences.jsx';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 
 export default function PaymentDetailPage() {
@@ -16,8 +17,8 @@ export default function PaymentDetailPage() {
   const [amounts, setAmounts] = useState({});
   const payment = useApi(() => api.get(`/payments/${id}`), [id, reload]);
   const p = payment.data;
-  const open = useApi(() => (p && Number(p.unallocatedAmount) > 0 && p.status === 'POSTED'
-    ? api.get(`/parties/${p.partyId}/open-invoices`, { direction: p.direction }) : Promise.resolve([])), [p?.id, p?.unallocatedAmount, p?.status]);
+  const open = useApi((signal) => (p && Number(p.unallocatedAmount) > 0 && p.status === 'POSTED'
+    ? api.get(`/parties/${p.partyId}/open-invoices`, { direction: p.direction }, { signal }) : Promise.resolve([])), [p?.id, p?.unallocatedAmount, p?.status]);
 
   const act = async (fn) => {
     setMessage(null);
@@ -38,9 +39,15 @@ export default function PaymentDetailPage() {
             <h1>
               {PAYMENT_DIRECTIONS[p.direction]} {p.paymentNo}{' '}
               {p.status === 'CANCELLED' && <span className="badge muted-badge">İptal</span>}
+              {p.advance && <span className="badge">Avans</span>}
             </h1>
             <div className="actions">
               <Link className="button" to="/finans/fisler">‹ Liste</Link>
+              {canEdit && p.status === 'POSTED' && p.direction === 'COLLECTION' && (p.advance || Number(p.unallocatedAmount) > 0) && (
+                <button type="button" onClick={() => act(() => api.put(`/payments/${id}/advance?value=${!p.advance}`))}>
+                  {p.advance ? 'Avans işaretini kaldır' : 'Avans olarak işaretle'}
+                </button>
+              )}
               {canEdit && p.status === 'POSTED' && (
                 <button type="button" onClick={() => {
                   const reason = window.prompt('İptal gerekçesi');
@@ -59,7 +66,7 @@ export default function PaymentDetailPage() {
               <dt>Tarih / yöntem</dt>
               <dd>{formatDate(p.paymentDate)} · {PAYMENT_METHODS[p.method]}</dd>
               <dt>Tutar</dt>
-              <dd><b>{formatMoney(p.amount)} {p.currencyCode}</b></dd>
+              <dd><b>{formatAmount(p.amount, p.currencyCode)}</b>{p.currencyCode !== 'TRY' && <span className="muted"> · kur {formatQty(p.exchangeRate)}</span>}</dd>
               {p.accountCode && (<><dt>Hesap</dt><dd><Link to={`/finans/hesaplar/${p.accountId}`}>{p.accountCode}</Link></dd></>)}
               {p.chequeId && (<><dt>Çek/senet</dt><dd><Link to="/finans/cekler">{p.chequeSerialNo}</Link></dd></>)}
               <dt>Kapanan / kalan</dt>
@@ -90,6 +97,10 @@ export default function PaymentDetailPage() {
               </table>
             )}
           </section>
+          {p.exchangeDifferences.length > 0 && (
+            <ExchangeDifferences rows={p.exchangeDifferences} currency={p.currencyCode} canDecide={canEdit}
+              onDecide={(differenceId, body) => act(() => api.post(`/payments/${id}/exchange-differences/${differenceId}/decision`, body))} />
+          )}
           {canEdit && p.status === 'POSTED' && Number(p.unallocatedAmount) > 0 && (
             <section className="card">
               <div className="page-head">

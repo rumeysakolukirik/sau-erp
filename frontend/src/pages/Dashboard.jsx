@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import DataState from '../components/DataState.jsx';
 import Icon from '../components/Icon.jsx';
+import WorkItems from '../components/WorkItems.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { formatMoney } from '../utils/format.js';
@@ -88,10 +89,12 @@ export default function Dashboard() {
     return (
       <>
         <h1>Hoş geldiniz, {first}</h1>
+        <WorkItems />
         <div className="kpis">
           <Kpi label="Stok durumu" value="Görüntüle" icon="chart" to="/stok/durum" />
-          <Kpi label="Stok işlemleri" value="Giriş / çıkış / transfer" icon="repeat" to="/stok/islemler" />
-          <Kpi label="Gelen faturalar" value="Mal kabul" icon="inbox" to="/gelen-kutusu" />
+          <Kpi label="Partiler ve SKT" value="Tarihi yaklaşanlar" icon="calendar" to="/stok/partiler" />
+          {hasRole('DEPO') && <Kpi label="Stok işlemleri" value="Giriş / çıkış / transfer" icon="repeat" to="/stok/islemler" />}
+          {hasRole('DEPO') && !user.warehouseId && <Kpi label="Gelen faturalar" value="Mal kabul" icon="inbox" to="/gelen-kutusu" />}
         </div>
       </>
     );
@@ -103,9 +106,10 @@ export default function Dashboard() {
         <h1>Yönetici Panosu</h1>
         <span className="muted">Hoş geldiniz, {first} · {new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
       </div>
+      <WorkItems />
       <DataState {...d}>
         {v && (
-          <>
+          <div className="dash-body">
             <div className="kpis">
               <Kpi label="Bu ay satış (KDV hariç)" value={tl(v.salesThisMonth)} icon="trend" to="/raporlar" />
               <Kpi label="Bu ay tahsilat" value={tl(v.collectionsThisMonth)} icon="wallet" to="/finans/fisler" tone="good" />
@@ -125,7 +129,7 @@ export default function Dashboard() {
                 <Tasks v={v} />
               </section>
             </div>
-          </>
+          </div>
         )}
       </DataState>
     </>

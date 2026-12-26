@@ -91,15 +91,24 @@ public class PartyService {
 
     public PartyDetailDto get(Long id) {
         Party party = find(id);
-        return PartyDetailDto.from(party, balanceOf(party));
+        // BR-28: depo rolü bakiye ve risk bilgisini göremez; alanlar yanıta hiç yazılmaz
+        boolean financeVisible = currentUser.hasRole(Roles.YONETICI) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.SATIS);
+        return PartyDetailDto.from(party, financeVisible ? balanceOf(party) : null);
     }
 
-    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+    /** Carinin hareketlerini görme yetkisi; ekstre ve bakiye izi aynı kuralı kullanır. */
+    public Party requireStatementAccess(Long id) {
         Party party = find(id);
         if (currentUser.hasRole(Roles.SATIS) && !currentUser.hasRole(Roles.MUHASEBE)
                 && !currentUser.hasRole(Roles.YONETICI) && !party.getPartyRole().isCustomer()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Satış rolü yalnızca müşteri ekstresi görebilir");
         }
+        return party;
+    }
+
+    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+        Party party = requireStatementAccess(id);
         LocalDate start = from != null ? from : LocalDate.now().withDayOfYear(1);
         LocalDate end = to != null ? to : LocalDate.now();
         if (start.isAfter(end)) {
@@ -152,6 +161,11 @@ public class PartyService {
         return taxId == null ? java.util.Optional.empty() : partyRepository.findFirstByTaxId(taxId);
     }
 
+    /** E-postanın gönderenini tanıma (EPS-04). Bir adres birden çok kartta yazılı olabilir. */
+    public List<Party> findActiveSuppliersByEmail(String email) {
+        return email == null || email.isBlank() ? List.of() : partyRepository.findActiveSuppliersByEmail(email);
+    }
+
     /** Liste ekranları için toplu cari okuma. */
     public Map<Long, Party> findByIds(java.util.Collection<Long> ids) {
         Map<Long, Party> map = new java.util.HashMap<>();
@@ -182,10 +196,28 @@ public class PartyService {
     /** İptal edilen tahsilat/ödemenin cari hareketlerini ters kayıtla geri alır. */
     @Transactional
     public int reversePayment(Long paymentId, LocalDate date, String description, Long userId) {
-        var originals = transactionRepository.findByPaymentIdAndSourceTypeNot(paymentId,
-                com.sau.erp.party.domain.TransactionSource.REVERSAL);
+        var originals = transactionRepository.findUnreversedByPaymentId(paymentId);
         originals.forEach(t -> transactionRepository.save(t.reversal(date, description, userId)));
         return originals.size();
+    }
+
+    /** Kur farkı (BR-27), TL hareket: artı tutar cariye borç, eksi tutar alacak yazılır. Hareketin id'sini döner. */
+    @Transactional
+    public Long postExchangeDifference(Long partyId, Long paymentId, LocalDate date, String description,
+                                       BigDecimal differenceTry, Long userId) {
+        return transactionRepository.save(PartyTransaction.forPayment(partyId, paymentId, date,
+                com.sau.erp.party.domain.TransactionSource.EXCHANGE_DIFFERENCE, description,
+                differenceTry.max(BigDecimal.ZERO), differenceTry.negate().max(BigDecimal.ZERO), "TRY",
+                BigDecimal.ONE, userId)).getId();
+    }
+
+    /** Tek bir hareketi ters kayıtla geri alır; daha önce ters çevrildiyse dokunmaz (BR-09). */
+    @Transactional
+    public void reverseTransaction(Long transactionId, LocalDate date, String description, Long userId) {
+        if (!transactionRepository.existsByReversalOfId(transactionId)) {
+            transactionRepository.findById(transactionId)
+                    .ifPresent(t -> transactionRepository.save(t.reversal(date, description, userId)));
+        }
     }
 
     /**

@@ -4,7 +4,8 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { DESPATCH_DIRECTIONS, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { formatUnit, DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { toast } from '../../utils/toast.js';
 
 export default function DespatchDetailPage() {
   const { id } = useParams();
@@ -21,6 +22,7 @@ export default function DespatchDetailPage() {
     setMessage(null);
     try {
       const inv = await api.post('/invoices/from-despatches', { despatchIds: [Number(id)] });
+      toast('İrsaliyeden fatura taslağı açıldı');
       navigate(`/faturalar/${inv.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -33,6 +35,7 @@ export default function DespatchDetailPage() {
     setMessage(null);
     try {
       await api.post(`/despatches/${id}/${action}`);
+      toast(action === 'approve' ? 'İrsaliye onaylandı, stok güncellendi' : 'İrsaliye iptal edildi');
       setReload((r) => r + 1);
     } catch (err) {
       setMessage(err.message);
@@ -81,7 +84,7 @@ export default function DespatchDetailPage() {
           <section className="card">
             <dl className="dl">
               <dt>Yön</dt>
-              <dd>{DESPATCH_DIRECTIONS[d.direction]}</dd>
+              <dd>{DESPATCH_DIRECTIONS[d.direction]}{d.purpose !== 'SALE' && ` · ${DESPATCH_PURPOSES[d.purpose]}, fatura beklenmez`}</dd>
               <dt>Cari</dt>
               <dd>
                 <Link to={`/cari/${d.partyId}`}>{d.partyCode}</Link> · {d.partyName}
@@ -113,9 +116,10 @@ export default function DespatchDetailPage() {
                     <td>{l.lineNo}</td>
                     <td>
                       <Link to={`/stok/urunler/${l.productId}`}>{l.productCode}</Link> · {l.productName}
+                      {l.lotNo && <div className="muted"><small>Parti {l.lotNo} · {formatDate(l.expiryDate)}{l.lotReason && ` · ${l.lotReason}`}</small></div>}
                     </td>
                     <td className="num">
-                      {formatQty(l.quantity)} {l.unitCode}
+                      {formatQty(l.quantity)} {formatUnit(l.unitCode)}
                     </td>
                     <td className="num">{formatQty(l.invoicedQuantity)}</td>
                     <td>{l.movesStock ? 'Etkiler' : 'Etkilemez (hizmet)'}</td>

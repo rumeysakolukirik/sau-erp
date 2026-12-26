@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
@@ -19,6 +20,8 @@ export default function CollectionScreen({ route, navigation }) {
   const [description, setDescription] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Ekran açılınca bir kez üretilir: bağlantı koparsa ikinci deneme aynı anahtarla gider, çift tahsilat oluşmaz
+  const [idempotencyKey] = useState(() => Crypto.randomUUID());
 
   const choices = (accounts.data ?? []).filter((a) => a.active && a.currencyCode === 'TRY'
     && (method === 'CASH' ? a.accountType === 'CASH' : a.accountType === 'BANK'));
@@ -31,7 +34,7 @@ export default function CollectionScreen({ route, navigation }) {
         direction: 'COLLECTION', method, partyId, accountId, paymentDate: today(),
         amount: Number(String(amount).replace(',', '.')), currencyCode: 'TRY',
         description: description || null, autoAllocate: true,
-      });
+      }, { idempotencyKey });
       Alert.alert('Tahsilat kaydedildi', `${p.paymentNo}\nKapanan: ${formatMoney(p.allocatedAmount)} TL`);
       navigation.goBack();
     } catch (e) {
