@@ -433,6 +433,7 @@ GET /api/v1/reports/vat?from=2027-01-01&to=2027-01-31
 
 Türler (`entity`): `PARTY`, `PRODUCT`, `PARTY_OPENING`, `STOCK_OPENING`, `TREASURY_OPENING`.
 Akış: şablon → doğrulama (`dryRun=true`, veritabanına yazmaz) → aktarım (`dryRun=false`, ya hep ya hiç) → mutabakat → gerekirse geri alma.
+Dosya UTF-8 veya Windows-1254 (Türkçe Excel) olabilir. `1.500` gibi binlik mi ondalık mı belli olmayan sayı satır hatasıdır (`1500` veya `1.500,00` yazılır).
 Aynı dosya (SHA-256) ikinci kez aktarılamaz (409); aynı cari/ürün-depo/hesap için ikinci açılış reddedilir.
 
 | Metot | Yol | Rol | Açıklama |

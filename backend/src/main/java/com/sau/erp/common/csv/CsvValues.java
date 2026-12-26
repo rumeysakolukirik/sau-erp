@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Eski sistem dosyalarındaki değerleri çözer: Türkçe ondalık (1.234,56), gg.aa.yyyy tarih, E/H. */
 public final class CsvValues {
@@ -14,6 +15,9 @@ public final class CsvValues {
     private static final DateTimeFormatter DOTTED = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter SLASHED = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
+    /** Virgülsüz "1.500": Türkçe yazımda bin beş yüz, noktalı ondalıkta bir buçuk. Tahmin edilmez. */
+    private static final Pattern AMBIGUOUS = Pattern.compile("[+-]?[1-9]\\d{0,2}(\\.\\d{3})+");
+
     private CsvValues() {
     }
 
@@ -21,7 +25,13 @@ public final class CsvValues {
         if (s == null || s.isBlank()) return null;
         String v = s.replace(" ", "").replace(" ", "").replace("₺", "");
         if (v.contains(",")) {
+            if (v.lastIndexOf('.') > v.indexOf(',')) {   // 1,234.56: nokta silinirse 1,23456 olurdu
+                throw new IllegalArgumentException("Sayı okunamadı: '" + s + "' (örnek: 1.234,56)");
+            }
             v = v.replace(".", "").replace(',', '.');
+        } else if (AMBIGUOUS.matcher(v).matches()) {
+            throw new IllegalArgumentException("'" + s + "' binlik mi ondalık mı belli değil; binlik ise "
+                    + v.replace(".", "") + ", ondalık ise virgülle yazın");
         }
         try {
             return new BigDecimal(v);

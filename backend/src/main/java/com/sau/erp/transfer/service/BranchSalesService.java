@@ -109,7 +109,7 @@ public class BranchSalesService {
     }
 
     private List<Row> read(byte[] content, List<ApiError.FieldViolation> errors) {
-        List<List<String>> table = CsvReader.parse(content);
+        List<CsvReader.Line> table = CsvReader.lines(content);
         if (table.size() < 2) {
             throw ValidationFailedException.of("file", "Dosyada satış satırı yok");
         }
@@ -117,8 +117,9 @@ public class BranchSalesService {
             throw ValidationFailedException.of("file", "Bir dosyada en fazla " + MAX_ROWS + " satır olabilir");
         }
         Map<String, Integer> index = new HashMap<>();
-        for (int i = 0; i < table.get(0).size(); i++) {
-            index.put(CsvValues.header(table.get(0).get(i)), i);
+        List<String> header = table.get(0).cells();
+        for (int i = 0; i < header.size(); i++) {
+            index.put(CsvValues.header(header.get(i)), i);
         }
         List<String> missing = COLUMNS.stream().filter(c -> !index.containsKey(c)).toList();
         if (!missing.isEmpty()) {
@@ -132,8 +133,8 @@ public class BranchSalesService {
         Set<Key> seen = new HashSet<>();
         List<Row> rows = new ArrayList<>();
         for (int i = 1; i < table.size(); i++) {
-            List<String> cells = table.get(i);
-            int no = i + 1;
+            List<String> cells = table.get(i).cells();
+            int no = table.get(i).no();
             try {
                 Row r = row(no, c -> index.get(c) < cells.size() ? cells.get(index.get(c)) : "", branches, known);
                 if (!seen.add(new Key(r.warehouseId(), r.day(), r.product().getId()))) {
