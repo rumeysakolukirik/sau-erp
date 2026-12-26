@@ -17,7 +17,7 @@ const yearStart = () => `${new Date().getFullYear()}-01-01`;
 function Statement({ partyId, email, reloadKey, onSent }) {
   const [range, setRange] = useState({ from: yearStart(), to: today() });
   const [applied, setApplied] = useState(range);
-  const st = useApi(() => api.get(`/parties/${partyId}/statement`, applied), [partyId, applied.from, applied.to, reloadKey]);
+  const st = useApi((signal) => api.get(`/parties/${partyId}/statement`, applied, { signal }), [partyId, applied.from, applied.to, reloadKey]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
   const [mailing, setMailing] = useState(false);
   const [message, setMessage] = useState(null);

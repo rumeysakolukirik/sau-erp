@@ -506,6 +506,7 @@ kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 
 | Metot | Endpoint | Açıklama |
 |---|---|---|
+| POST | `/api/v1/client-errors` | Web'de çöken sayfayı loglar `{message, path, component?}`; `traceId` döner. Giriş yapmış herkes (S22) |
 | GET | `/actuator/health` | Uygulama ve veritabanı sağlık durumu (`{"status":"UP"}`) |
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
 | GET | `/api-docs` | OpenAPI 3 JSON |

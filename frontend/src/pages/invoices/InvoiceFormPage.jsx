@@ -8,6 +8,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
 import { afterLineEnter, withoutBlankTail } from '../../utils/keyboard.js';
+import { toast } from '../../utils/toast.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyLine = () => ({
@@ -22,7 +23,7 @@ export default function InvoiceFormPage() {
   const editing = Boolean(id);
   const navigate = useNavigate();
   const units = useApi(() => api.get('/definitions/units'));
-  const vats = useApi(() => api.get('/definitions/vat-rates', { activeOnly: true }));
+  const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
   const warehouses = useApi(() => api.get('/warehouses'));
   const [form, setForm] = useState({
     party: null, invoiceType: 'SATIS', profile: '', issueDate: today(), dueDate: '', warehouseId: '',
@@ -148,6 +149,7 @@ export default function InvoiceFormPage() {
     };
     try {
       const saved = editing ? await api.put(`/invoices/${id}`, body) : await api.post('/invoices', body);
+      toast('Fatura taslağı kaydedildi');
       navigate(`/faturalar/${saved.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -176,7 +178,7 @@ export default function InvoiceFormPage() {
       <section className="card form-grid">
         <Field label="Müşteri" required error={errors.partyId} wide>
           <SearchSelect ref={partyBox} value={form.party} onChange={(party) => setForm({ ...form, party })}
-            search={(q) => searchParties(q, 'CUSTOMER')} label={partyLabel} />
+            search={(q, signal) => searchParties(q, 'CUSTOMER', signal)} label={partyLabel} />
         </Field>
         <Field label="Fatura tipi" error={errors.invoiceType}>
           <select value={form.invoiceType} onChange={set('invoiceType')}>
@@ -240,7 +242,7 @@ export default function InvoiceFormPage() {
           return (
             <div key={i} className="form-grid sub" onKeyDown={onLineKeyDown(i)}>
               <Field label={`Ürün ${i + 1} (boş: serbest satır)`} wide error={e('productId')}>
-                <SearchSelect ref={boxRef(i, 'product')} value={l.product} onChange={(p) => pickProduct(i, p)} search={(q) => searchProducts(q)}
+                <SearchSelect ref={boxRef(i, 'product')} value={l.product} onChange={(p) => pickProduct(i, p)} search={(q, signal) => searchProducts(q, {}, signal)}
                   label={productLabel} disabled={Boolean(l.despatchLineId)} />
               </Field>
               <Field label="Açıklama" error={e('description')} wide>
