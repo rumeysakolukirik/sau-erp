@@ -6,16 +6,20 @@ import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, DOCUMENT_KINDS, formatDate, INVOICE_STATUSES, INVOICE_TYPES } from '../../utils/format.js';
+import { dateRangeError, EMPTY_INVOICE_FILTERS, invoiceListParams, presetRange } from '../../utils/invoiceFilters.js';
 
 export default function InvoiceListPage() {
   const { hasRole } = useAuth();
-  const [filters, setFilters] = useState({ q: '', status: '' });
+  const [filters, setFilters] = useState(EMPTY_INVOICE_FILTERS);
   const [query, setQuery] = useState(filters);
   const [page, setPage] = useState(0);
-  const params = { page, size: 20 };
-  if (query.q) params.q = query.q;
-  if (query.status) params.status = query.status;
-  const result = useApi((signal) => api.get('/invoices', params, { signal }), [page, query.q, query.status]);
+  const params = invoiceListParams(query, page);
+  const result = useApi((signal) => api.get('/invoices', params, { signal }), [page, query.q, query.status, query.from, query.to]);
+  const rangeError = dateRangeError(filters.from, filters.to);
+  const apply = (next) => {
+    setPage(0);
+    setQuery(next);
+  };
 
   return (
     <>
@@ -31,12 +35,20 @@ export default function InvoiceListPage() {
         className="filters card"
         onSubmit={(e) => {
           e.preventDefault();
-          setPage(0);
-          setQuery(filters);
+          if (!rangeError) apply(filters);
         }}
       >
-        <input placeholder="Fatura no" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
-        <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+        <input
+          placeholder="Fatura no, cari kodu veya unvanı"
+          aria-label="Fatura no, cari kodu veya unvanı ile ara"
+          value={filters.q}
+          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+        />
+        <select
+          aria-label="Fatura durumu"
+          value={filters.status}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+        >
           <option value="">Tüm durumlar</option>
           {Object.entries(INVOICE_STATUSES)
             .filter(([k]) => k !== 'REGISTERED')
@@ -46,7 +58,59 @@ export default function InvoiceListPage() {
               </option>
             ))}
         </select>
-        <button type="submit">Ara</button>
+        <input
+          type="date"
+          aria-label="Fatura tarihi başlangıç"
+          title="Fatura tarihi başlangıç"
+          value={filters.from}
+          max={filters.to || undefined}
+          aria-invalid={rangeError ? 'true' : undefined}
+          aria-describedby={rangeError ? 'invoice-range-error' : undefined}
+          onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+        />
+        <input
+          type="date"
+          aria-label="Fatura tarihi bitiş"
+          title="Fatura tarihi bitiş"
+          value={filters.to}
+          min={filters.from || undefined}
+          aria-invalid={rangeError ? 'true' : undefined}
+          onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+        />
+        <select
+          aria-label="Hazır tarih aralığı"
+          value=""
+          onChange={(e) => {
+            if (!e.target.value) return;
+            const next = { ...filters, ...presetRange(e.target.value) };
+            setFilters(next);
+            apply(next);
+          }}
+        >
+          <option value="">Hazır aralık…</option>
+          <option value="thisMonth">Bu ay</option>
+          <option value="lastMonth">Geçen ay</option>
+          <option value="thisYear">Bu yıl</option>
+        </select>
+        <button type="submit" disabled={Boolean(rangeError)}>
+          Ara
+        </button>
+        {(query.q || query.status || query.from || query.to) && (
+          <button
+            type="button"
+            onClick={() => {
+              setFilters(EMPTY_INVOICE_FILTERS);
+              apply(EMPTY_INVOICE_FILTERS);
+            }}
+          >
+            Temizle
+          </button>
+        )}
+        {rangeError && (
+          <span id="invoice-range-error" className="field-error" role="alert">
+            {rangeError}
+          </span>
+        )}
       </form>
       <section className="card">
         <DataState {...result}>
