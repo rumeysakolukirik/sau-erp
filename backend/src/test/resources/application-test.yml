@@ -2,6 +2,8 @@ erp:
   mail:
     scheduler-enabled: false       # Testler gönderimi kendisi başlatır (EmailDispatcher.dispatchDue)
     app-url: http://erp.test
+  exchange-rate:
+    scheduler-enabled: false       # Testler TCMB'ye bağlanmaz, örnek dosya kullanır
   transfer:
     scheduler-enabled: false       # Testler öneriyi kendisi tazeler (TransferProposalService)
   integrator:

@@ -124,6 +124,10 @@ erp:
       password: ${MAIL_INBOX_PASSWORD:}
       folder: ${MAIL_INBOX_FOLDER:INBOX}
       poll-delay-ms: 300000
+  exchange-rate:
+    base-url: ${TCMB_BASE_URL:https://www.tcmb.gov.tr/kurlar}   # Herkese açık, anahtar istemez
+    connect-timeout: 5s
+    read-timeout: 10s
   integrator:
     check-delay-ms: 30000          # Yoldaki faturaların durumu bu aralıkla sorgulanır (ENT-01)
     response-wait: 60s             # Yanıtı gelmeyen gönderim bu süreden önce sorgulanmaz (ENT-02)

@@ -21,6 +21,12 @@ describe('invoiceReducer', () => {
     expect(lines[0].quantity).toBe('4');
   });
 
+  it('para birimi değişince eski birimin kuru silinir', () => {
+    const { form } = run(newInvoice('2026-12-26'), { type: 'field', name: 'currencyCode', value: 'USD' },
+      { type: 'field', name: 'exchangeRate', value: '42.10' }, { type: 'field', name: 'currencyCode', value: 'EUR' });
+    expect(form).toMatchObject({ currencyCode: 'EUR', exchangeRate: '' });
+  });
+
   it('bilinmeyen işlem sessizce geçilmez', () => {
     expect(() => invoiceReducer(newInvoice('2026-12-26'), { type: 'yok' })).toThrow('Bilinmeyen işlem');
   });

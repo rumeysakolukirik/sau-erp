@@ -36,7 +36,7 @@
 |---|---|
 | **Must** | Giriş + roller + 2FA, cari kart ve hareketleri, ürün/depo/stok hareketi, satış faturası (e-Fatura/e-Arşiv ayrımı + mock gönderim), gelen fatura kabul/ret, tahsilat/ödeme + kapama, temel raporlar, Docker Compose, loglama → OpenSearch, OTel trace |
 | **Should** | İrsaliye, çek/senet, mutabakat, jBPM onay akışı, mobil uygulama, mali müşavir aktarımı, veri geçişi |
-| **Could** | Döviz kuru otomatik çekme, e-posta ile gelen faturaların otomatik okunması, BA/BS formu, gelişmiş panolar |
+| **Could** | Döviz kuru otomatik çekme (yapıldı, S31), e-posta ile gelen faturaların otomatik okunması, BA/BS formu, gelişmiş panolar |
 | **Won't** (bu dönem) | Gerçek GİB/entegratör bağlantısı, e-İrsaliye, e-Defter, çoklu şirket, maliyet muhasebesi, tam hesap planı (yevmiye) |
 
 ## 4. Repo Yapısı (hedef)
@@ -112,3 +112,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S28 — Tahsilatın iki kez yazılmaması (`Idempotency-Key`), eşzamanlı kapamada fiş kilidi, `PaymentAllocationService` | ✅ |
 | S29 — Çek/senet testleri: iptal, arama, hesap seçimi, yanlış durum ve dövizli karşılıksız çek (`ChequeServiceIntegrationTest`) | ✅ |
 | S30 — İptal veya iade edilen çekin yeniden girilebilmesi, ciro iptalinde eski hamilin silinmesi (V17) | ✅ |
+| S31 — TCMB günlük döviz kuru: kendiliğinden alma, belge tarihine göre öneri, elle giriş açık (`ExchangeRateService`) | ✅ |
