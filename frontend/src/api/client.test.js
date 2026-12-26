@@ -54,6 +54,15 @@ describe('api istemcisi ve kimlik', () => {
     expect(options.headers.Authorization).toBe('Bearer abc.def.ghi');
   });
 
+  it('kaydetme anahtarı verilirse Idempotency-Key başlığıyla gider', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 201, json: async () => ({ success: true, data: {} }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await api.post('/payments', { amount: 5 }, { idempotencyKey: 'anahtar-1' });
+    await api.post('/payments', { amount: 5 });
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBe('anahtar-1');
+    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('Idempotency-Key');
+  });
+
   it('iptal sinyali fetch çağrısına iletilir', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ status: 200, json: async () => ({ success: true, data: [] }) });
     vi.stubGlobal('fetch', fetchMock);

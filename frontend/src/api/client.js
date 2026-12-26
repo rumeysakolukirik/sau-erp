@@ -32,10 +32,11 @@ export function configureAuth({ getToken = null, onUnauthorized = null } = {}) {
   auth = { getToken, onUnauthorized };
 }
 
-async function request(method, path, { params, body, signal } = {}) {
+async function request(method, path, { params, body, signal, idempotencyKey } = {}) {
   const query = params ? `?${new URLSearchParams(params)}` : '';
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   if (auth.getToken) {
     headers.Authorization = `Bearer ${await auth.getToken()}`;
   }
@@ -139,7 +140,8 @@ export const api = {
   openBlob,
   /** signal verilirse istek yarıda kesilebilir (bkz. useApi). */
   get: (path, params, { signal } = {}) => request('GET', path, { params, signal }),
-  post: (path, body) => request('POST', path, { body }),
+  /** idempotencyKey verilirse sunucu aynı isteği ikinci kez kaydetmez (bkz. newIdempotencyKey). */
+  post: (path, body, { idempotencyKey } = {}) => request('POST', path, { body, idempotencyKey }),
   put: (path, body) => request('PUT', path, { body }),
   delete: (path) => request('DELETE', path),
 };

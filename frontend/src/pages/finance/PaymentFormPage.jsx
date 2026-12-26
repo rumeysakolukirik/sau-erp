@@ -6,6 +6,7 @@ import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
+import { newIdempotencyKey } from '../../utils/idempotency.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 import { toast } from '../../utils/toast.js';
 
@@ -28,6 +29,8 @@ export default function PaymentFormPage() {
   const [portfolio, setPortfolio] = useState([]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [idempotencyKey] = useState(() => newIdempotencyKey());
 
   useEffect(() => {
     const pid = params.get('partyId');
@@ -62,6 +65,7 @@ export default function PaymentFormPage() {
   const submit = async (e) => {
     e.preventDefault();
     setMessage(null);
+    setSaving(true);
     const body = {
       direction,
       method: form.method,
@@ -81,12 +85,13 @@ export default function PaymentFormPage() {
         : null,
     };
     try {
-      const p = await api.post('/payments', body);
+      const p = await api.post('/payments', body, { idempotencyKey });
       toast('Fiş kaydedildi');
       navigate(`/finans/fisler/${p.id}`);
     } catch (err) {
       setMessage([err.message, ...(err.details ?? []).map((d) => d.message)].join(' · '));
       setErrors(fieldErrors(err));
+      setSaving(false);
     }
   };
 
@@ -96,7 +101,7 @@ export default function PaymentFormPage() {
         <h1>{collection ? 'Tahsilat' : 'Ödeme'}</h1>
         <div className="actions">
           <Link className="button" to="/finans/fisler">Vazgeç</Link>
-          <button type="submit" className="primary">Kaydet</button>
+          <button type="submit" className="primary" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
         </div>
       </div>
       {message && <div className="alert">{message}</div>}

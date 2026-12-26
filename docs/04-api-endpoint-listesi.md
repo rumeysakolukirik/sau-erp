@@ -128,7 +128,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount` | Virman (aynı para birimi) |
 | GET | `/api/v1/payments` | `direction`, `status`, `partyId`, `page`, `size` | Tahsilat ve ödeme fişleri |
 | GET | `/api/v1/payments/{id}` | — | Fiş, kapamalar, kapanmamış tutar |
-| POST | `/api/v1/payments` | gövde: `PaymentRequest` | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
+| POST | `/api/v1/payments` | gövde: `PaymentRequest`; başlık: `Idempotency-Key` (isteğe bağlı) | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
 | POST | `/api/v1/payments/{id}/allocations` | gövde: `allocations[]` veya `auto: true` | Kalan tutarı faturalara kapat |
 | DELETE | `/api/v1/payments/{id}/allocations/{allocationId}` | — | Kapamayı kaldır |
 | POST | `/api/v1/payments/{id}/cancel` | `reason` | İptal: kapamalar kalkar, cari ve kasa/banka ters kaydı, çek/senet geri alınır |
@@ -139,7 +139,9 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET / POST | `/api/v1/parties/{id}/reconciliations` | gövde: `periodEnd` | Mutabakat listesi / dönem sonu bakiyesiyle gönder (CAR-09) |
 | POST | `/api/v1/reconciliations/{id}/respond` | gövde: `confirmed`, `counterpartyBalance`, `note` | Karşı tarafın onayı / itirazı |
 
-**Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı aşamaz; fatura satırı kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
+**Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı, fişten kapanan toplam fiş tutarını aşamaz; önce fiş, sonra faturalar kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
+
+**`Idempotency-Key`:** İstemcinin form açılınca ürettiği UUID (16-100 karakter). Aynı anahtar ve aynı gövde yeniden gelirse yeni fiş oluşmaz, `201` ile ilk fiş döner. Gövde veya kullanıcı farklıysa `409 CONFLICT`, anahtarın biçimi bozuksa `400`. Başlık yoksa istek korumasız işlenir.
 
 **Örnek istek:** `POST /api/v1/payments` (çekle tahsilat, en eski vadeden otomatik kapama)
 
