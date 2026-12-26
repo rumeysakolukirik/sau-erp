@@ -492,3 +492,14 @@ Partinin miktarı ayrı bir sütunda tutulmaz; hareketlerden toplanır. Böylece
 | `stock_movement.transfer_group` | Transferin çıkış ve giriş hareketlerini bağlar (`branch_transfer.movement_group`) |
 
 Kuralların bir kısmı veritabanında da durur: irsaliye numarası olmadan `SHIPPED` olunamaz, teslim alınan miktar gönderileni aşamaz, açıklamasız fark kapanamaz. Yoldaki mal ayrı bir depoda tutulmaz; çıkış yazılmış, giriş henüz yazılmamıştır.
+
+## Tekrarlanan istekler (V16)
+
+| Tablo / sütun | Ne tutar |
+|---|---|
+| `idempotency_key.idempotency_key` | İstemcinin ürettiği anahtar. Tekildir |
+| `operation`, `request_hash` | Metot ve uç nokta, istek gövdesinin SHA-256 özeti. Aynı anahtarın farklı bilgiyle kullanıldığını yakalar |
+| `response_status`, `resource_id` | İlk yanıtın kodu ve oluşan kaydın kimliği. Yanıt gövdesi saklanmaz, kayıttan yeniden okunur |
+| `created_by`, `created_at` | Kaydeden kullanıcı ve zaman |
+
+Satır, oluşan kayıtla aynı transaction'da yazılır. Kayıt geri alınırsa anahtar da serbest kalır.

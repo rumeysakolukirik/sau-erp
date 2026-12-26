@@ -438,6 +438,25 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## Tahsilat koruması (S28)
+
+**Sorun:** Kaydet düğmesine çift tıklamak iki tahsilat fişi yazıyordu. Aynı fişe aynı anda gelen iki kapama isteği de fişin tutarından fazlasını kapatabiliyordu; 5 TL'lik fiş 10 TL fatura kapattı.
+
+**Çift kayıt:** Web ve mobil form açılınca bir UUID üretir ve `Idempotency-Key` başlığında gönderir. `IdempotencyService` anahtarı fişle aynı transaction'da `idempotency_key` tablosuna yazar.
+
+| Durum | Sonuç |
+|---|---|
+| Aynı anahtar, aynı istek | Yeni fiş yok, ilk fiş döner |
+| Aynı anahtar, aynı anda iki istek | İkincisi tekil anahtarda bekler, sonra ilk fişi döner |
+| Aynı anahtar, farklı bilgi veya kullanıcı | `409 CONFLICT` |
+| İlk istek hata aldı | Anahtar geri alınır, aynı anahtarla yeniden denenebilir |
+
+Anahtar her tıklamada değil form başına üretilir. Bağlantı koptuğunda ilk istek sunucuya ulaşmış olabilir; yeni anahtar ikinci bir fiş açardı.
+
+**Kapama:** `PaymentAllocationService` önce fişi, sonra faturaları id sırasıyla kilitler ve kalan tutarları kilitlerden sonra okur. Sıra her yerde aynı olduğu için iki işlem birbirini kilitleyemez. Kapama kaldırma ve fiş iptali de aynı fiş kilidini alır.
+
+**Yeni bir uca eklemek:** Servis metodunda `idempotency.execute(anahtar, işlem, istek, kaydet, kimlik, oku)` çağrılır. Virman, elle cari hareket ve stok girişi henüz korunmuyor.
+
 ## Kaydedilmemiş fatura uyarısı (S27)
 
 Fatura formunda değişiklik varken menüye tıklanırsa, geri tuşuna basılırsa veya sekme kapatılırsa program önce sorar. Değişiklik geri alındıysa veya fatura kaydedildiyse sormaz.

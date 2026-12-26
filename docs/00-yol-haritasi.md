@@ -109,3 +109,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S25 — Dövizli tahsilat ve ödemede kur farkı, muhasebe kararı (BR-27) | ✅ |
 | S26 — Satış rolü ürün kartında alış fiyatını görmez (MAL-03) | ✅ |
 | S27 — Kaydedilmemiş fatura için çıkış uyarısı, fatura formunda `useReducer` | ✅ |
+| S28 — Tahsilatın iki kez yazılmaması (`Idempotency-Key`), eşzamanlı kapamada fiş kilidi, `PaymentAllocationService` | ✅ |

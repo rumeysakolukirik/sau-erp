@@ -30,9 +30,10 @@ export function buildUrl(base, path, params) {
 
 /** fetch tabanlı istek; getToken ve onUnauthorized dışarıdan verilir (test edilebilirlik için). */
 export function createClient({ baseUrl, getToken, onUnauthorized, fetchImpl = fetch }) {
-  async function request(method, path, { params, body } = {}) {
+  async function request(method, path, { params, body, idempotencyKey } = {}) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     const token = getToken ? await getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
     let res;
@@ -56,6 +57,7 @@ export function createClient({ baseUrl, getToken, onUnauthorized, fetchImpl = fe
   }
   return {
     get: (path, params) => request('GET', path, { params }),
-    post: (path, body) => request('POST', path, { body }),
+    /** idempotencyKey verilirse sunucu aynı isteği ikinci kez kaydetmez. */
+    post: (path, body, { idempotencyKey } = {}) => request('POST', path, { body, idempotencyKey }),
   };
 }
