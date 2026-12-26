@@ -511,3 +511,14 @@ kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
 | GET | `/api-docs` | OpenAPI 3 JSON |
 | GET | `/swagger-ui` | Etkileşimli API belgesi |
+
+## "Neden bu rakam?" (S24)
+
+| Metot | Adres | Parametre | Açıklama | Roller |
+|---|---|---|---|---|
+| GET | `/api/v1/trace/parties/{id}/balance` | — | Cari bakiyeyi oluşturan hareketler | MUHASEBE, YONETICI, SATIS (yalnızca müşteri) |
+| GET | `/api/v1/trace/products/{id}/stock` | `warehouseId` | Stok miktarını oluşturan hareketler | Stok görebilen roller, kendi depolarıyla |
+| GET | `/api/v1/trace/products/{id}/cost` | — | Ortalama maliyetin adım adım oluşması | MUHASEBE, YONETICI |
+| GET | `/api/v1/trace/margins/{groupBy}/{id}` | `from`, `to` | Kârı oluşturan satış satırları (`product`, `party`, `invoice`) | MUHASEBE, YONETICI |
+
+Yanıtta `displayed` ekrandaki rakam, `total` hareketlerden hesaplanan rakam, `matches` ikisinin eşitliğidir. Kullanıcının açamayacağı belge `restricted: true` ile ve numarasız döner.

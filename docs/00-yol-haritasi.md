@@ -105,3 +105,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S21 — Kısa README, ayrı kurulum belgesi ([docs/06](06-kurulum.md)) | ✅ |
 | S22 — Arayüz: sayfa başına paket, sayfa hatasında çalışan menü, Ctrl+K araması, kısa bildirim, koyu tema | ✅ |
 | S23 — Entegratör simülasyonu: durumun kendiliğinden sorgulanması ve yanıt gelmemesi ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
+| S24 — "Neden bu rakam?": cari bakiye, stok, maliyet ve kârdan kaynak hareketlere inme | ✅ |

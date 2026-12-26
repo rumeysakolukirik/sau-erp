@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
@@ -168,7 +169,7 @@ function MarginReport({ range }) {
                   <td>{r.id ? <Link to={MARGIN_LINKS[groupBy] + r.id}>{r.key}</Link> : r.key} · {r.label}</td>
                   <td className="num">{formatMoney(r.netAmount)}</td>
                   <td className="num">{formatMoney(r.costAmount)}</td>
-                  <td className={`num ${Number(r.profit) < 0 ? 'debt' : ''}`}><b>{formatMoney(r.profit)}</b></td>
+                  <td className={`num ${Number(r.profit) < 0 ? 'debt' : ''}`}><b>{formatMoney(r.profit)}</b>{r.id && <> <WhyLink to={`/iz/kar/${groupBy}/${r.id}?from=${range.from}&to=${range.to}`} what={r.key} /></>}</td>
                   <td className="num">{r.marginPercent === undefined ? '—' : `%${Number(r.marginPercent).toLocaleString('tr-TR')}`}</td>
                   <td className="num">{Number(r.unknownCostNet) ? formatMoney(r.unknownCostNet) : ''}</td>
                 </tr>

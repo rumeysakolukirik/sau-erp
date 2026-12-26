@@ -38,13 +38,14 @@ Ekranlardaki firmalar ve tutarlar örnektir.
 - **Cari ve finans:** ekstre, risk limiti, tahsilat, ödeme, kasa, banka, çek ve senet, yaşlandırma.
 - **Stok:** irsaliye, ağırlıklı ortalama maliyet, parti ve son kullanma tarihi, şubeler arası transfer.
 - **Kaçak Radarı:** faturası kesilmeyen irsaliye, sessiz zam, zararına satış ve tarihi yaklaşan stok dahil dokuz kural.
+- **Neden bu rakam?** Bakiye, stok, maliyet ve kârın yanındaki bağlantı, rakamı oluşturan hareketleri belgesi ve onaylayanıyla gösterir.
 - **Yönetim:** Bugün Masası, Parametre Merkezi, raporlar, CSV ile veri geçişi.
 - **Mobil:** cari, stok, barkod okutma, tahsilat ve fatura onayı.
 - **Güvenlik:** tek oturum, iki adımlı doğrulama, role göre yetki.
 
 ## Sırada ne var?
 
-Bunlar planlandı, henüz kodda yok: merkezden fiyat değişikliği, teklif ve sipariş, "Neden bu rakam?" izi, ürün geri çağırma, yapay zekâ asistanı.
+Bunlar planlandı, henüz kodda yok: merkezden fiyat değişikliği, teklif ve sipariş, ürün geri çağırma, yapay zekâ asistanı.
 
 ## Çalıştırma
 

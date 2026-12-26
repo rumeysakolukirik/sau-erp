@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatUnit, formatQty } from '../../utils/format.js';
 
@@ -75,7 +76,8 @@ export default function StockStatusPage() {
                   </td>
                   <td>{b.warehouseName}</td>
                   <td className={`num ${Number(b.quantity) < 0 ? 'debt' : ''}`}>
-                    {formatQty(b.quantity)} {formatUnit(b.unitCode)}
+                    {formatQty(b.quantity)} {formatUnit(b.unitCode)}{' '}
+                    <WhyLink to={`/iz/stok/${b.productId}?warehouseId=${b.warehouseId}`} what={`${b.productCode} ${b.warehouseName}`} />
                   </td>
                 </tr>
               ))}
