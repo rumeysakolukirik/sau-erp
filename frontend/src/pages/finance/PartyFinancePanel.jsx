@@ -4,6 +4,8 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
+import { parseMoney } from '../../utils/money.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 
 const RECON = { SENT: 'Gönderildi', CONFIRMED: 'Onaylandı', DISPUTED: 'İtiraz', DRAFT: 'Taslak' };
@@ -36,7 +38,11 @@ export default function PartyFinancePanel({ party, onChange }) {
     if (!confirmed) {
       const v = window.prompt('Karşı tarafın bildirdiği bakiye (TL)');
       if (v === null) return;
-      counterpartyBalance = Number(v.replace(',', '.'));
+      counterpartyBalance = parseMoney(v);
+      if (counterpartyBalance === null) {
+        setMessage('Bakiye okunamadı, itiraz kaydedilmedi. Örnek yazım: 1.234,56');
+        return;
+      }
     }
     act(() => api.post(`/reconciliations/${r.id}/respond`, { confirmed, counterpartyBalance }));
   };
@@ -68,7 +74,7 @@ export default function PartyFinancePanel({ party, onChange }) {
             <h2>Mutabakat</h2>
             {clerk && (
               <button type="button" onClick={() => {
-                const d = window.prompt('Mutabakat tarihi (YYYY-AA-GG)', new Date().toISOString().slice(0, 10));
+                const d = window.prompt('Mutabakat tarihi (YYYY-AA-GG)', localIsoDate());
                 if (d) act(() => api.post(`/parties/${party.id}/reconciliations`, { periodEnd: d }));
               }}>
                 Mutabakat gönder

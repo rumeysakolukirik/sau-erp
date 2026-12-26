@@ -49,10 +49,10 @@ function ManualMovement({ warehouses }) {
       {message && <div className={message.ok ? 'info' : 'alert'}>{message.text}</div>}
       <form className="form-grid" onSubmit={submit}>
         <Field label="Ürün" required error={errors.productId} wide>
-          <SearchSelect value={form.product} onChange={(product) => setForm({ ...form, product })} search={goodsOnly} label={productLabel} />
+          <SearchSelect value={form.product} onChange={(product) => setForm({ ...form, product, lotId: '' })} search={goodsOnly} label={productLabel} />
         </Field>
         <Field label="Depo" required error={errors.warehouseId}>
-          <select value={form.warehouseId} onChange={set('warehouseId')}>
+          <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value, lotId: '' })}>
             <option value="">Seçiniz</option>
             {warehouses.map((w) => (
               <option key={w.id} value={w.id}>

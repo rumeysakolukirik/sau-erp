@@ -5,11 +5,12 @@ import { partyLabel, productLabel, searchParties, searchProducts } from '../../a
 import Field from '../../components/Field.jsx';
 import { lotBody, LotFields, LotSelect } from '../../components/LotFields.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
+import { localIsoDate } from '../../utils/returnDraft.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { DESPATCH_PURPOSES, fieldErrors } from '../../utils/format.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localIsoDate;
 
 /** İrsaliye taslağı oluşturma / düzenleme. Onay ayrı ekranda (detay) yapılır. */
 export default function DespatchFormPage() {
@@ -45,8 +46,15 @@ export default function DespatchFormPage() {
   }, [editing, id]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const setLine = (i, patch) => setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  // Parti ürüne aittir; ürün değişince eski parti seçimi de temizlenir
+  const setLine = (i, patch) => setLines(lines.map((l, idx) => (idx === i
+    ? { ...l, ...('product' in patch && { lotId: '', lotReason: '' }), ...patch } : l)));
   const outgoing = form.direction === 'OUT';
+  // Parti depoya aittir; depo değişince eski seçim ekranda görünmeden sunucuya gitmesin
+  const pickWarehouse = (e) => {
+    setForm({ ...form, warehouseId: e.target.value });
+    setLines(lines.map((l) => ({ ...l, lotId: '', lotReason: '' })));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -106,7 +114,7 @@ export default function DespatchFormPage() {
           />
         </Field>
         <Field label="Depo" required error={errors.warehouseId}>
-          <select value={form.warehouseId} onChange={set('warehouseId')}>
+          <select value={form.warehouseId} onChange={pickWarehouse}>
             <option value="">Seçiniz</option>
             {warehouses.data?.filter((w) => w.active).map((w) => (
               <option key={w.id} value={w.id}>

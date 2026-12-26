@@ -7,21 +7,21 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { formatAmount, fieldErrors, formatDate, formatMoney, TREASURY_TYPES } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
-const monthStart = () => `${today().slice(0, 8)}01`;
+const monthStart = () => `${localIsoDate().slice(0, 8)}01`;
 
 export default function AccountStatementPage() {
   const { id } = useParams();
   const { hasRole } = useAuth();
   const canEdit = hasRole('MUHASEBE');
-  const [range, setRange] = useState({ from: monthStart(), to: today() });
+  const [range, setRange] = useState({ from: monthStart(), to: localIsoDate() });
   const [applied, setApplied] = useState(range);
   const [reload, setReload] = useState(0);
   const st = useApi(() => api.get(`/treasury-accounts/${id}/statement`, applied), [id, applied.from, applied.to, reload]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
   const accounts = useApi(() => api.get('/treasury-accounts'), [reload]);
-  const [mv, setMv] = useState({ movementType: 'EXPENSE', movementDate: today(), amount: '', description: '' });
+  const [mv, setMv] = useState({ movementType: 'EXPENSE', movementDate: localIsoDate(), amount: '', description: '' });
   const [tr, setTr] = useState({ toAccountId: '', amount: '', description: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -89,7 +89,7 @@ export default function AccountStatementPage() {
             <form className="form-grid" onSubmit={(e) => {
               e.preventDefault();
               submit('/treasury-accounts/transfers', {
-                fromAccountId: Number(id), toAccountId: Number(tr.toAccountId) || null, movementDate: today(),
+                fromAccountId: Number(id), toAccountId: Number(tr.toAccountId) || null, movementDate: localIsoDate(),
                 amount: Number(tr.amount), description: tr.description || null,
               }, () => setTr({ toAccountId: '', amount: '', description: '' }));
             }}>

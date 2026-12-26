@@ -98,7 +98,7 @@ async function openBlob(path) {
   const headers = {};
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
   const res = await fetch(`/api/v1${path}`, { headers });
-  if (!res.ok) unwrap(res.status, null);
+  if (!res.ok) unwrap(res.status, await res.json().catch(() => null));
   const url = URL.createObjectURL(await res.blob());
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

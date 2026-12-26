@@ -3,10 +3,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { fieldErrors, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 import { calculateTotals } from '../../utils/invoiceMath.js';
+import { manualLineBody } from './inboxForm.js';
 import { isValidTckn, isValidVkn } from '../../utils/taxId.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
 const emptyLine = () => ({ description: '', sellerItemCode: '', quantity: 1, unitPrice: '', vatRate: 20 });
 
 /** E-posta (PDF/XML) veya kâğıt ile gelen faturanın girişi (FKB-01, FKB-02). */
@@ -14,7 +15,7 @@ export default function InboxManualPage() {
   const navigate = useNavigate();
   const mailFileId = useSearchParams()[0].get('eposta');
   const [mailFile, setMailFile] = useState(null);
-  const [form, setForm] = useState({ source: 'PAPER', senderTaxId: '', senderTitle: '', invoiceNo: '', issueDate: today(), dueDate: '', profile: '' });
+  const [form, setForm] = useState({ source: 'PAPER', senderTaxId: '', senderTitle: '', invoiceNo: '', issueDate: localIsoDate(), dueDate: '', profile: '' });
   const [lines, setLines] = useState([emptyLine()]);
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -45,6 +46,7 @@ export default function InboxManualPage() {
   const submit = async (e) => {
     e.preventDefault();
     setMessage(null);
+    setErrors({});
     const tax = form.senderTaxId.trim();
     if (!(tax.length === 10 ? isValidVkn(tax) : isValidTckn(tax))) {
       setErrors({ senderTaxId: 'Geçerli bir VKN (10) veya TCKN (11) giriniz' });
@@ -60,13 +62,7 @@ export default function InboxManualPage() {
         dueDate: form.dueDate || null,
         profile: form.profile || null,
         attachmentId: attachment?.id ?? null,
-        lines: lines.map((l) => ({
-          description: l.description,
-          sellerItemCode: l.sellerItemCode || null,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
-          vatRate: Number(l.vatRate),
-        })),
+        lines: lines.map(manualLineBody),
       });
       navigate(`/gelen-kutusu/${doc.id}`);
     } catch (err) {
@@ -154,10 +150,10 @@ export default function InboxManualPage() {
             <Field label="Tedarikçi ürün kodu">
               <input value={l.sellerItemCode} onChange={(e) => setLine(i, { sellerItemCode: e.target.value })} />
             </Field>
-            <Field label="Miktar" required>
+            <Field label="Miktar" required error={errors[`lines[${i}].quantity`]}>
               <input type="number" min="0" step="0.0001" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
             </Field>
-            <Field label="Birim fiyat" required>
+            <Field label="Birim fiyat" required error={errors[`lines[${i}].unitPrice`]}>
               <input type="number" min="0" step="0.0001" value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} />
             </Field>
             <Field label="KDV %">

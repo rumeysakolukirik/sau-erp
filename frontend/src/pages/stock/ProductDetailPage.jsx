@@ -85,7 +85,7 @@ export default function ProductDetailPage() {
                       {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}
                     </dd>
                     <dt>Minimum</dt>
-                    <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
+                    <dd>{p.minStock == null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
                     {cost.data && (
                       <>
                         <dt>Ortalama maliyet</dt>

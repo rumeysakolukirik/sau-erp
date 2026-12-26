@@ -27,12 +27,13 @@ export default function BranchSalesPage() {
     try {
       const f = await api.upload('/branch-sales', file);
       setDone(`${f.rowCount} satır işlendi, ${formatQty(f.quantity)} birim stoktan düştü. Transfer önerileri de yenilendi.`);
-      setFile(null);
-      form.reset();
       setReload((r) => r + 1);
     } catch (err) {
       setError(err);
     } finally {
+      // Hatada da boşaltılır: tarayıcı düzeltilip kaydedilen dosyayı eski seçimle yükleyemez, yeniden seçilmelidir
+      setFile(null);
+      form.reset();
       setBusy(false);
     }
   };

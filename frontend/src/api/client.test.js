@@ -62,4 +62,11 @@ describe('api istemcisi ve kimlik', () => {
     await expect(api.get('/definitions/units')).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
+
+  it('dosya açılamazsa sunucunun hata mesajı gösterilir', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false, status: 403, json: async () => ({ success: false, error: { code: 'FORBIDDEN', message: 'Bu dosyayı açma yetkiniz yok' } }),
+    }));
+    await expect(api.openBlob('/attachments/5')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Bu dosyayı açma yetkiniz yok' });
+  });
 });
