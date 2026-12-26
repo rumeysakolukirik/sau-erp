@@ -40,7 +40,7 @@ public class AttachmentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('MUHASEBE','YONETICI','DEPO')")
+    @PreAuthorize("hasAnyRole('MUHASEBE','YONETICI') or (hasRole('DEPO') and @branchScope.central)")   // gelen kutusuyla aynı kural
     @Operation(summary = "Dosyayı indir")
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
         Attachment a = service.find(id);
