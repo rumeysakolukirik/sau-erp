@@ -23,6 +23,8 @@
         <datasource-micrometer.version>1.1.1</datasource-micrometer.version>
         <jbpm.version>10.2.0</jbpm.version>
         <openpdf.version>2.4.0</openpdf.version>
+        <shedlock.version>6.12.0</shedlock.version>
+        <bucket4j.version>8.24.0</bucket4j.version>
         <greenmail.version>2.1.18</greenmail.version>
     </properties>
 
@@ -149,6 +151,29 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- Zamanlanmış görevi kopyalardan yalnızca biri çalıştırır (7.x sürümü Spring Boot 4 ister) -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+
+        <!-- İstek sınırı: sayaçlar bellekte, kullanılmayan sayaç Caffeine ile silinir -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
         </dependency>
 
         <!-- Test -->

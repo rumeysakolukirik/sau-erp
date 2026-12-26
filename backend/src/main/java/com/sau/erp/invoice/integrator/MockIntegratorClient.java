@@ -60,6 +60,12 @@ public class MockIntegratorClient implements IntegratorClient {
     }
 
     @Override
+    public void checkConnection() {
+        fault.beforeRequest();
+        fault.beforeResponse();
+    }
+
+    @Override
     public SendResult send(String documentKind, String receiverTaxId, String receiverAlias, UUID ettn, String ublXml) {
         fault.beforeRequest();
         if (scenarios.failTaxIds().contains(receiverTaxId)) {

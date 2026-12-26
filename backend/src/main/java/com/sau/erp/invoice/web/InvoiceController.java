@@ -2,6 +2,8 @@ package com.sau.erp.invoice.web;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.invoice.domain.InvoiceStatus;
 import com.sau.erp.invoice.dto.DisputeRequest;
 import com.sau.erp.invoice.dto.FromDespatchRequest;
@@ -62,6 +64,7 @@ public class InvoiceController {
     }
 
     @GetMapping
+    @RateLimited(RateLimitGroup.SEARCH)
     @PreAuthorize(READERS)
     @Operation(summary = "Satış faturaları (sayfalı): fatura no / cari arama, durum, cari ve fatura tarihi aralığı")
     public ApiResponse<PageResponse<InvoiceSummaryDto>> search(

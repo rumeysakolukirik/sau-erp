@@ -24,7 +24,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     private static final String[] PUBLIC = {
-            "/actuator/health/**", "/actuator/info",
+            "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/info",
             "/swagger-ui/**", "/swagger-ui.html", "/api-docs/**",
             "/error"
     };
@@ -37,6 +37,9 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC).permitAll()
+                        // Dış bağımlılıkların adresleri ve hataları yalnızca yöneticiye; kalan sağlık adresleri kapalı
+                        .requestMatchers("/actuator/health/external", "/actuator/health/external/**").hasRole(Roles.YONETICI)
+                        .requestMatchers("/actuator/**").denyAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(new KeycloakJwtAuthenticationConverter()))

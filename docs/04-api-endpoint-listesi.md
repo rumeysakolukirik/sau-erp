@@ -509,11 +509,14 @@ kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 
 ## Sistem
 
+Hata bildirimi, dışa aktarma, PDF, rapor ve arama uçlarında kullanıcı başına istek sınırı vardır. Aşılınca 429 `TOO_MANY_REQUESTS` ve `Retry-After` döner (S33).
+
 | Metot | Endpoint | Açıklama |
 |---|---|---|
 | POST | `/api/v1/client-errors` | Web'de çöken sayfayı loglar `{message, path, component?}`; `traceId` döner. Giriş yapmış herkes (S22) |
 | GET | `/actuator/health` | Uygulama ve veritabanı sağlık durumu (`{"status":"UP"}`) |
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
+| GET | `/actuator/health/external` | SMTP, IMAP ve entegratör durumu, nedeniyle. Yalnızca YONETICI; biri ulaşılamıyorsa 503 (S33) |
 | GET | `/api-docs` | OpenAPI 3 JSON |
 | GET | `/swagger-ui` | Etkileşimli API belgesi |
 
