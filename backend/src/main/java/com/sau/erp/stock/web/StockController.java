@@ -37,7 +37,7 @@ public class StockController {
     }
 
     @GetMapping("/balances")
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Ürün + depo bazında anlık stok (STK-07)")
     public ApiResponse<List<StockBalanceDto>> balances(@RequestParam(required = false) Long warehouseId,
                                                        @RequestParam(required = false) Long productId) {
@@ -52,7 +52,7 @@ public class StockController {
     }
 
     @GetMapping("/movements")
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Stok hareket geçmişi (ürün veya depo bazında, STK-09)")
     public ApiResponse<PageResponse<StockMovementDto>> movements(
             @RequestParam(required = false) Long productId,

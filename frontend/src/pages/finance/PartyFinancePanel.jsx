@@ -4,6 +4,8 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
+import { parseMoney } from '../../utils/money.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 
 const RECON = { SENT: 'Gönderildi', CONFIRMED: 'Onaylandı', DISPUTED: 'İtiraz', DRAFT: 'Taslak' };
@@ -15,8 +17,8 @@ export default function PartyFinancePanel({ party, onChange }) {
   const clerk = hasRole('MUHASEBE');
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState(null);
-  const receivables = useApi(() => api.get(`/parties/${party.id}/open-invoices`, { direction: 'COLLECTION' }), [party.id, reload]);
-  const payables = useApi(() => (finance ? api.get(`/parties/${party.id}/open-invoices`, { direction: 'PAYMENT' }) : Promise.resolve([])), [party.id, reload, finance]);
+  const receivables = useApi((signal) => api.get(`/parties/${party.id}/open-invoices`, { direction: 'COLLECTION' }, { signal }), [party.id, reload]);
+  const payables = useApi((signal) => (finance ? api.get(`/parties/${party.id}/open-invoices`, { direction: 'PAYMENT' }, { signal }) : Promise.resolve([])), [party.id, reload, finance]);
   const recons = useApi(() => (finance ? api.get(`/parties/${party.id}/reconciliations`) : Promise.resolve([])), [party.id, reload, finance]);
 
   const act = async (fn) => {
@@ -36,7 +38,11 @@ export default function PartyFinancePanel({ party, onChange }) {
     if (!confirmed) {
       const v = window.prompt('Karşı tarafın bildirdiği bakiye (TL)');
       if (v === null) return;
-      counterpartyBalance = Number(v.replace(',', '.'));
+      counterpartyBalance = parseMoney(v);
+      if (counterpartyBalance === null) {
+        setMessage('Bakiye okunamadı, itiraz kaydedilmedi. Örnek yazım: 1.234,56');
+        return;
+      }
     }
     act(() => api.post(`/reconciliations/${r.id}/respond`, { confirmed, counterpartyBalance }));
   };
@@ -68,14 +74,14 @@ export default function PartyFinancePanel({ party, onChange }) {
             <h2>Mutabakat</h2>
             {clerk && (
               <button type="button" onClick={() => {
-                const d = window.prompt('Mutabakat tarihi (YYYY-AA-GG)', new Date().toISOString().slice(0, 10));
+                const d = window.prompt('Mutabakat tarihi (YYYY-AA-GG)', localIsoDate());
                 if (d) act(() => api.post(`/parties/${party.id}/reconciliations`, { periodEnd: d }));
               }}>
                 Mutabakat gönder
               </button>
             )}
           </div>
-          {recons.data?.length === 0 ? <p className="muted">Mutabakat yok.</p> : (
+          {recons.data?.length === 0 ? <p className="muted">Mutabakat yok. Muhasebe dönem sonunda buradan gönderir.</p> : (
             <table>
               <thead>
                 <tr><th>Tarih</th><th className="num">Bizim bakiye</th><th className="num">Karşı taraf</th><th className="num">Fark</th><th>Durum</th><th /></tr>

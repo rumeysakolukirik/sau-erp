@@ -35,7 +35,7 @@ public class WarehouseController {
     }
 
     @GetMapping
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Depoları listele")
     public ApiResponse<List<WarehouseDto>> list() {
         return ApiResponse.ok(service.list());

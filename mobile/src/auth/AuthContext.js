@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { config, issuer } from '../config';
 import { createClient } from '../lib/apiCore';
+import { createTokenGetter, sessionEnded } from '../lib/session';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -40,20 +41,14 @@ export function AuthProvider({ children }) {
     }
   }, [discovery]);
 
-  const getToken = useCallback(async () => {
-    const t = tokens.current;
-    if (!t) return null;
-    if (t.shouldRefresh() && t.refreshToken && discovery) {
-      try {
-        tokens.current = await t.refreshAsync({ clientId: config.clientId }, discovery);
-        if (tokens.current.refreshToken) await SecureStore.setItemAsync(REFRESH_KEY, tokens.current.refreshToken);
-      } catch {
-        await signOut();
-        return null;
-      }
-    }
-    return tokens.current?.accessToken ?? null;
-  }, [discovery, signOut]);
+  const getToken = useMemo(() => createTokenGetter({
+    current: () => tokens.current,
+    refresh: async (t) => {
+      tokens.current = await t.refreshAsync({ clientId: config.clientId }, discovery);
+      if (tokens.current.refreshToken) await SecureStore.setItemAsync(REFRESH_KEY, tokens.current.refreshToken);
+    },
+    onSessionEnded: signOut,
+  }), [discovery, signOut]);
 
   const api = useMemo(
     () => createClient({ baseUrl: config.apiUrl, getToken, onUnauthorized: () => signOut() }),
@@ -82,9 +77,11 @@ export function AuthProvider({ children }) {
         tokens.current = await AuthSession.refreshAsync({ clientId: config.clientId, refreshToken }, discovery);
         if (tokens.current.refreshToken) await SecureStore.setItemAsync(REFRESH_KEY, tokens.current.refreshToken);
         await loadUser();
-      } catch {
-        await SecureStore.deleteItemAsync(REFRESH_KEY);
-        setState({ status: 'signedOut', user: null, error: null });
+      } catch (error) {
+        // Kayıtlı oturum yalnızca Keycloak reddederse silinir; ağ hatasında sonraki açılışta yeniden denenir
+        const ended = sessionEnded(error);
+        if (ended) await SecureStore.deleteItemAsync(REFRESH_KEY);
+        setState({ status: 'signedOut', user: null, error: ended ? null : error });
       }
     })();
   }, [discovery, loadUser]);

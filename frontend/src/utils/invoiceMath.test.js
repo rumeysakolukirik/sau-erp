@@ -22,4 +22,12 @@ describe('fatura tutar hesabı (backend InvoiceCalculatorTest ile aynı örnekle
     expect(t.vat).toBe(0.03);
     expect(t.payable).toBe(0.16);
   });
+
+  it('tam yarım kuruş, bilgisayarda biraz eksik tutulsa da sunucudaki gibi yukarı yuvarlanır', () => {
+    // 21,35 × %10 = 2,135; bilgisayarda 2,13499… çıktığı için önizleme 1 kuruş eksik gösteriyordu
+    expect(calculateTotals([{ quantity: 1, unitPrice: 21.35, vatRate: 10 }]).vat).toBe(2.14);
+    expect(calculateTotals([{ quantity: 21.5, unitPrice: 911.63, vatRate: 0 }]).net).toBe(19600.05);
+    expect(calculateTotals([{ quantity: 5, unitPrice: '2048.549', vatRate: 0 }]).net).toBe(10242.75);
+    expect(calculateTotals([{ quantity: 1, unitPrice: 1234.5649, vatRate: 0 }]).net).toBe(1234.56);
+  });
 });

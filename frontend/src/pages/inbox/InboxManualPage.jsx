@@ -1,30 +1,52 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { fieldErrors, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 import { calculateTotals } from '../../utils/invoiceMath.js';
+import { manualLineBody } from './inboxForm.js';
 import { isValidTckn, isValidVkn } from '../../utils/taxId.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
 const emptyLine = () => ({ description: '', sellerItemCode: '', quantity: 1, unitPrice: '', vatRate: 20 });
 
 /** E-posta (PDF/XML) veya kâğıt ile gelen faturanın girişi (FKB-01, FKB-02). */
 export default function InboxManualPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ source: 'PAPER', senderTaxId: '', senderTitle: '', invoiceNo: '', issueDate: today(), dueDate: '', profile: '' });
+  const mailFileId = useSearchParams()[0].get('eposta');
+  const [mailFile, setMailFile] = useState(null);
+  const [form, setForm] = useState({ source: 'PAPER', senderTaxId: '', senderTitle: '', invoiceNo: '', issueDate: localIsoDate(), dueDate: '', profile: '' });
   const [lines, setLines] = useState([emptyLine()]);
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
   const totals = useMemo(() => calculateTotals(lines), [lines]);
+
+  // E-postayla gelen PDF: dosya zaten alındı, gönderen tedarikçi biliniyorsa kimliği hazır gelir
+  useEffect(() => {
+    if (!mailFileId) return undefined;
+    let cancelled = false;
+    api
+      .get(`/inbox-mail/${mailFileId}`)
+      .then((f) => {
+        if (cancelled) return;
+        setMailFile(f);
+        setForm((old) => ({ ...old, source: 'EMAIL', senderTaxId: f.partyTaxId ?? '', senderTitle: f.partyName ?? '' }));
+      })
+      .catch((e) => !cancelled && setMessage(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [mailFileId]);
+
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const setLine = (i, patch) => setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
   const submit = async (e) => {
     e.preventDefault();
     setMessage(null);
+    setErrors({});
     const tax = form.senderTaxId.trim();
     if (!(tax.length === 10 ? isValidVkn(tax) : isValidTckn(tax))) {
       setErrors({ senderTaxId: 'Geçerli bir VKN (10) veya TCKN (11) giriniz' });
@@ -32,21 +54,15 @@ export default function InboxManualPage() {
     }
     setSaving(true);
     try {
-      const attachment = file ? await api.upload('/attachments', file) : null;
-      const doc = await api.post('/inbox', {
+      const attachment = file && !mailFileId ? await api.upload('/attachments', file) : null;
+      const doc = await api.post(mailFileId ? `/inbox-mail/${mailFileId}/complete` : '/inbox', {
         ...form,
         senderTaxId: tax,
         senderTitle: form.senderTitle || null,
         dueDate: form.dueDate || null,
         profile: form.profile || null,
         attachmentId: attachment?.id ?? null,
-        lines: lines.map((l) => ({
-          description: l.description,
-          sellerItemCode: l.sellerItemCode || null,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
-          vatRate: Number(l.vatRate),
-        })),
+        lines: lines.map(manualLineBody),
       });
       navigate(`/gelen-kutusu/${doc.id}`);
     } catch (err) {
@@ -60,9 +76,9 @@ export default function InboxManualPage() {
   return (
     <form onSubmit={submit}>
       <div className="page-head">
-        <h1>Kâğıt / e-posta fatura girişi</h1>
+        <h1>{mailFileId ? 'E-postayla gelen faturanın bilgileri' : 'Kâğıt / e-posta fatura girişi'}</h1>
         <div className="actions">
-          <Link className="button" to="/gelen-kutusu">
+          <Link className="button" to={mailFileId ? '/gelen-kutusu/posta' : '/gelen-kutusu'}>
             Vazgeç
           </Link>
           <button type="submit" className="primary" disabled={saving}>
@@ -71,9 +87,21 @@ export default function InboxManualPage() {
         </div>
       </div>
       {message && <div className="alert">{message}</div>}
+      {mailFile && (
+        <div className="notice">
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => api.openBlob(`/attachments/${mailFile.attachmentId}`).catch((e) => setMessage(e.message))}
+          >
+            {mailFile.fileName}
+          </button>{' '}
+          dosyasını açıp bilgileri buraya yazın. Gönderen: {mailFile.senderAddress}
+        </div>
+      )}
       <section className="card form-grid">
         <Field label="Kaynak" required>
-          <select value={form.source} onChange={set('source')}>
+          <select value={form.source} disabled={Boolean(mailFileId)} onChange={set('source')}>
             <option value="PAPER">Kâğıt (taranmış)</option>
             <option value="EMAIL">E-posta (PDF/XML)</option>
           </select>
@@ -101,9 +129,11 @@ export default function InboxManualPage() {
             <option value="TICARIFATURA">e-Fatura (ticari)</option>
           </select>
         </Field>
-        <Field label="Dosya (PDF, XML, PNG, JPEG — en fazla 10 MB)" wide error={errors.file}>
-          <input type="file" accept=".pdf,.xml,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </Field>
+        {!mailFileId && (
+          <Field label="Dosya (PDF, XML, PNG, JPEG — en fazla 10 MB)" wide error={errors.file}>
+            <input type="file" accept=".pdf,.xml,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+        )}
       </section>
       <section className="card">
         <div className="page-head">
@@ -120,10 +150,10 @@ export default function InboxManualPage() {
             <Field label="Tedarikçi ürün kodu">
               <input value={l.sellerItemCode} onChange={(e) => setLine(i, { sellerItemCode: e.target.value })} />
             </Field>
-            <Field label="Miktar" required>
+            <Field label="Miktar" required error={errors[`lines[${i}].quantity`]}>
               <input type="number" min="0" step="0.0001" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
             </Field>
-            <Field label="Birim fiyat" required>
+            <Field label="Birim fiyat" required error={errors[`lines[${i}].unitPrice`]}>
               <input type="number" min="0" step="0.0001" value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} />
             </Field>
             <Field label="KDV %">

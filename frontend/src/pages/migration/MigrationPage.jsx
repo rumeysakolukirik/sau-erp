@@ -4,6 +4,7 @@ import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatMoney } from '../../utils/format.js';
+import { reconciliation } from './reconciliation.js';
 
 const STATUS = {
   VALIDATED: ['Doğrulandı (deneme)', 'status-approved'],
@@ -15,7 +16,7 @@ const ORDER = 'Önerilen sıra: cari kartlar → ürün kartları → cari / sto
 
 function BatchResult({ b }) {
   const [label, cls] = STATUS[b.status] ?? [b.status, ''];
-  const matched = b.targetControlTotal !== null && Number(b.targetControlTotal) === Number(b.sourceControlTotal);
+  const { written, matched } = reconciliation(b);
   return (
     <section className="card">
       <h2>
@@ -27,7 +28,7 @@ function BatchResult({ b }) {
       </p>
       <p className="muted">
         Kontrol toplamı ({b.controlTotalName}): dosya <b>{formatMoney(b.sourceControlTotal)}</b>
-        {b.targetControlTotal !== null && (
+        {written && (
           <> · veritabanı <b>{formatMoney(b.targetControlTotal)}</b> {matched && <span className="ok-text">✓ mutabık</span>}</>
         )}
       </p>

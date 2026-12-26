@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { DOCUMENT_KINDS, formatDate, formatMoney, INVOICE_STATUSES, INVOICE_TYPES } from '../../utils/format.js';
+import { formatAmount, DOCUMENT_KINDS, formatDate, INVOICE_STATUSES, INVOICE_TYPES } from '../../utils/format.js';
 import { dateRangeError, EMPTY_INVOICE_FILTERS, invoiceListParams, presetRange } from '../../utils/invoiceFilters.js';
 
 export default function InvoiceListPage() {
@@ -14,7 +14,7 @@ export default function InvoiceListPage() {
   const [query, setQuery] = useState(filters);
   const [page, setPage] = useState(0);
   const params = invoiceListParams(query, page);
-  const result = useApi(() => api.get('/invoices', params), [page, query.q, query.status, query.from, query.to]);
+  const result = useApi((signal) => api.get('/invoices', params, { signal }), [page, query.q, query.status, query.from, query.to]);
   const rangeError = dateRangeError(filters.from, filters.to);
   const apply = (next) => {
     setPage(0);
@@ -141,7 +141,7 @@ export default function InvoiceListPage() {
                   <td>{INVOICE_TYPES[i.invoiceType]}</td>
                   <td>{i.documentKind ? DOCUMENT_KINDS[i.documentKind] : '—'}</td>
                   <td className="num">
-                    {formatMoney(i.payableAmount)} {i.currencyCode}
+                    {formatAmount(i.payableAmount, i.currencyCode)}
                   </td>
                   <td>
                     <span className={`badge inv-${i.status.toLowerCase()}`}>{INVOICE_STATUSES[i.status]}</span>

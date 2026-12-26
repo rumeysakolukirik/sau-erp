@@ -1,4 +1,4 @@
-package com.sau.erp.migration;
+package com.sau.erp.common.csv;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -6,22 +6,32 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Eski sistem dosyalarındaki değerleri çözer: Türkçe ondalık (1.234,56), gg.aa.yyyy tarih, E/H. */
-final class CsvValues {
+public final class CsvValues {
 
     private static final Locale TR = Locale.forLanguageTag("tr");
     private static final DateTimeFormatter DOTTED = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter SLASHED = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
+    /** Virgülsüz "1.500": Türkçe yazımda bin beş yüz, noktalı ondalıkta bir buçuk. Tahmin edilmez. */
+    private static final Pattern AMBIGUOUS = Pattern.compile("[+-]?[1-9]\\d{0,2}(\\.\\d{3})+");
+
     private CsvValues() {
     }
 
-    static BigDecimal decimal(String s) {
+    public static BigDecimal decimal(String s) {
         if (s == null || s.isBlank()) return null;
         String v = s.replace(" ", "").replace(" ", "").replace("₺", "");
         if (v.contains(",")) {
+            if (v.lastIndexOf('.') > v.indexOf(',')) {   // 1,234.56: nokta silinirse 1,23456 olurdu
+                throw new IllegalArgumentException("Sayı okunamadı: '" + s + "' (örnek: 1.234,56)");
+            }
             v = v.replace(".", "").replace(',', '.');
+        } else if (AMBIGUOUS.matcher(v).matches()) {
+            throw new IllegalArgumentException("'" + s + "' binlik mi ondalık mı belli değil; binlik ise "
+                    + v.replace(".", "") + ", ondalık ise virgülle yazın");
         }
         try {
             return new BigDecimal(v);
@@ -30,7 +40,7 @@ final class CsvValues {
         }
     }
 
-    static LocalDate date(String s) {
+    public static LocalDate date(String s) {
         if (s == null || s.isBlank()) return null;
         String v = s.trim();
         try {
@@ -41,7 +51,7 @@ final class CsvValues {
         }
     }
 
-    static Boolean bool(String s) {
+    public static Boolean bool(String s) {
         if (s == null || s.isBlank()) return null;
         return switch (key(s)) {
             case "E", "EVET", "1", "TRUE", "X" -> true;
@@ -51,14 +61,14 @@ final class CsvValues {
     }
 
     /** Büyük harfe çevirir ve Türkçe karakterleri sadeleştirir: "Müşteri" → "MUSTERI". */
-    static String key(String s) {
+    public static String key(String s) {
         return s.trim().toUpperCase(TR)
                 .replace('Ç', 'C').replace('Ğ', 'G').replace('İ', 'I')
                 .replace('Ö', 'O').replace('Ş', 'S').replace('Ü', 'U').replace(' ', '_');
     }
 
     /** Başlık adı normalleştirme: "Vade Gün" → "vade_gun". */
-    static String header(String s) {
+    public static String header(String s) {
         return key(s).toLowerCase(Locale.ROOT);
     }
 }

@@ -3,6 +3,7 @@ package com.sau.erp.common.csv;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,6 +32,19 @@ class CsvTest {
 
         byte[] comma = "kod,ad\nB1,\"Ali \"\"Usta\"\"\"".getBytes(StandardCharsets.UTF_8);
         assertThat(CsvReader.parse(comma)).containsExactly(List.of("kod", "ad"), List.of("B1", "Ali \"Usta\""));
+    }
+
+    @Test
+    void turkce_excel_kaydi_windows_1254_harfleri_bozulmadan_okunur() {
+        byte[] ansi = "kod;ünvan\nA1;Işık Çiğ Köfte Ltd. Şti.\n".getBytes(Charset.forName("windows-1254"));
+        assertThat(CsvReader.parse(ansi)).containsExactly(
+                List.of("kod", "ünvan"), List.of("A1", "Işık Çiğ Köfte Ltd. Şti."));
+    }
+
+    @Test
+    void satir_numarasi_atlanan_bos_satirlari_da_sayar() {
+        byte[] file = "kod;ad\nA1;x\n\n;\nA2;y".getBytes(StandardCharsets.UTF_8);
+        assertThat(CsvReader.lines(file)).extracting(CsvReader.Line::no).containsExactly(1, 2, 5);
     }
 
     @Test

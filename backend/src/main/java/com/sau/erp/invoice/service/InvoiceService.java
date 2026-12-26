@@ -128,6 +128,12 @@ public class InvoiceService {
         return toDetail(find(id));
     }
 
+    /** Satırı işlem bitene kadar kilitler; gönderim, durum sorgusu ve iptal aynı anda çalışamaz. */
+    public Invoice findForUpdate(Long id) {
+        repository.lockById(id);
+        return find(id);
+    }
+
     public Invoice find(Long id) {
         Invoice inv = repository.findById(id).orElseThrow(() -> new NotFoundException("Fatura", id));
         if (inv.getDirection() != InvoiceDirection.SALES) {
@@ -431,14 +437,15 @@ public class InvoiceService {
                 inv.getOriginalInvoiceId(), originalNo,
                 // Tembel koleksiyon işlem içinde kopyalanır; aksi halde JSON'a yazarken oturum kapalı olur
                 new java.util.LinkedHashSet<>(inv.getDespatchIds()), inv.getNotes(), inv.getVersion(),
-                lines, history, submissions, inv.getApprovedAt(), inv.getCreatedAt());
+                lines, history, submissions, inv.getApprovedAt(), inv.getCreatedAt(), inv.getDisputedAt(),
+                inv.getDisputeNote());
     }
 
     /** Gönderim kaydını DTO'ya çevirir (XML hariç; XML ayrı uç noktadan). */
     static final class EInvoiceSubmissionMapper {
         static InvoiceDetailDto.Submission toDto(EInvoiceSubmission s) {
             return new InvoiceDetailDto.Submission(s.getAttemptNo(), s.getIntegrator(), s.getEnvelopeId(),
-                    s.getStatus().name(), s.getResponseCode(), s.getResponseMessage(), s.getSentAt(), s.getRespondedAt());
+                    s.getStatus().name(), s.getResponseCode(), s.getResponseMessage(), s.getSentAt(), s.getRespondedAt(), s.getCheckedAt());
         }
     }
 

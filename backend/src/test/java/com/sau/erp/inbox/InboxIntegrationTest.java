@@ -193,6 +193,26 @@ class InboxIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void temel_fatura_reddi_sistem_disi_itiraz_bilgisi_ister() throws Exception {
+        supplier("7123450098");
+        long doc = id(receive(UblTestDocuments.incoming("7123450098", "Temel Tedarik", "TML2027000000001",
+                InvoiceProfile.TEMELFATURA, productCode, "2", "10")));
+
+        post("/api/v1/inbox/" + doc + "/reject", Map.of("reason", "Mal gelmedi"), MUHASEBE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[*].field", org.hamcrest.Matchers.containsInAnyOrder(
+                        "objectionMethod", "objectionReference", "objectionDate")));
+        String today = LocalDate.now(TR).toString();
+        post("/api/v1/inbox/" + doc + "/reject", Map.of("reason", "Mal gelmedi", "objectionMethod", "KEP",
+                "objectionReference", "KEP-2026-17", "objectionDate", today), MUHASEBE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.objectionMethod").value("KEP"))
+                .andExpect(jsonPath("$.data.objectionDate").value(today))
+                .andExpect(jsonPath("$.data.responseSentAt").doesNotExist());   // sistemden ret yanıtı gitmez
+    }
+
+    @Test
     void kagit_fatura_dosya_ekiyle_girilir_ve_ayni_numara_mukerrer_isaretlenir() throws Exception {
         supplier("2236067972");
         String upload = body(mvc.perform(multipart("/api/v1/attachments")
@@ -267,5 +287,55 @@ class InboxIntegrationTest extends IntegrationTestBase {
 
         receive("<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><Invoice>&e;</Invoice>")
                 .andExpect(status().isBadRequest());
+    }
+
+    /** Hata avı 2026-12-18: elle girilen belgede VKN düzeltilince eski cari eşleşmesi kalıyordu. */
+    @Test
+    void elle_girilen_belge_duzeltilince_cari_ve_urun_yeniden_eslesir() throws Exception {
+        long first = supplier("3010299950");
+        long second = supplier("4669201605");
+        Map<String, Object> mail = new HashMap<>(Map.of("source", "EMAIL", "senderTaxId", "3010299950",
+                "invoiceNo", "DZT-" + n, "issueDate", LocalDate.now(TR).toString(),
+                "lines", List.of(Map.of("description", "Malzeme", "sellerItemCode", productCode,
+                        "quantity", 2, "unitPrice", 50, "vatRate", 20))));
+        long doc = id(post("/api/v1/inbox", mail, MUHASEBE)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.partyId").value((int) first))
+                .andExpect(jsonPath("$.data.lines[0].matchedProductId").value((int) product)));
+
+        // VKN yanlış girilmişti: doğru tedarikçiye düzeltilir → cari ve ürün yeniden eşleşir
+        mail.put("senderTaxId", "4669201605");
+        mvc.perform(MockMvcRequestBuilders.put("/api/v1/inbox/" + doc).with(MUHASEBE)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(mail)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.senderTaxId").value("4669201605"))
+                .andExpect(jsonPath("$.data.partyId").value((int) second))
+                .andExpect(jsonPath("$.data.lines[0].matchedProductId").value((int) product))
+                .andExpect(jsonPath("$.data.checks[?(@.code == 'PARTY_MATCH')].result").value("PASS"))
+                .andExpect(jsonPath("$.data.checks[?(@.code == 'PRODUCT_MATCH')].result").value("PASS"));
+
+        // Kayıtlı carisi olmayan VKN'ye düzeltilirse eşleşme kalkar ve kabul engellenir
+        mail.put("senderTaxId", "4839000009");
+        mvc.perform(MockMvcRequestBuilders.put("/api/v1/inbox/" + doc).with(MUHASEBE)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(mail)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.partyId").doesNotExist())
+                .andExpect(jsonPath("$.data.checks[?(@.code == 'PARTY_MATCH')].result").value("FAIL"));
+        post("/api/v1/inbox/" + doc + "/accept", null, MUHASEBE).andExpect(status().isUnprocessableEntity());
+    }
+
+    /** Hata avı 2026-12-18: karar verilmiş belgenin kontrolleri yeniden yazılabiliyordu. */
+    @Test
+    void karar_verilmis_belgede_kontroller_yeniden_calistirilamaz() throws Exception {
+        supplier("6626070152");
+        long doc = id(receive(UblTestDocuments.incoming("6626070152", "Kapalı Tedarik", "KPL2027000000" + (100 + n),
+                InvoiceProfile.TICARIFATURA, productCode, "1", "10")));
+        post("/api/v1/inbox/" + doc + "/recheck", null, MUHASEBE).andExpect(status().isOk());
+        post("/api/v1/inbox/" + doc + "/reject", Map.of("reason", "Sipariş edilmedi"), MUHASEBE)
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+
+        post("/api/v1/inbox/" + doc + "/recheck", null, MUHASEBE)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.message", containsString("değiştirilemez")));
     }
 }

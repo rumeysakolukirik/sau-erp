@@ -15,6 +15,7 @@ import java.util.UUID;
 @Table(name = "einvoice_submission")
 public class EInvoiceSubmission {
 
+    /** PENDING: gönderildi, yanıt gelmedi; belgenin ulaşıp ulaşmadığı bilinmiyor (ENT-02). */
     public enum Status { PENDING, SUCCESS, FAILED }
 
     @Id
@@ -52,6 +53,9 @@ public class EInvoiceSubmission {
     @Column(name = "responded_at")
     private Instant respondedAt;
 
+    @Column(name = "checked_at")
+    private Instant checkedAt;
+
     @Column(name = "trace_id", length = 32)
     private String traceId;
 
@@ -75,6 +79,11 @@ public class EInvoiceSubmission {
         this.respondedAt = Instant.now();
     }
 
+    /** Durum entegratörden soruldu. */
+    public void checked() {
+        this.checkedAt = Instant.now();
+    }
+
     public Long getId() { return id; }
     public int getAttemptNo() { return attemptNo; }
     public String getIntegrator() { return integrator; }
@@ -85,4 +94,5 @@ public class EInvoiceSubmission {
     public Status getStatus() { return status; }
     public Instant getSentAt() { return sentAt; }
     public Instant getRespondedAt() { return respondedAt; }
+    public Instant getCheckedAt() { return checkedAt; }
 }

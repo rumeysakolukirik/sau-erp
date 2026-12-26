@@ -16,12 +16,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Testlerde "tedarikçiden gelen" e-Faturayı uygulamanın kendi UBL üreticisiyle oluşturur. */
-final class UblTestDocuments {
+public final class UblTestDocuments {
 
     private UblTestDocuments() {
     }
 
-    static String incoming(String supplierVkn, String supplierTitle, String invoiceNo, InvoiceProfile profile,
+    public static String incoming(String supplierVkn, String supplierTitle, String invoiceNo, InvoiceProfile profile,
                            String sellerItemCode, String quantity, String unitPrice) {
         Invoice inv = new Invoice(InvoiceDirection.SALES, InvoiceType.SATIS, 1L);
         inv.applyHeader(1L, null, null, LocalDate.now(), LocalDate.now().plusDays(30), "TRY", BigDecimal.ONE, profile, null);

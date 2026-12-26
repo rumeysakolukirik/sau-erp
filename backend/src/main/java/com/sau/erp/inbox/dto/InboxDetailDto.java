@@ -1,9 +1,11 @@
 package com.sau.erp.inbox.dto;
 
+import com.sau.erp.common.workflow.ProcessStepDto;
 import com.sau.erp.inbox.domain.CheckCode;
 import com.sau.erp.inbox.domain.CheckOutcome;
 import com.sau.erp.inbox.domain.InboxSource;
 import com.sau.erp.inbox.domain.InboxStatus;
+import com.sau.erp.inbox.domain.ObjectionMethod;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,14 +20,15 @@ public record InboxDetailDto(
         String currencyCode, BigDecimal exchangeRate, BigDecimal taxExclusiveAmount, BigDecimal vatTotal,
         BigDecimal payableAmount, boolean hasXml, Long attachmentId, String attachmentName,
         LocalDate responseDeadline, Long daysLeft, Instant responseSentAt, String rejectReason,
+        ObjectionMethod objectionMethod, String objectionReference, LocalDate objectionDate,
         Long assignedTo, String assignedToName, boolean approvalRequired, BigDecimal approvalLimit,
         Instant approvalRequestedAt, Instant decidedAt, String decidedByName,
         Long purchaseInvoiceId, String purchaseInvoiceNo, Integer version,
-        List<Line> lines, List<Check> checks) {
+        List<Line> lines, List<Check> checks, List<ProcessStepDto> steps) {
 
     public record Line(Long id, int lineNo, String description, String sellerItemCode, BigDecimal quantity,
                        String unitCode, BigDecimal unitPrice, BigDecimal lineAmount, BigDecimal vatRate,
-                       BigDecimal vatAmount, Long matchedProductId, String matchedProductCode) {
+                       BigDecimal vatAmount, Long matchedProductId, String matchedProductCode, boolean tracksExpiry) {
     }
 
     public record Check(CheckCode code, CheckOutcome result, String message) {

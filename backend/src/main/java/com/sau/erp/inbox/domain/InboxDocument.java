@@ -100,11 +100,21 @@ public class InboxDocument {
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "objection_method", length = 20)
+    private ObjectionMethod objectionMethod;
+
+    @Column(name = "objection_reference", length = 100)
+    private String objectionReference;
+
+    @Column(name = "objection_date")
+    private LocalDate objectionDate;
+
     @Column(name = "assigned_to")
     private Long assignedTo;
 
-    @Column(name = "process_instance_id")
-    private Long processInstanceId;
+    @Column(name = "process_instance_id", length = 36)
+    private String processInstanceId;
 
     @Column(name = "purchase_invoice_id")
     private Long purchaseInvoiceId;
@@ -194,10 +204,18 @@ public class InboxDocument {
         return "TICARIFATURA".equals(profile);
     }
 
+    /** E-postayla gelen e-Faturanın aslı entegratörden ulaştı: belge artık resmî e-Faturadır. */
+    public void becomeEInvoice(String officialXml) {
+        this.source = InboxSource.E_INVOICE;
+        this.rawXml = officialXml;
+        touch();
+    }
+
     public void setRawXml(String rawXml) { this.rawXml = rawXml; }
     public void setAttachmentId(Long attachmentId) { this.attachmentId = attachmentId; }
     public void setPartyId(Long partyId) { this.partyId = partyId; touch(); }
     public void setResponseDeadline(LocalDate deadline) { this.responseDeadline = deadline; }
+    public void setProcessInstanceId(String id) { this.processInstanceId = id; }
     public void assignTo(Long userId) { this.assignedTo = userId; touch(); }
 
     public void changeStatus(InboxStatus status) {
@@ -216,6 +234,18 @@ public class InboxDocument {
         this.decidedAt = Instant.now();
         this.decidedBy = userId;
         changeStatus(result);
+    }
+
+    /** Temel e-Fatura: ret, KEP/noter/taahhütlü mektupla yapılan itirazın bilgisiyle kaydedilir (BR-25). */
+    public void recordObjection(ObjectionMethod method, String reference, LocalDate date) {
+        this.objectionMethod = method;
+        this.objectionReference = reference;
+        this.objectionDate = date;
+    }
+
+    /** Temel e-Fatura: alıcı sistem üzerinden ret yanıtı veremez. */
+    public boolean isBasicEInvoice() {
+        return source == InboxSource.E_INVOICE && "TEMELFATURA".equals(profile);
     }
 
     public void markResponseSent() {
@@ -254,7 +284,11 @@ public class InboxDocument {
     public LocalDate getResponseDeadline() { return responseDeadline; }
     public Instant getResponseSentAt() { return responseSentAt; }
     public String getRejectReason() { return rejectReason; }
+    public ObjectionMethod getObjectionMethod() { return objectionMethod; }
+    public String getObjectionReference() { return objectionReference; }
+    public LocalDate getObjectionDate() { return objectionDate; }
     public Long getAssignedTo() { return assignedTo; }
+    public String getProcessInstanceId() { return processInstanceId; }
     public Long getPurchaseInvoiceId() { return purchaseInvoiceId; }
     public Instant getDecidedAt() { return decidedAt; }
     public Long getDecidedBy() { return decidedBy; }
