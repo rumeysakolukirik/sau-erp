@@ -91,7 +91,7 @@ jobs:
           kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=120s || true
       - name: İmajlar
         run: |
-          docker build -q -t erp-backend:latest backend
+          docker build --progress=plain -t erp-backend:latest backend   # -q hatanın nedenini gizliyordu
           docker build -q -t erp-frontend:latest --build-arg VITE_KEYCLOAK_URL=http://keycloak.erp.localtest.me frontend
       - run: infra/ci/verify-k8s.sh
       - name: Hata olursa küme durumu

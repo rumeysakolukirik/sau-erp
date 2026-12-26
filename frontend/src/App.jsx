@@ -1,36 +1,50 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import DefinitionsPage from './pages/definitions/DefinitionsPage.jsx';
-import NotFound from './pages/NotFound.jsx';
-import MigrationPage from './pages/migration/MigrationPage.jsx';
-import ReportsPage from './pages/reports/ReportsPage.jsx';
-import PartyDetailPage from './pages/parties/PartyDetailPage.jsx';
-import PartyFormPage from './pages/parties/PartyFormPage.jsx';
-import PartyListPage from './pages/parties/PartyListPage.jsx';
-import DespatchDetailPage from './pages/despatch/DespatchDetailPage.jsx';
-import AccountStatementPage from './pages/finance/AccountStatementPage.jsx';
-import AccountsPage from './pages/finance/AccountsPage.jsx';
-import AgingPage from './pages/finance/AgingPage.jsx';
-import ChequesPage from './pages/finance/ChequesPage.jsx';
-import PaymentDetailPage from './pages/finance/PaymentDetailPage.jsx';
-import PaymentFormPage from './pages/finance/PaymentFormPage.jsx';
-import PaymentListPage from './pages/finance/PaymentListPage.jsx';
-import InboxDetailPage from './pages/inbox/InboxDetailPage.jsx';
-import InboxListPage from './pages/inbox/InboxListPage.jsx';
-import InboxManualPage from './pages/inbox/InboxManualPage.jsx';
-import InboxReceivePage from './pages/inbox/InboxReceivePage.jsx';
-import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage.jsx';
-import InvoiceFormPage from './pages/invoices/InvoiceFormPage.jsx';
-import InvoiceListPage from './pages/invoices/InvoiceListPage.jsx';
-import DespatchFormPage from './pages/despatch/DespatchFormPage.jsx';
-import DespatchListPage from './pages/despatch/DespatchListPage.jsx';
-import ProductDetailPage from './pages/stock/ProductDetailPage.jsx';
-import ProductFormPage from './pages/stock/ProductFormPage.jsx';
-import ProductListPage from './pages/stock/ProductListPage.jsx';
-import StockOperationsPage from './pages/stock/StockOperationsPage.jsx';
-import StockStatusPage from './pages/stock/StockStatusPage.jsx';
-import WarehousesPage from './pages/stock/WarehousesPage.jsx';
+
+// Her sayfa ayrı pakettir; menüden açılınca indirilir. Beklerken Layout'taki Suspense iskeleti görünür.
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const DefinitionsPage = lazy(() => import('./pages/definitions/DefinitionsPage.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+const MigrationPage = lazy(() => import('./pages/migration/MigrationPage.jsx'));
+const ReportsPage = lazy(() => import('./pages/reports/ReportsPage.jsx'));
+const PartyDetailPage = lazy(() => import('./pages/parties/PartyDetailPage.jsx'));
+const PartyFormPage = lazy(() => import('./pages/parties/PartyFormPage.jsx'));
+const PartyListPage = lazy(() => import('./pages/parties/PartyListPage.jsx'));
+const DespatchDetailPage = lazy(() => import('./pages/despatch/DespatchDetailPage.jsx'));
+const RadarPage = lazy(() => import('./pages/radar/RadarPage.jsx'));
+const AccountStatementPage = lazy(() => import('./pages/finance/AccountStatementPage.jsx'));
+const AccountsPage = lazy(() => import('./pages/finance/AccountsPage.jsx'));
+const AgingPage = lazy(() => import('./pages/finance/AgingPage.jsx'));
+const ChequesPage = lazy(() => import('./pages/finance/ChequesPage.jsx'));
+const PaymentDetailPage = lazy(() => import('./pages/finance/PaymentDetailPage.jsx'));
+const PaymentFormPage = lazy(() => import('./pages/finance/PaymentFormPage.jsx'));
+const PaymentListPage = lazy(() => import('./pages/finance/PaymentListPage.jsx'));
+const InboxDetailPage = lazy(() => import('./pages/inbox/InboxDetailPage.jsx'));
+const InboxListPage = lazy(() => import('./pages/inbox/InboxListPage.jsx'));
+const InboxMailPage = lazy(() => import('./pages/inbox/InboxMailPage.jsx'));
+const InboxManualPage = lazy(() => import('./pages/inbox/InboxManualPage.jsx'));
+const InboxReceivePage = lazy(() => import('./pages/inbox/InboxReceivePage.jsx'));
+const InvoiceDetailPage = lazy(() => import('./pages/invoices/InvoiceDetailPage.jsx'));
+const InvoiceFormPage = lazy(() => import('./pages/invoices/InvoiceFormPage.jsx'));
+const InvoiceListPage = lazy(() => import('./pages/invoices/InvoiceListPage.jsx'));
+const DespatchFormPage = lazy(() => import('./pages/despatch/DespatchFormPage.jsx'));
+const DespatchListPage = lazy(() => import('./pages/despatch/DespatchListPage.jsx'));
+const BranchSalesPage = lazy(() => import('./pages/transfer/BranchSalesPage.jsx'));
+const TransferDetailPage = lazy(() => import('./pages/transfer/TransferDetailPage.jsx'));
+const TransferFormPage = lazy(() => import('./pages/transfer/TransferFormPage.jsx'));
+const TransfersPage = lazy(() => import('./pages/transfer/TransfersPage.jsx'));
+const LotsPage = lazy(() => import('./pages/stock/LotsPage.jsx'));
+const ProductDetailPage = lazy(() => import('./pages/stock/ProductDetailPage.jsx'));
+const ProductFormPage = lazy(() => import('./pages/stock/ProductFormPage.jsx'));
+const ProductListPage = lazy(() => import('./pages/stock/ProductListPage.jsx'));
+const StockOperationsPage = lazy(() => import('./pages/stock/StockOperationsPage.jsx'));
+const StockStatusPage = lazy(() => import('./pages/stock/StockStatusPage.jsx'));
+const WarehousesPage = lazy(() => import('./pages/stock/WarehousesPage.jsx'));
+const TracePage = lazy(() => import('./pages/trace/TracePage.jsx'));
+const EmailsPage = lazy(() => import('./pages/system/EmailsPage.jsx'));
+const NotificationsPage = lazy(() => import('./pages/system/NotificationsPage.jsx'));
+const ParametersPage = lazy(() => import('./pages/system/ParametersPage.jsx'));
 
 export default function App() {
   return (
@@ -46,6 +60,11 @@ export default function App() {
         <Route path="stok/urunler/:id" element={<ProductDetailPage />} />
         <Route path="stok/urunler/:id/duzenle" element={<ProductFormPage />} />
         <Route path="stok/depolar" element={<WarehousesPage />} />
+        <Route path="stok/partiler" element={<LotsPage />} />
+        <Route path="stok/transferler" element={<TransfersPage />} />
+        <Route path="stok/transferler/yeni" element={<TransferFormPage />} />
+        <Route path="stok/transferler/:id" element={<TransferDetailPage />} />
+        <Route path="stok/gun-sonu" element={<BranchSalesPage />} />
         <Route path="stok/durum" element={<StockStatusPage />} />
         <Route path="stok/islemler" element={<StockOperationsPage />} />
         <Route path="faturalar" element={<InvoiceListPage />} />
@@ -54,6 +73,7 @@ export default function App() {
         <Route path="faturalar/:id/duzenle" element={<InvoiceFormPage />} />
         <Route path="gelen-kutusu" element={<InboxListPage />} />
         <Route path="gelen-kutusu/e-fatura" element={<InboxReceivePage />} />
+        <Route path="gelen-kutusu/posta" element={<InboxMailPage />} />
         <Route path="gelen-kutusu/yeni" element={<InboxManualPage />} />
         <Route path="gelen-kutusu/:id" element={<InboxDetailPage />} />
         <Route path="finans/fisler" element={<PaymentListPage />} />
@@ -67,8 +87,16 @@ export default function App() {
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
         <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
+        <Route path="iz/cari/:id" element={<TracePage path={(p) => `/trace/parties/${p.id}/balance`} />} />
+        <Route path="iz/stok/:id" element={<TracePage path={(p) => `/trace/products/${p.id}/stock`} />} />
+        <Route path="iz/maliyet/:id" element={<TracePage path={(p) => `/trace/products/${p.id}/cost`} />} />
+        <Route path="iz/kar/:groupBy/:id" element={<TracePage path={(p) => `/trace/margins/${p.groupBy}/${p.id}`} />} />
+        <Route path="radar" element={<RadarPage />} />
         <Route path="raporlar" element={<ReportsPage />} />
         <Route path="veri-gecisi" element={<MigrationPage />} />
+        <Route path="e-postalar" element={<EmailsPage />} />
+        <Route path="bildirimler" element={<NotificationsPage />} />
+        <Route path="parametreler" element={<ParametersPage />} />
         <Route path="tanimlar" element={<DefinitionsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

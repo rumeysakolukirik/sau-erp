@@ -138,6 +138,13 @@ public class Invoice {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    /** Doluysa karşı taraf faturaya itiraz etmiştir; otomatik hatırlatma gitmez (BR-24). */
+    @Column(name = "disputed_at")
+    private Instant disputedAt;
+
+    @Column(name = "dispute_note", length = 500)
+    private String disputeNote;
+
     @Version
     @Column(nullable = false)
     private Integer version;
@@ -239,6 +246,13 @@ public class Invoice {
         this.updatedBy = userId;
     }
 
+    /** note null ise itiraz kaldırılır. */
+    public void markDisputed(String note, Long userId) {
+        this.disputedAt = note == null ? null : Instant.now();
+        this.disputeNote = note;
+        touch(userId);
+    }
+
     public void touch(Long userId) {
         this.updatedAt = Instant.now();
         this.updatedBy = userId;
@@ -272,6 +286,10 @@ public class Invoice {
     public String getNotes() { return notes; }
     public Instant getApprovedAt() { return approvedAt; }
     public Instant getCreatedAt() { return createdAt; }
+    public Long getCreatedBy() { return createdBy; }
+    public Long getUpdatedBy() { return updatedBy; }
+    public Instant getDisputedAt() { return disputedAt; }
+    public String getDisputeNote() { return disputeNote; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Integer getVersion() { return version; }
     public List<InvoiceLine> getLines() { return lines; }

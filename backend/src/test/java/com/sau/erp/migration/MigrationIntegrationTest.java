@@ -155,6 +155,29 @@ class MigrationIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void barkod_cakismasi_ve_belirsiz_fiyat_denemede_dogru_satirda_yakalanir() throws Exception {
+        upload("PRODUCT", "kod;ad;tur;birim;kdv_orani;barkod\nMG-B1;Barkodlu;MAL;ADET;20;8690000099001\n", false, YONETICI)
+                .andExpect(jsonPath("$.data.status").value("IMPORTED"));
+        // Boş satır atlanır ama hata, Excel'de görünen satır numarasıyla bildirilir
+        upload("PRODUCT", """
+                kod;ad;tur;birim;kdv_orani;barkod;satis_fiyati
+                MG-B2;Kayıtlı barkod;MAL;ADET;20;8690000099001;10
+
+                MG-B3;Yeni barkod;MAL;ADET;20;8690000099002;10
+                MG-B4;Dosyada tekrar;MAL;ADET;20;8690000099002;10
+                MG-B5;Belirsiz fiyat;MAL;ADET;20;;1.500
+                """, true, MUHASEBE)
+                .andExpect(jsonPath("$.data.status").value("FAILED"))
+                .andExpect(jsonPath("$.data.errors", hasSize(3)))
+                .andExpect(jsonPath("$.data.errors[0].rowNo").value(2))
+                .andExpect(jsonPath("$.data.errors[0].message", containsString("başka bir üründe")))
+                .andExpect(jsonPath("$.data.errors[1].rowNo").value(5))
+                .andExpect(jsonPath("$.data.errors[1].message", containsString("birden fazla")))
+                .andExpect(jsonPath("$.data.errors[2].rowNo").value(6))
+                .andExpect(jsonPath("$.data.errors[2].field").value("satis_fiyati"));
+    }
+
+    @Test
     void urun_stok_ve_kasa_acilisi_kullanilmis_stok_geri_alinamaz() throws Exception {
         mvc.perform(post("/api/v1/warehouses").with(DEPO).contentType(MediaType.APPLICATION_JSON)
                 .content(toJson(Map.of("code", "MG-DEPO", "name", "Geçiş Deposu")))).andExpect(status().isCreated());

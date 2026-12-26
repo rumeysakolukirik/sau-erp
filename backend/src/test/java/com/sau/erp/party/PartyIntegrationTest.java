@@ -64,8 +64,11 @@ class PartyIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.addresses", hasSize(1)))
                 .andExpect(jsonPath("$.data.addresses[0].isDefault").value(true))
                 .andExpect(jsonPath("$.data.contacts[0].fullName").value("Ali Veli"))
-                .andExpect(jsonPath("$.data.balance.balance").value(0))
+                .andExpect(jsonPath("$.data.balance").doesNotExist())        // BR-28: depo bakiye ve risk görmez
+                .andExpect(jsonPath("$.data.riskLimit").doesNotExist())
                 .andExpect(jsonPath("$.data.version").value(0));
+        mvc.perform(get("/api/v1/parties/" + id).with(SATIS))
+                .andExpect(jsonPath("$.data.balance.balance").value(0));
 
         mvc.perform(get("/api/v1/parties?q=it-c1").with(SATIS))
                 .andExpect(status().isOk())

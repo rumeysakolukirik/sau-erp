@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatQty } from '../../utils/format.js';
+import { formatUnit, formatQty } from '../../utils/format.js';
 
 export default function StockStatusPage() {
   const warehouses = useApi(() => api.get('/warehouses'));
   const [warehouseId, setWarehouseId] = useState('');
-  const balances = useApi(() => api.get('/stock/balances', warehouseId ? { warehouseId } : undefined), [warehouseId]);
+  const balances = useApi((signal) => api.get('/stock/balances', warehouseId ? { warehouseId } : undefined, { signal }), [warehouseId]);
   const belowMin = useApi(() => api.get('/stock/below-minimum'));
 
   return (
@@ -35,9 +36,9 @@ export default function StockStatusPage() {
                       <Link to={`/stok/urunler/${r.productId}`}>{r.productCode}</Link> · {r.productName}
                     </td>
                     <td className="num debt">
-                      {formatQty(r.totalQuantity)} {r.unitCode}
+                      {formatQty(r.totalQuantity)} {formatUnit(r.unitCode)}
                     </td>
-                    <td className="num">{formatQty(r.minStock)}</td>
+                    <td className="num">{formatQty(r.minStock)} {formatUnit(r.unitCode)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -58,11 +59,12 @@ export default function StockStatusPage() {
           </select>
         </div>
         <DataState {...balances}>
-          <table>
+          {balances.data?.length === 0 && <p className="empty">Bu depoda stok yok. Mal, gelen fatura veya alış irsaliyesi kaydedilince burada görünür.</p>}
+          {balances.data?.length > 0 && <table>
             <thead>
               <tr>
                 <th>Ürün</th>
-                <th>Depo</th>
+                <th>Depo / şube</th>
                 <th className="num">Miktar</th>
               </tr>
             </thead>
@@ -72,14 +74,15 @@ export default function StockStatusPage() {
                   <td>
                     <Link to={`/stok/urunler/${b.productId}`}>{b.productCode}</Link> · {b.productName}
                   </td>
-                  <td>{b.warehouseCode}</td>
+                  <td>{b.warehouseName}</td>
                   <td className={`num ${Number(b.quantity) < 0 ? 'debt' : ''}`}>
-                    {formatQty(b.quantity)} {b.unitCode}
+                    {formatQty(b.quantity)} {formatUnit(b.unitCode)}{' '}
+                    <WhyLink to={`/iz/stok/${b.productId}?warehouseId=${b.warehouseId}`} what={`${b.productCode} ${b.warehouseName}`} />
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>}
         </DataState>
       </section>
     </>

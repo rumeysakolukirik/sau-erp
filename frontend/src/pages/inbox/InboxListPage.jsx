@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatDate, formatMoney, INBOX_SOURCES, INBOX_STATUSES, PROFILES } from '../../utils/format.js';
+import { formatAmount, formatDate, INBOX_SOURCES, INBOX_STATUSES, PROFILES } from '../../utils/format.js';
 
 function Deadline({ row }) {
   if (row.daysLeft === null || row.daysLeft === undefined) return <span className="muted">—</span>;
@@ -24,7 +24,7 @@ export default function InboxListPage() {
   const params = { page, size: 20, openOnly: filters.openOnly };
   if (filters.status) params.status = filters.status;
   if (filters.source) params.source = filters.source;
-  const result = useApi(() => api.get('/inbox', params), [page, filters.openOnly, filters.status, filters.source]);
+  const result = useApi((signal) => api.get('/inbox', params, { signal }), [page, filters.openOnly, filters.status, filters.source]);
   const set = (k) => (e) => {
     setPage(0);
     setFilters({ ...filters, [k]: e.target.value });
@@ -35,6 +35,11 @@ export default function InboxListPage() {
       <div className="page-head">
         <h1>Gelen Faturalar</h1>
         <div className="actions">
+          {(hasRole('MUHASEBE') || hasRole('YONETICI')) && (
+            <Link className="button" to="/gelen-kutusu/posta">
+              Postadan gelenler
+            </Link>
+          )}
           {(hasRole('MUHASEBE') || hasRole('YONETICI')) && (
             <Link className="button" to="/gelen-kutusu/e-fatura">
               e-Fatura al (XML)
@@ -104,7 +109,7 @@ export default function InboxListPage() {
                     </td>
                     <td>{formatDate(d.issueDate)}</td>
                     <td className="num">
-                      {formatMoney(d.payableAmount)} {d.currencyCode}
+                      {formatAmount(d.payableAmount, d.currencyCode)}
                     </td>
                     <td>
                       <Deadline row={d} />

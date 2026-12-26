@@ -1,5 +1,6 @@
 package com.sau.erp.migration;
 
+import com.sau.erp.common.csv.CsvValues;
 import com.sau.erp.audit.AuditService;
 import com.sau.erp.common.csv.CsvReader;
 import com.sau.erp.common.csv.CsvWriter;
@@ -161,6 +162,8 @@ public class MigrationService {
                 checkRollbackSafe(entity, id);
                 jdbc.update("delete from party_transaction where migration_batch_id = ?", id);
                 jdbc.update("delete from stock_movement where migration_batch_id = ?", id);
+                jdbc.update("delete from stock_lot l where not exists (select 1 from stock_movement m where m.lot_id = l.id) "
+                        + "and not exists (select 1 from despatch_line d where d.lot_id = l.id)");
                 jdbc.update("delete from treasury_movement where migration_batch_id = ?", id);
                 jdbc.update("delete from product where migration_batch_id = ?", id);
                 jdbc.update("delete from party where migration_batch_id = ?", id);
@@ -189,7 +192,7 @@ public class MigrationService {
                       select m.product_id, m.warehouse_id from stock_movement m
                       where (m.product_id, m.warehouse_id) in
                             (select product_id, warehouse_id from stock_movement where migration_batch_id = ?)
-                      group by m.product_id, m.warehouse_id
+                      group by m.product_id, m.warehouse_id, m.lot_id
                       having sum(case when m.migration_batch_id = ? then 0 else m.quantity end) < 0) x
                     """, Integer.class, id, id);
             if (negative != null && negative > 0) {
@@ -248,14 +251,14 @@ public class MigrationService {
     }
 
     private List<Rec> read(MigrationEntity entity, byte[] content) {
-        List<List<String>> rows = CsvReader.parse(content);
+        List<CsvReader.Line> rows = CsvReader.lines(content);
         if (rows.size() < 2) {
             throw ValidationFailedException.of("file", "Dosyada başlık satırı ve en az bir veri satırı olmalıdır");
         }
         if (rows.size() - 1 > MAX_ROWS) {
             throw ValidationFailedException.of("file", "Bir dosyada en fazla " + MAX_ROWS + " satır aktarılabilir");
         }
-        List<String> header = rows.get(0).stream().map(CsvValues::header).toList();
+        List<String> header = rows.get(0).cells().stream().map(CsvValues::header).toList();
         List<String> missing = entity.requiredColumns().stream().filter(c -> !header.contains(c)).toList();
         if (!missing.isEmpty()) {
             throw ValidationFailedException.of("file", "Eksik sütun(lar): " + String.join(", ", missing)
@@ -263,13 +266,13 @@ public class MigrationService {
         }
         List<Rec> records = new ArrayList<>();
         for (int i = 1; i < rows.size(); i++) {
-            List<String> cells = rows.get(i);
+            List<String> cells = rows.get(i).cells();
             Map<String, String> values = new HashMap<>();
             for (int c = 0; c < header.size() && c < cells.size(); c++) {
                 values.put(header.get(c), cells.get(c));
             }
             String raw = String.join(";", cells);
-            records.add(new Rec(i + 1, values, raw.length() > 1000 ? raw.substring(0, 1000) : raw));
+            records.add(new Rec(rows.get(i).no(), values, raw.length() > 1000 ? raw.substring(0, 1000) : raw));
         }
         return records;
     }
@@ -300,14 +303,15 @@ public class MigrationService {
 
     record ProductRow(String code, String name, String type, long unitId, long vatRateId, String barcode,
                       BigDecimal purchasePrice, BigDecimal salesPrice, String currency, boolean trackStock,
-                      BigDecimal minStock) {
+                      BigDecimal minStock, String expiryKind) {
     }
 
     record PartyOpeningRow(long partyId, LocalDate date, LocalDate dueDate, BigDecimal debit, BigDecimal credit,
                            String currency, BigDecimal rate, BigDecimal debitTry, BigDecimal creditTry, String description) {
     }
 
-    record StockOpeningRow(long productId, long warehouseId, LocalDate date, BigDecimal quantity, BigDecimal unitCost) {
+    record StockOpeningRow(long productId, long warehouseId, LocalDate date, BigDecimal quantity, BigDecimal unitCost,
+                           String lotNo, LocalDate expiryDate) {
     }
 
     record TreasuryOpeningRow(long accountId, LocalDate date, BigDecimal amount, String description) {
@@ -393,6 +397,9 @@ public class MigrationService {
 
     private void prepareProducts(List<Rec> records, Prepared p, Set<String> currencies) {
         Set<String> existingCodes = new HashSet<>(jdbc.queryForList("select code from product", String.class));
+        Set<String> existingBarcodes = new HashSet<>(jdbc.queryForList(
+                "select barcode from product where barcode is not null", String.class));
+        Set<String> fileBarcodes = new HashSet<>();
         Map<String, Long> units = new HashMap<>();
         jdbc.query("select id, code from unit", rs -> {
             units.put(CsvValues.key(rs.getString("code")), rs.getLong("id"));
@@ -412,6 +419,9 @@ public class MigrationService {
             if (r.get("ad") == null) p.error(r, "ad", "Ürün adı zorunludur");
             maxLen(p, r, "ad", 250);
             maxLen(p, r, "barkod", 50);
+            String barcode = r.get("barkod");
+            if (barcode != null && existingBarcodes.contains(barcode)) p.error(r, "barkod", "Bu barkod başka bir üründe kayıtlı");
+            else if (barcode != null && !fileBarcodes.add(barcode)) p.error(r, "barkod", "Barkod dosyada birden fazla kez geçiyor");
             String type = switch (r.get("tur") == null ? "" : CsvValues.key(r.get("tur"))) {
                 case "MAL", "GOODS" -> "GOODS";
                 case "HIZMET", "SERVICE" -> "SERVICE";
@@ -431,10 +441,16 @@ public class MigrationService {
             if ("SERVICE".equals(type) && Boolean.TRUE.equals(track)) {
                 p.error(r, "stok_takibi", "Hizmet ürünlerinde stok takibi yapılamaz");
             }
+            String expiryKind = r.get("tarih_turu") == null ? null : CsvValues.key(r.get("tarih_turu"));
+            if (expiryKind != null && !Set.of("STT", "TETT").contains(expiryKind)) {
+                p.error(r, "tarih_turu", "Tarih türü STT veya TETT olmalıdır");
+            } else if (expiryKind != null && ("SERVICE".equals(type) || Boolean.FALSE.equals(track))) {
+                p.error(r, "tarih_turu", "Tarih takibi yalnızca stok takipli üründe yapılır");
+            }
             if (p.errors.size() == before) {
                 boolean trackStock = track != null ? track : "GOODS".equals(type);
-                p.items.add(new ProductRow(code, r.get("ad"), type, unitId, vatId, r.get("barkod"), purchase, sales,
-                        currency, trackStock, min));
+                p.items.add(new ProductRow(code, r.get("ad"), type, unitId, vatId, barcode, purchase, sales,
+                        currency, trackStock, min, expiryKind));
             }
         }
         p.sourceTotal = BigDecimal.valueOf(records.size());
@@ -486,15 +502,17 @@ public class MigrationService {
 
     private void prepareStockOpenings(List<Rec> records, Prepared p) {
         Map<String, long[]> products = new HashMap<>();
-        jdbc.query("select id, code, track_stock from product", rs -> {
-            products.put(rs.getString("code"), new long[]{rs.getLong("id"), rs.getBoolean("track_stock") ? 1 : 0});
+        jdbc.query("select id, code, track_stock, expiry_kind from product", rs -> {
+            products.put(rs.getString("code"), new long[]{rs.getLong("id"), rs.getBoolean("track_stock") ? 1 : 0,
+                    rs.getString("expiry_kind") == null ? 0 : 1});
         });
         Map<String, Long> warehouses = new HashMap<>();
         jdbc.query("select id, code from warehouse", rs -> {
             warehouses.put(rs.getString("code"), rs.getLong("id"));
         });
         Set<String> withOpening = new HashSet<>(jdbc.queryForList(
-                "select distinct product_id || '/' || warehouse_id from stock_movement where movement_type = 'OPENING'",
+                "select distinct m.product_id || '/' || m.warehouse_id || '/' || coalesce(l.lot_no, '') from stock_movement m "
+                        + "left join stock_lot l on l.id = m.lot_id where m.movement_type = 'OPENING'",
                 String.class));
         Set<String> fileKeys = new HashSet<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -505,8 +523,13 @@ public class MigrationService {
             else if (product[1] == 0) p.error(r, "urun_kod", "Ürünün stok takibi yok");
             Long warehouse = r.get("depo_kod") == null ? null : warehouses.get(r.get("depo_kod"));
             if (warehouse == null) p.error(r, "depo_kod", "Depo bulunamadı");
+            boolean tracked = product != null && product[2] == 1;
+            String lotNo = tracked ? r.get("parti_no") : null;
+            LocalDate expiry = tracked ? requiredDate(p, r, "son_tarih") : null;
+            if (tracked && lotNo == null) p.error(r, "parti_no", "Ürün partiyle izleniyor, parti numarası zorunludur (BR-30)");
+            if (tracked) maxLen(p, r, "parti_no", 50);
             if (product != null && warehouse != null) {
-                String key = product[0] + "/" + warehouse;
+                String key = product[0] + "/" + warehouse + "/" + (lotNo == null ? "" : lotNo);
                 if (withOpening.contains(key)) p.error(r, "urun_kod", "Bu ürünün bu depoda açılış stoğu zaten var");
                 else if (!fileKeys.add(key)) p.error(r, "urun_kod", "Ürün-depo dosyada birden fazla kez geçiyor");
             }
@@ -517,7 +540,7 @@ public class MigrationService {
             BigDecimal cost = nonNegative(p, r, "birim_maliyet");
             if (p.errors.size() == before) {
                 total = total.add(qty);
-                p.items.add(new StockOpeningRow(product[0], warehouse, date, qty, cost));
+                p.items.add(new StockOpeningRow(product[0], warehouse, date, qty, cost, lotNo, expiry));
             }
         }
         p.sourceTotal = total;
@@ -570,11 +593,11 @@ public class MigrationService {
                         r.taxOffice(), r.currency(), r.termDays(), r.riskLimit(), r.email(), r.phone(), userId, userId, batchId);
                 case ProductRow r -> jdbc.update("""
                         insert into product (code, name, product_type, unit_id, vat_rate_id, barcode, purchase_price,
-                                             sales_price, currency_code, track_stock, min_stock, created_by, updated_by,
+                                             sales_price, currency_code, track_stock, min_stock, expiry_kind, created_by, updated_by,
                                              migration_batch_id)
-                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """, r.code(), r.name(), r.type(), r.unitId(), r.vatRateId(), r.barcode(), r.purchasePrice(),
-                        r.salesPrice(), r.currency(), r.trackStock(), r.minStock(), userId, userId, batchId);
+                        r.salesPrice(), r.currency(), r.trackStock(), r.minStock(), r.expiryKind(), userId, userId, batchId);
                 case PartyOpeningRow r -> jdbc.update("""
                         insert into party_transaction (party_id, txn_date, due_date, source_type, description, debit, credit,
                                                        currency_code, exchange_rate, debit_try, credit_try,
@@ -584,9 +607,9 @@ public class MigrationService {
                         r.rate(), r.debitTry(), r.creditTry(), batchId, userId);
                 case StockOpeningRow r -> jdbc.update("""
                         insert into stock_movement (product_id, warehouse_id, movement_date, movement_type, quantity,
-                                                    unit_cost, description, migration_batch_id, created_by)
-                        values (?, ?, ?, 'OPENING', ?, ?, ?, ?, ?)
-                        """, r.productId(), r.warehouseId(), r.date(), r.quantity(), r.unitCost(),
+                                                    unit_cost, lot_id, description, migration_batch_id, created_by)
+                        values (?, ?, ?, 'OPENING', ?, ?, ?, ?, ?, ?)
+                        """, r.productId(), r.warehouseId(), r.date(), r.quantity(), r.unitCost(), lotId(r),
                         "Açılış stoğu (veri geçişi #" + batchId + ")", batchId, userId);
                 case TreasuryOpeningRow r -> jdbc.update("""
                         insert into treasury_movement (treasury_account_id, movement_date, movement_type, amount_in,
@@ -597,6 +620,22 @@ public class MigrationService {
                 default -> throw new IllegalStateException("Bilinmeyen satır: " + item);
             }
         }
+    }
+
+    /** Açılış satırının partisi; aynı parti başka depoda da varsa ortak kayıt kullanılır, tarihi farklıysa aktarım durur. */
+    private Long lotId(StockOpeningRow r) {
+        if (r.lotNo() == null) {
+            return null;
+        }
+        jdbc.update("insert into stock_lot (product_id, lot_no, expiry_date, expiry_kind) "
+                + "select id, ?, ?, expiry_kind from product where id = ? on conflict (product_id, lot_no) do nothing",
+                r.lotNo(), r.expiryDate(), r.productId());
+        var lot = jdbc.queryForMap("select id, expiry_date from stock_lot where product_id = ? and lot_no = ?",
+                r.productId(), r.lotNo());
+        if (!r.expiryDate().equals(((java.sql.Date) lot.get("expiry_date")).toLocalDate())) {
+            throw new BusinessException(r.lotNo() + " partisi farklı bir tarihle kayıtlı; aynı partinin iki tarihi olamaz");
+        }
+        return (Long) lot.get("id");
     }
 
     /** Veritabanına yazılanın kontrol toplamı (mutabakat). */

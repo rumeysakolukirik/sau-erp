@@ -32,10 +32,11 @@ export function configureAuth({ getToken = null, onUnauthorized = null } = {}) {
   auth = { getToken, onUnauthorized };
 }
 
-async function request(method, path, { params, body } = {}) {
+async function request(method, path, { params, body, signal, idempotencyKey } = {}) {
   const query = params ? `?${new URLSearchParams(params)}` : '';
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   if (auth.getToken) {
     headers.Authorization = `Bearer ${await auth.getToken()}`;
   }
@@ -44,6 +45,7 @@ async function request(method, path, { params, body } = {}) {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
 
   if (res.status === 401 && auth.onUnauthorized) {
@@ -98,7 +100,7 @@ async function openBlob(path) {
   const headers = {};
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
   const res = await fetch(`/api/v1${path}`, { headers });
-  if (!res.ok) unwrap(res.status, null);
+  if (!res.ok) unwrap(res.status, await res.json().catch(() => null));
   const url = URL.createObjectURL(await res.blob());
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -136,8 +138,10 @@ export const api = {
   upload,
   download,
   openBlob,
-  get: (path, params) => request('GET', path, { params }),
-  post: (path, body) => request('POST', path, { body }),
+  /** signal verilirse istek yarıda kesilebilir (bkz. useApi). */
+  get: (path, params, { signal } = {}) => request('GET', path, { params, signal }),
+  /** idempotencyKey verilirse sunucu aynı isteği ikinci kez kaydetmez (bkz. newIdempotencyKey). */
+  post: (path, body, { idempotencyKey } = {}) => request('POST', path, { body, idempotencyKey }),
   put: (path, body) => request('PUT', path, { body }),
   delete: (path) => request('DELETE', path),
 };
