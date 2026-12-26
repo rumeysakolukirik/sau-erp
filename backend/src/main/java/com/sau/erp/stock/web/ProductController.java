@@ -2,6 +2,8 @@ package com.sau.erp.stock.web;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.ProductType;
 import com.sau.erp.stock.dto.ProductDetailDto;
@@ -35,6 +37,7 @@ public class ProductController {
     }
 
     @GetMapping
+    @RateLimited(RateLimitGroup.SEARCH)
     @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Ürün ara / listele (sayfalı)")
     public ApiResponse<PageResponse<ProductSummaryDto>> search(

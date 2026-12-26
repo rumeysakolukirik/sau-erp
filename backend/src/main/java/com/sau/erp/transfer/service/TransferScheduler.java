@@ -1,6 +1,7 @@
 package com.sau.erp.transfer.service;
 
 import com.sau.erp.stock.service.LotService;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -19,11 +20,13 @@ class TransferScheduler {
     }
 
     @Scheduled(cron = "${erp.scheduler.transfer-cron:0 45 2 * * *}", zone = "Europe/Istanbul")
+    @SchedulerLock(name = "transfer-proposals", lockAtLeastFor = "PT5M")
     void nightly() {
         proposals.refresh(LotService.today());
     }
 
     @Scheduled(fixedDelayString = "${erp.transfer.escalation-delay-ms:600000}", initialDelayString = "${erp.transfer.escalation-delay-ms:60000}")
+    @SchedulerLock(name = "transfer-escalation", lockAtLeastFor = "PT8M")
     void overdue() {
         proposals.escalateOverdue(Instant.now());
     }

@@ -61,6 +61,12 @@ Ayar yazılmazsa deneme entegratörü (`mock`) çalışır. Bütün ayarlar `.en
 | `INTEGRATOR_CONNECT_TIMEOUT`, `INTEGRATOR_READ_TIMEOUT` | Bağlantı ve yanıt süresi sınırı (5 ve 30 saniye) |
 | `INTEGRATOR_MOCK_FAULT` | Sunumda arıza göstermek için: `OFFLINE`, `LOST_RESPONSE`, `WRONG_CREDENTIALS`. Değiştirince `docker compose up -d backend` çalıştırın |
 
+## İstek sınırı ve sağlık
+
+Bir kullanıcının dakikada yapabileceği istek sayısı `.env` içindeki `RATE_LIMIT_*` satırlarıyla değişir (varsayılan: hata bildirimi 10, dışa aktarma ve PDF 20, rapor 60, arama 120). `RATE_LIMIT_ENABLED=false` sınırı kapatır.
+
+Posta sunucuları ve entegratörün durumu, yönetici token'ı ile `/actuator/health/external` adresindedir. `/actuator/health` herkese açıktır ve yalnızca `UP` veya `DOWN` yazar.
+
 ## Gözlemlenebilirlik (loglar, trace'ler, metrikler → OpenSearch)
 
 ```bash

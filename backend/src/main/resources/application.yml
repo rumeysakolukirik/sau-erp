@@ -73,6 +73,17 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        # Posta sunucuları ve entegratör: yalnızca yönetici görür. liveness ve readiness'a hiçbiri eklenmez, yoksa
+        # posta sunucusu kapanınca Kubernetes uygulamayı da trafikten çıkarır veya yeniden başlatır.
+        external:
+          include: smtp,imap,integrator
+          show-details: when-authorized
+          roles: YONETICI
+          status:
+            order: UNREACHABLE,UP,NOT_CONFIGURED
+            http-mapping:
+              UNREACHABLE: 503
 
 # jBPM tablolarını motorun kendisi değil V10__jbpm.sql oluşturur
 kie:
@@ -124,6 +135,14 @@ erp:
       password: ${MAIL_INBOX_PASSWORD:}
       folder: ${MAIL_INBOX_FOLDER:INBOX}
       poll-delay-ms: 300000
+  rate-limit:
+    # Kullanıcı başına dakikadaki istek sayısı; aşılınca 429 döner. Sayaç bellekte, sınır uygulama kopyası başınadır.
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    per-minute:
+      client-error: ${RATE_LIMIT_CLIENT_ERROR:10}
+      export: ${RATE_LIMIT_EXPORT:20}       # CSV, ZIP ve PDF
+      report: ${RATE_LIMIT_REPORT:60}       # Raporlar, pano, yaşlandırma, "Neden bu rakam?"
+      search: ${RATE_LIMIT_SEARCH:120}      # Cari, ürün ve fatura arama
   exchange-rate:
     base-url: ${TCMB_BASE_URL:https://www.tcmb.gov.tr/kurlar}   # Herkese açık, anahtar istemez
     connect-timeout: 5s

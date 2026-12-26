@@ -109,6 +109,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build backend
+        env:                       # Yük testi tek kullanıcıyla saniyede 30 istek atar; kullanıcı sınırına takılmasın
+          RATE_LIMIT_SEARCH: 100000
+          RATE_LIMIT_REPORT: 100000
       - name: Backend ve Keycloak bekleniyor
         run: |
           for i in $(seq 1 90); do

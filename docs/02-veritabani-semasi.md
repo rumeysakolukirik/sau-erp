@@ -520,6 +520,10 @@ Alınan çekte tür, banka ve seri numarası birlikte tekildir. İade edilmiş y
 
 Satır, kararla aynı transaction'da yazılır. `mock_integrator_response` sahte entegratörün kendi defteridir; ERP kodu okumaz.
 
+## Zamanlanmış görev kilitleri (V19)
+
+`shedlock` tablosunda her zamanlanmış görev için bir satır vardır: `name` (görev), `lock_until` (kilidin bitişi), `locked_at` ve `locked_by` (son çalıştıran kopya). Zamanlar UTC'dir ve veritabanının saatiyle yazılır. Satırlar silinmez, her çalışmada güncellenir. Tablo iş verisi tutmaz.
+
 ## Döviz kuru (S31)
 
 `exchange_rate` tablosu V1'den beri vardı, S31 ile kullanılmaya başlandı; yeni migration gerekmedi. `UNIQUE (currency_code, rate_date)` sayesinde aynı günün kuru bir kez durur: kayıt `ON CONFLICT DO NOTHING` ile yapılır, uygulamanın iki kopyası aynı anda çalışsa da ikinci satır oluşmaz. `rate_date`, TCMB'nin kuru açıkladığı gündür. Belgeler bu tabloya bağlı değildir; her belge kendi `exchange_rate` değerini saklar, böylece eski belgenin kuru sonradan değişmez.

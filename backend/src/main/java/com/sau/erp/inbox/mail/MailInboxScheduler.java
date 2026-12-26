@@ -1,6 +1,7 @@
 package com.sau.erp.inbox.mail;
 
 import com.sau.erp.common.exception.BusinessException;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +24,7 @@ class MailInboxScheduler {
     }
 
     @Scheduled(fixedDelayString = "${erp.mail.inbox.poll-delay-ms:300000}", initialDelayString = "${erp.mail.inbox.initial-delay-ms:20000}")
+    @SchedulerLock(name = "invoice-mailbox-poll", lockAtLeastFor = "PT4M")
     void poll() {
         if (!properties.configured()) {
             return;

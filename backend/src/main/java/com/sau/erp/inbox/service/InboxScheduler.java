@@ -1,6 +1,7 @@
 package com.sau.erp.inbox.service;
 
 import com.sau.erp.invoice.service.InvoiceLifecycleService;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,6 +25,7 @@ public class InboxScheduler {
     }
 
     @Scheduled(cron = "${erp.scheduler.auto-accept-cron:0 15 2 * * *}", zone = "Europe/Istanbul")
+    @SchedulerLock(name = "invoice-auto-accept", lockAtLeastFor = "PT5M")
     public void autoAccept() {
         int incoming = inbox.autoAcceptExpired(LocalDate.now(InboxService.TR));
         int outgoing = invoices.autoAcceptExpiredSales(Instant.now());
@@ -31,6 +33,7 @@ public class InboxScheduler {
     }
 
     @Scheduled(cron = "${erp.scheduler.inbox-reminder-cron:0 10 8 * * *}", zone = "Europe/Istanbul")
+    @SchedulerLock(name = "inbox-deadline-reminders", lockAtLeastFor = "PT5M")
     public void remindDeadlines() {
         for (Long id : inbox.findDueSoon(LocalDate.now(InboxService.TR))) {
             try {

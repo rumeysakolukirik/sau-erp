@@ -1,6 +1,8 @@
 package com.sau.erp.report.web;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.report.dto.AmountRow;
 import com.sau.erp.report.dto.DashboardDto;
 import com.sau.erp.report.dto.EInvoiceStatusDto;
@@ -28,6 +30,7 @@ import java.util.List;
  * Raporlar (İş Analiz §9). Yetki: YONETICI ve MUHASEBE hepsi; SATIS satış raporu ve pano.
  * Her rapor .../export ile Türkçe Excel uyumlu CSV olarak indirilebilir.
  */
+@RateLimited(RateLimitGroup.REPORT)
 @RestController
 @RequestMapping("/api/v1/reports")
 @Tag(name = "Raporlar")
@@ -60,6 +63,7 @@ public class ReportController {
     }
 
     @GetMapping("/sales/export")
+    @RateLimited(RateLimitGroup.EXPORT)
     @PreAuthorize(SALES)
     public ResponseEntity<byte[]> salesCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -77,6 +81,7 @@ public class ReportController {
     }
 
     @GetMapping("/purchases/export")
+    @RateLimited(RateLimitGroup.EXPORT)
     @PreAuthorize(FINANCE)
     public ResponseEntity<byte[]> purchasesCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -93,6 +98,7 @@ public class ReportController {
     }
 
     @GetMapping("/vat/export")
+    @RateLimited(RateLimitGroup.EXPORT)
     @PreAuthorize(FINANCE)
     public ResponseEntity<byte[]> vatCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -108,6 +114,7 @@ public class ReportController {
     }
 
     @GetMapping("/accountant-export")
+    @RateLimited(RateLimitGroup.EXPORT)
     @PreAuthorize(FINANCE)
     @Operation(summary = "Mali müşavir aktarım paketi (ZIP: faturalar, tahsilat/ödeme, KDV, cari bakiyeler) (RAP-13)")
     public ResponseEntity<byte[]> accountant(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

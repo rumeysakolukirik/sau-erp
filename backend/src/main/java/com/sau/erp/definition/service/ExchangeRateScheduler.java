@@ -1,5 +1,6 @@
 package com.sau.erp.definition.service;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,6 +26,7 @@ class ExchangeRateScheduler {
 
     @Scheduled(cron = "${erp.scheduler.exchange-rate-cron:0 0 16-18 * * MON-FRI}", zone = ZONE)
     @Scheduled(initialDelayString = "${erp.exchange-rate.startup-delay-ms:15000}")
+    @SchedulerLock(name = "exchange-rate-refresh", lockAtLeastFor = "PT5M")
     void refresh() {
         rates.refresh(LocalDate.now(ZoneId.of(ZONE)));
     }

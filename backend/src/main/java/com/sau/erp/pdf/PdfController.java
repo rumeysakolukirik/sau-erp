@@ -1,5 +1,7 @@
 package com.sau.erp.pdf;
 
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 
+@RateLimited(RateLimitGroup.EXPORT)
 @RestController
 @RequestMapping("/api/v1")
 @PreAuthorize("hasAnyRole('MUHASEBE','SATIS','YONETICI')")

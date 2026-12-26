@@ -114,3 +114,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S30 — İptal veya iade edilen çekin yeniden girilebilmesi, ciro iptalinde eski hamilin silinmesi (V17) | ✅ |
 | S31 — TCMB günlük döviz kuru: kendiliğinden alma, belge tarihine göre öneri, elle giriş açık (`ExchangeRateService`) | ✅ |
 | S32 — Gerçek entegratöre hazırlık: kabul/ret yanıtı kuyruğu (V18), mükellef sorgusunda "ulaşılamadı", bağlantı ayarları ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
+| S33 — İşletim: tek kopyada çalışan zamanlanmış görevler (ShedLock, V19), kullanıcı başına istek sınırı, posta ve entegratör sağlık göstergeleri ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
