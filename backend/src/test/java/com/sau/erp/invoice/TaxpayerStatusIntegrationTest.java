@@ -31,8 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Mükellef sorgusuna yanıt gelmezse alıcı "mükellef değil" sayılmaz, e-Arşiv kesilmez (BR-06, ENT-04). */
 class TaxpayerStatusIntegrationTest extends IntegrationTestBase {
 
-    /** application.yml'deki sahte listede e-Fatura mükellefi. */
-    private static final String REGISTERED = "3692581472";
+    /** application-test.yml'deki sahte listede e-Fatura mükellefi; bu numarayı başka test kullanmaz. */
+    private static final String REGISTERED = "6401517291";
     private static final RequestPostProcessor MUHASEBE = user("mk-muhasebe", "MUHASEBE");
 
     @Autowired MockIntegratorFault fault;
