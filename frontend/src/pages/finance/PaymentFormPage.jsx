@@ -7,6 +7,7 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
+import { toast } from '../../utils/toast.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -81,6 +82,7 @@ export default function PaymentFormPage() {
     };
     try {
       const p = await api.post('/payments', body);
+      toast('Fiş kaydedildi');
       navigate(`/finans/fisler/${p.id}`);
     } catch (err) {
       setMessage([err.message, ...(err.details ?? []).map((d) => d.message)].join(' · '));
@@ -100,7 +102,7 @@ export default function PaymentFormPage() {
       {message && <div className="alert">{message}</div>}
       <section className="card form-grid">
         <Field label={collection ? 'Müşteri' : 'Tedarikçi / alıcı'} required wide error={errors.partyId}>
-          <SearchSelect value={party} onChange={setParty} search={(q) => searchParties(q)} label={partyLabel} />
+          <SearchSelect value={party} onChange={setParty} search={(q, signal) => searchParties(q, undefined, signal)} label={partyLabel} />
         </Field>
         <Field label="Yöntem" required>
           <select value={form.method} onChange={(e) => { setEndorseId(''); setForm({ ...form, method: e.target.value, accountId: '' }); }}>

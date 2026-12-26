@@ -199,6 +199,11 @@ frontend/src
 
 - **Routing:** React Router 6; modül başına üst rota (`/cari`, `/stok`, `/fatura`…).
 - **State:** Oturum ve kullanıcı bilgisi Context API'de; sayfa verisi bileşen içinde (`useApi`). Redux gerekmez.
+- **Sayfa paketleri (S22):** Her sayfa `React.lazy` ile ayrı pakettir, açılınca indirilir; beklerken `Suspense` iskelet görünümü gösterir. Paket adları içerik özetli olduğu için nginx bunları bir yıl önbellekte tutar ve sıkıştırır, `index.html` her açılışta denetlenir.
+- **Sayfa hatası (S22):** `ErrorBoundary` yalnızca sayfa alanını sarar, menü çalışmaya devam eder. Hata `POST /client-errors` ile loglanır; ekrandaki iz numarası OpenSearch'teki `trace.id` ile aynıdır. Eski sürümün paketi bulunamazsa kullanıcıya sayfayı yenilemesi söylenir.
+- **İstek iptali (S22):** `useApi` ve `SearchSelect`, koşul değişince veya sayfadan çıkılınca eski isteği `AbortController` ile keser. Tarayıcı yanıtı beklemez; sunucuda başlamış sorgu ise kendi süresinde biter.
+- **Portal (S22):** Ctrl+K araması ve kısa bildirimler `createPortal` ile `body`ye çizilir, kart taşması onları kesemez. Bildirim yalnızca biten işi söyler; hatalar formun yanında kalıcı durur.
+- **Tema (S22):** Renkler `styles.css` başındaki değişkenlerden gelir; koyu tema aynı değişkenleri değiştirir. Tercih `localStorage`da durur, `public/theme.js` ilk çizimden önce uygular.
 - **API:** Yalnızca `api/client.js` üzerinden. Geliştirmede Vite proxy, container'da nginx `/api` → `backend:8080` yönlendirmesi yapar; tarayıcı tek origin gördüğü için CORS gerekmez.
 - **Mobil (S10):** `mobile/` — Expo SDK 58 + React Navigation 7. Aynı REST uç noktaları ve yanıt sözleşmesi; Keycloak `erp-mobile` istemcisiyle PKCE (sistem tarayıcısı, 2FA dahil), refresh token güvenli depoda. Ekranlar: ana sayfa (bekleyen işler), cari + tahsilat, ürün/stok + barkod okutma (kamera), satış faturaları, gelen fatura kabul/ret/yönetici onayı. Rol kuralları web ile aynı. Telefonla denemek için Keycloak'ın genel adresi `KEYCLOAK_PUBLIC_URL` ile ayarlanır (token `iss` değeri hem web hem mobilde aynı olmalı). Ayrıntı: `mobile/README.md`.
 
@@ -395,6 +400,7 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d -
 | Web katmanı | `@WebMvcTest`, MockMvc | Yanıt formatı, hata eşlemesi, doğrulama | `DefinitionControllerTest` |
 | Entegrasyon | `@SpringBootTest`, Testcontainers (PostgreSQL 16) | Flyway migration + Hibernate doğrulama + uçtan uca API. Tüm sınıflar tek container ve tek Spring context'i paylaşır (`IntegrationTestBase`) | `PartyIntegrationTest` |
 | Frontend | Vitest | API istemcisi, yardımcı fonksiyonlar | `client.test.js` |
+| Uçtan uca | Playwright | Ekran turu; sayfa hatası, Ctrl+K, istek iptali ve tema denetimi | `e2e/gezinme.spec.mjs` |
 | Performans (S11) | k6 veya JMeter | Liste/detay < 2 sn hedefi | — |
 
 Kural: her yeni iş kuralı (BR-xx) en az bir unit testle, her yeni modül en az bir entegrasyon testiyle gelir.

@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { fieldErrors, formatDate, formatParameter, PROFILES } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
+import { toast } from '../../utils/toast.js';
 
 function ValueInput({ parameter: p, value, onChange }) {
   if (p.valueType === 'BOOLEAN') {
@@ -42,6 +43,7 @@ function Editor({ parameter: p, onSaved, onClose }) {
     setErrors({});
     try {
       await api.put(`/parameters/${p.key}`, { value: String(form.value), validFrom: form.validFrom || null, note: form.note || null });
+      toast('Parametre kaydedildi');
       onSaved();
     } catch (err) {
       setMessage(err.message);

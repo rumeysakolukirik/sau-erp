@@ -7,6 +7,7 @@ import ProcessSteps from '../../components/ProcessSteps.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatUnit, DIFFERENCE_KINDS, formatDate, formatMoney, formatQty, TRANSFER_STATUSES } from '../../utils/format.js';
 import { calculationRows, savingText, transferSteps } from './transferView.js';
+import { toast } from '../../utils/toast.js';
 
 /** Bölge müdürünün gördüğü hesap: kaç koli, neden, kaç TL. */
 function Calculation({ transfer }) {
@@ -143,6 +144,16 @@ function Actions({ transfer, run }) {
   );
 }
 
+/** Tamamlanınca kısa bildirim çıkan işlemler. */
+const DONE = {
+  approve: 'Transfer onaylandı',
+  reject: 'Transfer reddedildi',
+  cancel: 'Transfer iptal edildi',
+  ship: 'Mal yola çıktı, irsaliye kesildi',
+  receive: 'Sayım kaydedildi',
+  differences: 'Fark nedeni kaydedildi',
+};
+
 export default function TransferDetailPage() {
   const { id } = useParams();
   const [reload, setReload] = useState(0);
@@ -154,6 +165,7 @@ export default function TransferDetailPage() {
     setMessage(null);
     try {
       await api.post(`/transfers/${id}/${path}`, body);
+      if (DONE[path]) toast(DONE[path]);
       setReload((r) => r + 1);
     } catch (err) {
       setMessage([err.message, ...(err.details ?? []).map((d) => d.message)].join(' · '));

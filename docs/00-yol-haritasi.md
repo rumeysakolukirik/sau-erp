@@ -103,4 +103,5 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S19 — Faturayı klavyeyle girme (arama kutusunda ok ve Enter, kalemde Enter, Ctrl+Enter) | ✅ |
 | S20 — Bugün Masası satırında son tarih ve tek işlem düğmesi | ✅ |
 | S21 — Kısa README, ayrı kurulum belgesi ([docs/06](06-kurulum.md)) | ✅ |
+| S22 — Arayüz: sayfa başına paket, sayfa hatasında çalışan menü, Ctrl+K araması, kısa bildirim, koyu tema | ✅ |
 | S23 — Entegratör simülasyonu: durumun kendiliğinden sorgulanması ve yanıt gelmemesi ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
