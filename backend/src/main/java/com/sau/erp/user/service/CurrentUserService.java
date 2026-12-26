@@ -46,10 +46,11 @@ public class CurrentUserService {
             log.info("Yeni kullanıcı kaydı oluşturuluyor: username={}", username);
             return new AppUser(keycloakId, username, fullName, email);
         });
-        user.syncProfile(username, fullName, email, Instant.now());
+        List<String> roles = appRoles(authentication);
+        user.syncProfile(username, fullName, email, String.join(",", roles), Instant.now());
         repository.save(user);
 
-        return new CurrentUserDto(user.getId(), username, fullName, email, appRoles(authentication));
+        return new CurrentUserDto(user.getId(), username, fullName, email, roles, user.getWarehouseId());
     }
 
     /**
@@ -64,6 +65,13 @@ public class CurrentUserService {
         return repository.findByKeycloakId(toUuid(jwt.getToken().getSubject()))
                 .map(AppUser::getId)
                 .orElseGet(() -> syncAndGet(jwt).id());
+    }
+
+    /** Oturumdaki kullanıcının kaydı; hiç giriş kaydı yoksa boş. Kayıt oluşturmaz, salt okunur işlemde de çağrılabilir. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<AppUser> currentUser() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt
+                ? repository.findByKeycloakId(toUuid(jwt.getToken().getSubject())) : java.util.Optional.empty();
     }
 
     /** Oturumdaki kullanıcının verilen uygulama rolüne sahip olup olmadığı. */

@@ -22,10 +22,13 @@ public interface DespatchRepository extends JpaRepository<Despatch, Long> {
             select d from Despatch d
             where d.direction in :directions and d.status in :statuses
               and (:partyId = 0 or d.partyId = :partyId)
+              and (:allWarehouses = true or d.warehouseId in :warehouseIds)
             """)
     Page<Despatch> search(@Param("directions") Collection<DespatchDirection> directions,
                           @Param("statuses") Collection<DespatchStatus> statuses,
                           @Param("partyId") long partyId,
+                          @Param("allWarehouses") boolean allWarehouses,
+                          @Param("warehouseIds") Collection<Long> warehouseIds,
                           Pageable pageable);
 
     @Query(value = "select nextval('despatch_out_no_seq')", nativeQuery = true)

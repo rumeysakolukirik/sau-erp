@@ -19,7 +19,6 @@ import com.sau.erp.finance.dto.ChequeActionRequest;
 import com.sau.erp.finance.dto.ChequeDto;
 import com.sau.erp.finance.repository.ChequeMovementRepository;
 import com.sau.erp.finance.repository.ChequeRepository;
-import com.sau.erp.finance.repository.PaymentAllocationRepository;
 import com.sau.erp.finance.repository.PaymentRepository;
 import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.service.PartyService;
@@ -60,11 +59,11 @@ public class ChequeService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final PaymentRepository payments;
-    private final PaymentAllocationRepository allocations;
+    private final PaymentAllocationService allocationService;
 
     public ChequeService(ChequeRepository cheques, ChequeMovementRepository movements, TreasuryService treasury,
                          PartyService partyService, CurrentUserService currentUser, AuditService audit,
-                         PaymentRepository payments, PaymentAllocationRepository allocations) {
+                         PaymentRepository payments, PaymentAllocationService allocationService) {
         this.cheques = cheques;
         this.movements = movements;
         this.treasury = treasury;
@@ -72,7 +71,7 @@ public class ChequeService {
         this.currentUser = currentUser;
         this.audit = audit;
         this.payments = payments;
-        this.allocations = allocations;
+        this.allocationService = allocationService;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -185,6 +184,8 @@ public class ChequeService {
      */
     @Transactional
     public ChequeDto bounce(Long id, ChequeActionRequest req) {
+        // Önce fiş kilitlenir, çekin durumu sonra okunur: aynı anda gelen kapama ya da iptal bu işlemle sıraya girer.
+        List<Payment> collections = payments.findPostedCollectionIds(id).stream().map(allocationService::lockPayment).toList();
         Cheque c = find(id);
         if (c.getDirection() != ChequeDirection.RECEIVED
                 || (c.getStatus() != ChequeStatus.IN_BANK && c.getStatus() != ChequeStatus.PORTFOLIO)) {
@@ -195,10 +196,8 @@ public class ChequeService {
                 c.getAmount(), BigDecimal.ZERO, c.getCurrencyCode(), userId);
         transition(c, ChequeStatus.BOUNCED, date(req), null, null, note(req, "Karşılıksız"), userId);
         BigDecimal released = BigDecimal.ZERO;
-        for (Payment p : payments.findByChequeIdAndDirectionAndStatus(c.getId(), PaymentDirection.COLLECTION,
-                Payment.Status.POSTED)) {
-            released = released.add(allocations.allocatedFromPayment(p.getId()));
-            allocations.deleteByPaymentId(p.getId());
+        for (Payment p : collections) {
+            released = released.add(allocationService.releaseAll(p, userId));
         }
         audit.record("CHEQUE", id, "BOUNCE", null, Map.of("amount", c.getAmount(), "releasedAllocation", released),
                 userId);

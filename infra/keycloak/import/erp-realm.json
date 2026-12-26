@@ -55,6 +55,16 @@
       {
         "name": "DEPO",
         "description": "Ürün kartı, stok hareketleri, irsaliye"
+      },
+      {
+        "name": "BOLGE_MUDURU",
+        "description": "Kendi bölgesindeki şubelerin stoğu ve transfer onayı",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "MFA_REQUIRED"
+          ]
+        }
       }
     ]
   },

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface PartyRepository extends JpaRepository<Party, Long> {
@@ -20,6 +21,14 @@ public interface PartyRepository extends JpaRepository<Party, Long> {
     Optional<Party> findFirstByTaxId(String taxId);
 
     Optional<Party> findFirstByTaxIdAndIdNot(String taxId, Long id);
+
+    /** Kartında bu e-posta adresi yazılı aktif tedarikçiler (EPS-04). Adres küçük harfle verilir. */
+    @Query("""
+            select p from Party p
+            where p.active = true and lower(trim(p.email)) = :email
+              and p.partyRole in (com.sau.erp.party.domain.PartyRole.SUPPLIER, com.sau.erp.party.domain.PartyRole.BOTH)
+            """)
+    List<Party> findActiveSuppliersByEmail(@Param("email") String email);
 
     /** q: {@link com.sau.erp.common.text.SearchPatterns#contains} deseni; boş arama için "%". */
     @Query("""

@@ -193,6 +193,26 @@ class InboxIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void temel_fatura_reddi_sistem_disi_itiraz_bilgisi_ister() throws Exception {
+        supplier("7123450098");
+        long doc = id(receive(UblTestDocuments.incoming("7123450098", "Temel Tedarik", "TML2027000000001",
+                InvoiceProfile.TEMELFATURA, productCode, "2", "10")));
+
+        post("/api/v1/inbox/" + doc + "/reject", Map.of("reason", "Mal gelmedi"), MUHASEBE)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[*].field", org.hamcrest.Matchers.containsInAnyOrder(
+                        "objectionMethod", "objectionReference", "objectionDate")));
+        String today = LocalDate.now(TR).toString();
+        post("/api/v1/inbox/" + doc + "/reject", Map.of("reason", "Mal gelmedi", "objectionMethod", "KEP",
+                "objectionReference", "KEP-2026-17", "objectionDate", today), MUHASEBE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.objectionMethod").value("KEP"))
+                .andExpect(jsonPath("$.data.objectionDate").value(today))
+                .andExpect(jsonPath("$.data.responseSentAt").doesNotExist());   // sistemden ret yanıtı gitmez
+    }
+
+    @Test
     void kagit_fatura_dosya_ekiyle_girilir_ve_ayni_numara_mukerrer_isaretlenir() throws Exception {
         supplier("2236067972");
         String upload = body(mvc.perform(multipart("/api/v1/attachments")

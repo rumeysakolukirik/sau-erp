@@ -22,7 +22,7 @@ public record InvoiceDetailDto(
         BigDecimal vatTotal, BigDecimal withholdingTotal, BigDecimal payableAmount,
         Long originalInvoiceId, String originalInvoiceNo, Set<Long> despatchIds, String notes, Integer version,
         List<Line> lines, List<History> history, List<Submission> submissions,
-        Instant approvedAt, Instant createdAt) {
+        Instant approvedAt, Instant createdAt, Instant disputedAt, String disputeNote) {
 
     public record Line(Long id, int lineNo, Long productId, String productCode, String description,
                        BigDecimal quantity, Long unitId, String unitCode, BigDecimal unitPrice,
@@ -35,6 +35,6 @@ public record InvoiceDetailDto(
     }
 
     public record Submission(int attemptNo, String integrator, UUID envelopeId, String status, String responseCode,
-                             String responseMessage, Instant sentAt, Instant respondedAt) {
+                             String responseMessage, Instant sentAt, Instant respondedAt, Instant checkedAt) {
     }
 }

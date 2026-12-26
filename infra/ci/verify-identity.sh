@@ -65,6 +65,8 @@ check yonetici YONETICI MFA_REQUIRED '!SATIS'
 check muhasebe  MUHASEBE MFA_REQUIRED
 check satis     SATIS '!MFA_REQUIRED' '!YONETICI'
 check depo      DEPO '!MFA_REQUIRED'
+check sube      DEPO '!MFA_REQUIRED'
+check bolge     BOLGE_MUDURU MFA_REQUIRED '!DEPO'
 
 # Yanlış şifre reddedilmeli
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$KC/realms/$REALM/protocol/openid-connect/token" \

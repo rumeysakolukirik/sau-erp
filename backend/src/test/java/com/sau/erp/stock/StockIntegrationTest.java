@@ -85,6 +85,21 @@ class StockIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void satis_rolu_alis_fiyatini_gormez_ikinci_rolu_olan_gorur() throws Exception {
+        long id = idOf(postJson("/api/v1/products", Map.of("code", "ST-FIYAT", "name", "Fiyatlı ürün", "productType", "GOODS",
+                "unitId", adetId, "vatRateId", kdv20Id, "purchasePrice", 8.25, "salesPrice", 12.5), DEPO)
+                .andExpect(status().isCreated()));
+        String url = "/api/v1/products/" + id;
+
+        mvc.perform(get(url).with(SATIS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.salesPrice").value(12.5))
+                .andExpect(jsonPath("$.data.purchasePrice").doesNotExist());
+        for (RequestPostProcessor as : List.of(DEPO, MUHASEBE, user("st-iki-rol", "SATIS", "MUHASEBE"))) {
+            mvc.perform(get(url).with(as)).andExpect(jsonPath("$.data.purchasePrice").value(8.25));
+        }
+    }
+
+    @Test
     void acilis_transfer_satis_irsaliyesi_negatif_stok_ve_iptal_akisi() throws Exception {
         int n = SEQ.incrementAndGet();
         long w1 = warehouse("ST-A" + n);
@@ -192,6 +207,11 @@ class StockIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.totalQuantity").value(10.0))
                 .andExpect(jsonPath("$.data.belowMinimum").value(true))
                 .andExpect(jsonPath("$.data.unitCode").value("ADET"));
+
+        // Faturada ürün seçilince KDV oranı listeden gelir
+        mvc.perform(get("/api/v1/products?q=ST-").with(SATIS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].vatRate").isNumber());
 
         // Ürün kartını SATIS açamaz; hizmet stok takip edilmez
         postJson("/api/v1/products", Map.of("code", "ST-X" + n, "name", "x", "productType", "GOODS",

@@ -13,8 +13,12 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
@@ -25,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 2026-12-23 hata avı (finans) regresyon testleri:
- * karşılıksız çekle yapılan tahsilatın fatura kapaması ve geçmiş tarihli yaşlandırmada sonraki ödemeler.
+ * karşılıksız çekle yapılan tahsilatın fatura kapaması, kur farkı ve geçmiş tarihli yaşlandırmada sonraki ödemeler.
+ * Fatura yılları 2101-2104.
  */
 class ChequeBounceAllocationIntegrationTest extends IntegrationTestBase {
 
@@ -88,7 +93,7 @@ class ChequeBounceAllocationIntegrationTest extends IntegrationTestBase {
 
     @Test
     void karsiliksiz_cekle_kapanan_fatura_yeniden_acik_olur() throws Exception {
-        int y = 2090 + n;
+        int y = 2100 + n;
         long inv = invoice(y + "-01-10", y + "-02-10");
 
         Map<String, Object> c = payment("CHEQUE", null, 120, y + "-01-15");
@@ -131,7 +136,7 @@ class ChequeBounceAllocationIntegrationTest extends IntegrationTestBase {
 
     @Test
     void gecmis_tarihli_yaslandirma_sonraki_odemeleri_dusmez() throws Exception {
-        int y = 2090 + n;
+        int y = 2100 + n;
         invoice(y + "-01-10", y + "-01-20");
         Map<String, Object> nakit = payment("CASH", cash, 120, y + "-03-01");
         nakit.put("autoAllocate", true);
@@ -146,5 +151,64 @@ class ChequeBounceAllocationIntegrationTest extends IntegrationTestBase {
         mvc.perform(get("/api/v1/finance/aging?direction=COLLECTION&asOf=" + y + "-03-15").with(YONETICI))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@.partyId == " + customer + ")]", empty()));
+    }
+
+    @Test
+    void karsiliksiz_doviz_cekinde_kur_farki_da_geri_alinir() throws Exception {
+        int y = 2100 + n;
+        // 120 USD, kur 30: cariye 3.600 TL borç. Çek kuru 35: 600 TL kur farkı doğar.
+        long inv = id(post("/api/v1/invoices", Map.of("partyId", customer, "issueDate", y + "-01-10", "dueDate", y + "-02-10",
+                "currencyCode", "USD", "exchangeRate", 30, "lines", List.of(Map.of("description", "Hizmet", "quantity", 1,
+                        "unitId", adet, "unitPrice", 100, "vatRate", 20))), SATIS).andExpect(status().isCreated()));
+        post("/api/v1/invoices/" + inv + "/approve", null, MUHASEBE).andExpect(status().isOk());
+        Map<String, Object> c = payment("CHEQUE", null, 120, y + "-01-15");
+        c.put("currencyCode", "USD");
+        c.put("exchangeRate", 35);
+        c.put("document", Map.of("serialNo", "FB-USD-" + n, "bankName", "Halkbank", "dueDate", y + "-02-15"));
+        c.put("allocations", List.of(Map.of("invoiceId", inv, "amount", 120)));
+        String created = body(post("/api/v1/payments", c, MUHASEBE).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.exchangeDifferences[0].differenceTry").value(600.0)));
+        long cheque = ((Number) JsonPath.read(created, "$.data.chequeId")).longValue();
+        mvc.perform(get("/api/v1/parties/" + customer).with(MUHASEBE))
+                .andExpect(jsonPath("$.data.balance.balance").value(0.0));
+
+        post("/api/v1/cheques/" + cheque + "/bounce", Map.of("date", y + "-02-16"), MUHASEBE).andExpect(status().isOk());
+
+        // Müşteri yalnızca faturanın TL karşılığını borçlu; kur farkı kalsaydı 4.200 TL görünürdü
+        mvc.perform(get("/api/v1/parties/" + customer).with(MUHASEBE))
+                .andExpect(jsonPath("$.data.balance.balance").value(3600.0));
+        mvc.perform(get("/api/v1/parties/" + customer + "/open-invoices").with(MUHASEBE))
+                .andExpect(jsonPath("$.data[0].openAmount").value(120.0));
+    }
+
+    @Test
+    void karsiliksiz_isaretleme_ile_kapama_ayni_anda_gelirse_kapama_kalmaz() throws Exception {
+        int y = 2100 + n;
+        invoice(y + "-01-10", y + "-02-10");
+        for (int round = 0; round < 5; round++) {
+            Map<String, Object> c = payment("CHEQUE", null, 120, y + "-01-15");
+            c.put("document", Map.of("serialNo", "FB-E-" + round, "bankName", "Halkbank", "dueDate", y + "-02-15"));
+            String created = body(post("/api/v1/payments", c, MUHASEBE).andExpect(status().isCreated()));
+            long pay = ((Number) JsonPath.read(created, "$.data.id")).longValue();
+            long cheque = ((Number) JsonPath.read(created, "$.data.chequeId")).longValue();
+
+            CyclicBarrier start = new CyclicBarrier(2);
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                var bounce = pool.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return post("/api/v1/cheques/" + cheque + "/bounce", Map.of("date", y + "-02-16"), MUHASEBE)
+                            .andReturn().getResponse().getStatus();
+                });
+                var allocate = pool.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return post("/api/v1/payments/" + pay + "/allocations", Map.of("auto", true), MUHASEBE)
+                            .andReturn().getResponse().getStatus();
+                });
+                assertThat(bounce.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+                assertThat(allocate.get(30, TimeUnit.SECONDS)).isIn(200, 422);
+            }
+            mvc.perform(get("/api/v1/payments/" + pay).with(MUHASEBE))
+                    .andExpect(jsonPath("$.data.allocatedAmount").value(0.0));
+        }
     }
 }

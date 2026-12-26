@@ -13,9 +13,16 @@ public record PaymentDto(Long id, String paymentNo, PaymentDirection direction, 
                          Payment.Status status, Long partyId, String partyCode, String partyName,
                          Long accountId, String accountCode, Long chequeId, String chequeSerialNo,
                          LocalDate paymentDate, BigDecimal amount, String currencyCode, BigDecimal exchangeRate,
-                         BigDecimal allocatedAmount, BigDecimal unallocatedAmount, String description,
-                         List<Allocation> allocations, Instant createdAt) {
+                         BigDecimal allocatedAmount, BigDecimal unallocatedAmount, boolean advance, String description,
+                         List<Allocation> allocations, List<ExchangeDifference> exchangeDifferences, Instant createdAt) {
 
     public record Allocation(Long id, Long invoiceId, String invoiceNo, BigDecimal amount, Instant allocatedAt) {
+    }
+
+    /** Kur farkı (BR-27). differenceTry artıysa lehimize, eksiyse aleyhimizedir. */
+    public record ExchangeDifference(Long id, Long invoiceId, String invoiceNo, BigDecimal amount,
+                                     BigDecimal invoiceRate, BigDecimal paymentRate, BigDecimal differenceTry,
+                                     com.sau.erp.finance.domain.ExchangeDifference.Decision decision, String note,
+                                     String decidedBy, Instant decidedAt) {
     }
 }
