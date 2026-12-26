@@ -18,6 +18,7 @@ import com.sau.erp.inbox.dto.InboxDetailDto;
 import com.sau.erp.inbox.dto.RegisterRequest;
 import com.sau.erp.inbox.dto.RejectRequest;
 import com.sau.erp.inbox.repository.InboxDocumentRepository;
+import com.sau.erp.inbox.repository.InboxResponseOutbox;
 import com.sau.erp.inbox.workflow.ApprovalWorkflow;
 import com.sau.erp.invoice.domain.DocumentKind;
 import com.sau.erp.invoice.domain.Invoice;
@@ -25,8 +26,6 @@ import com.sau.erp.invoice.domain.InvoiceDirection;
 import com.sau.erp.invoice.domain.InvoiceLine;
 import com.sau.erp.invoice.domain.InvoiceProfile;
 import com.sau.erp.invoice.domain.InvoiceType;
-import com.sau.erp.invoice.integrator.IntegratorClient;
-import com.sau.erp.invoice.integrator.IntegratorUnavailableException;
 import com.sau.erp.invoice.repository.InvoiceRepository;
 import com.sau.erp.mail.NotificationService;
 import com.sau.erp.party.domain.Party;
@@ -52,6 +51,9 @@ import java.util.Map;
 /**
  * Gelen fatura kararları: kabul / ret (FKB-05..07, BR-11, BR-13), alış faturasına aktarım (FKB-08)
  * ve süresi dolan ticari faturaların otomatik kabulü.
+ *
+ * <p>Her karar önce belgenin satırını kilitler: aynı anda gelen kabul ve ret sıraya girer, ikincisi verilmiş kararı görür.
+ * Ticari faturanın yanıtı burada yalnızca kuyruğa yazılır; gönderim {@link InboxResponseService} içindedir (ENT-03).
  */
 @Service
 @Transactional
@@ -62,7 +64,7 @@ public class InboxDecisionService {
     private final InboxDocumentRepository repository;
     private final InboxService inboxService;
     private final ApprovalWorkflow workflow;
-    private final IntegratorClient integrator;
+    private final InboxResponseOutbox responses;
     private final PartyService partyService;
     private final ProductService productService;
     private final WarehouseService warehouseService;
@@ -76,7 +78,7 @@ public class InboxDecisionService {
     private final ParameterService parameters;
 
     public InboxDecisionService(InboxDocumentRepository repository, InboxService inboxService,
-                                ApprovalWorkflow workflow, IntegratorClient integrator, PartyService partyService,
+                                ApprovalWorkflow workflow, InboxResponseOutbox responses, PartyService partyService,
                                 ProductService productService, WarehouseService warehouseService,
                                 StockService stockService, InvoiceRepository invoiceRepository,
                                 UnitOfMeasureRepository unitRepository, CurrentUserService currentUser,
@@ -86,7 +88,7 @@ public class InboxDecisionService {
         this.repository = repository;
         this.inboxService = inboxService;
         this.workflow = workflow;
-        this.integrator = integrator;
+        this.responses = responses;
         this.partyService = partyService;
         this.productService = productService;
         this.warehouseService = warehouseService;
@@ -101,8 +103,7 @@ public class InboxDecisionService {
     }
 
     public InboxDetailDto accept(Long id) {
-        InboxDocument d = inboxService.find(id);
-        InboxService.requireOpen(d);
+        InboxDocument d = lockUndecided(id);
         inboxService.recheck(d);
         List<String> blocking = d.getChecks().stream()
                 .filter(c -> c.getResult() == CheckOutcome.FAIL && c.getCheckCode() != CheckCode.DEADLINE)
@@ -124,7 +125,7 @@ public class InboxDecisionService {
         }
         boolean expired = isExpired(d);
         if (d.isCommercial() && !expired) {
-            respond(d, true, null);
+            responses.add(id, d.getEttn(), true, null);
         }
         d.decide(InboxStatus.ACCEPTED, null, userId);
         notifications.approvalDecided(d, userId);
@@ -137,13 +138,13 @@ public class InboxDecisionService {
 
     public InboxDetailDto reject(Long id, RejectRequest req) {
         String reason = req.reason().trim();
-        InboxDocument d = inboxService.find(id);
+        InboxDocument d = lockUndecided(id);
         workflow.checkReject(d, currentUser.hasRole(Roles.YONETICI));
         if (d.isCommercial()) {
             if (isExpired(d)) {
                 throw new BusinessException("Ticari faturanın yanıt süresi doldu; fatura kabul edilmiş sayılır (BR-11)");
             }
-            respond(d, false, reason);
+            responses.add(id, d.getEttn(), false, reason);
         } else if (d.isBasicEInvoice()) {
             recordObjection(d, req);
         }
@@ -159,7 +160,7 @@ public class InboxDecisionService {
 
     /** Kabul edilmiş belgeden alış faturası: tutarlar tedarikçinin belgesindeki gibidir. */
     public InboxDetailDto register(Long id, RegisterRequest req) {
-        InboxDocument d = inboxService.find(id);
+        InboxDocument d = inboxService.findForUpdate(id);
         if (d.getStatus() != InboxStatus.ACCEPTED) {
             throw new BusinessException("Yalnızca kabul edilmiş belge alış faturasına aktarılır (durum: " + d.getStatus() + ")");
         }
@@ -255,19 +256,24 @@ public class InboxDecisionService {
 
     /** Yanıt süresi dolmuş ticari faturaları kabul edilmiş sayar (BR-11). Zamanlanmış görev çağırır. */
     public int autoAcceptExpired(LocalDate today) {
-        List<InboxDocument> expired = repository.findExpiredCommercial(today);
-        for (InboxDocument d : expired) {
+        int count = 0;
+        for (Long id : repository.findExpiredCommercial(today)) {
+            InboxDocument d = inboxService.findForUpdate(id);
+            if (!d.getStatus().isOpen()) {
+                continue; // kilit beklenirken kullanıcı karar verdi
+            }
             String before = d.getStatus().name();
             workflow.onExpired(d);
             d.decide(InboxStatus.ACCEPTED, null, null);
             notifications.approvalDecided(d, null);
-            audit.record("INBOX", d.getId(), "AUTO_ACCEPT", Map.of("status", before),
+            audit.record("INBOX", id, "AUTO_ACCEPT", Map.of("status", before),
                     Map.of("reason", "Yanıt süresi doldu (BR-11)"), null);
+            count++;
         }
-        if (!expired.isEmpty()) {
-            log.info("Süresi dolan {} ticari gelen fatura kabul edilmiş sayıldı", expired.size());
+        if (count > 0) {
+            log.info("Süresi dolan {} ticari gelen fatura kabul edilmiş sayıldı", count);
         }
-        return expired.size();
+        return count;
     }
 
     /** Yanıt süresinin dolmasına {@code inbox.dueSoonDays} gün veya daha az kalan açık belgeler. */
@@ -278,7 +284,7 @@ public class InboxDecisionService {
 
     /** Belgenin beklediği adımın hatırlatmasını çalıştırır; aynı adım için ikinci e-posta gitmez. */
     public void remindDeadline(Long id) {
-        InboxDocument d = inboxService.find(id);
+        InboxDocument d = inboxService.findForUpdate(id);
         if (d.getStatus().isOpen()) {
             workflow.onDeadlineNear(d);
         }
@@ -302,17 +308,12 @@ public class InboxDecisionService {
         d.recordObjection(req.objectionMethod(), req.objectionReference().trim(), req.objectionDate());
     }
 
-    private void respond(InboxDocument d, boolean accepted, String reason) {
-        IntegratorClient.SendResult r;
-        try {
-            r = integrator.sendApplicationResponse(d.getEttn(), accepted, reason);
-        } catch (IntegratorUnavailableException e) {
-            throw new BusinessException("Entegratöre şu an ulaşılamıyor; karar kaydedilmedi, biraz sonra yeniden deneyin");
+    private InboxDocument lockUndecided(Long id) {
+        InboxDocument d = inboxService.findForUpdate(id);
+        if (!d.getStatus().isOpen()) {
+            throw new BusinessException("Bu faturaya zaten karar verilmiş (durum: " + d.getStatus() + ")");
         }
-        if (!r.success()) {
-            throw new BusinessException("Uygulama yanıtı entegratöre iletilemedi: " + r.code() + " " + r.message());
-        }
-        d.markResponseSent();
+        return d;
     }
 
     private static boolean isExpired(InboxDocument d) {

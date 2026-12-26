@@ -337,7 +337,7 @@ Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics
 
 **Yeniden başlatma:** süreç durumu bellekte değil `process_instances` tablosundadır. Uygulama kapanıp açılınca süreç kaldığı adımdan sürer (`InboxProcessIntegrationTest`).
 
-**Hata olursa:** süreç kaydı, belge, denetim kaydı ve e-posta kuyruğu aynı transaction'dadır. Örneğin entegratör yanıtı kabul etmezse hepsi birlikte geri alınır; belge ile süreç ayrı düşmez.
+**Hata olursa:** süreç kaydı, belge, denetim kaydı ve e-posta kuyruğu aynı transaction'dadır. Biri yazılamazsa hepsi birlikte geri alınır; belge ile süreç ayrı düşmez. Ticari faturanın yanıtı da bu işlemde kuyruğa yazılır, entegratöre işlem kesinleşince gider (S32).
 
 **Hatırlatma:** `InboxScheduler` her sabah 08:10'da yanıt süresine `inbox.dueSoonDays` (varsayılan 2) gün veya daha az kalan belgelerin sürecine `sureYaklasti` sinyali gönderir. E-posta, belge hangi adımda bekliyorsa o role gider; aynı adım için bir kez gönderilir. Saat jBPM zamanlayıcısında değil günlük görevdedir, çünkü motorun varsayılan zamanlayıcısı bellektedir ve uygulama kapanınca kaybolur.
 
@@ -558,6 +558,38 @@ Sonuç belirsizken yeniden gönderim ve iptal kapalıdır. Program 2. adımda ka
 | Diğerleri | Hemen ulaşır |
 
 Testler: `InvoiceDeliveryIntegrationTest`.
+
+## Gerçek entegratöre hazırlık (S32)
+
+**Kabul/ret yanıtı (ENT-03).** Önceden yanıt, karar kaydı kesinleşmeden gönderiliyordu. Sonradan veritabanı hatası olursa karar dışarıda var, bizde yok olurdu. Artık transactional outbox kullanılır:
+
+1. `InboxDecisionService` belge satırını `FOR UPDATE` ile kilitler; kararı ve `inbox_response` satırını aynı işlemde yazar.
+2. `InboxResponseService` işlem kesinleşince yanıtı veritabanı işleminin dışında gönderir.
+3. Sonuç yazılır. Entegratöre ulaşılamazsa `InboxResponseScheduler` 1, 5, 15, 30 dakika ve sonra saatte bir yeniden dener.
+
+Satır kilidi iki işi görür. Aynı anda gelen kabul ve retten ikincisi "zaten karar verilmiş" hatası alır. Ayrıca jBPM'in bellekteki süreç kilidi ile veritabanı kilidinin ters sırada alınıp iki isteğin birbirini sonsuza dek beklemesi önlenir.
+
+| Durum | Yapılan |
+|---|---|
+| Yanıt yolda kaybolur | Aynı yanıt yeniden gönderilir. Entegratör aynı ETTN'ye aynı kararı ikinci kez iletmemelidir (`IntegratorClient` sözleşmesi) |
+| Uygulama gönderirken kapanır | Kayıt, bir çağrının en uzun süresi ve 1 dakika sonra yeniden alınır |
+| İki uygulama kopyası çalışır | `FOR UPDATE SKIP LOCKED` ve ileri alınan `next_attempt_at` sayesinde yanıtı biri gönderir |
+| Yanıt 15 dakikadır gitmiyor veya geri çevrildi | Bugün Masası'na yasal son günüyle düşer; iletilmeyen ret süre dolunca kabul sayılır (BR-11) |
+
+**Mükellef sorgusu (ENT-04).** `EInvoiceRegistryClient` boş sonucu yalnızca "servis yanıt verdi, mükellef değil" anlamında döner; ulaşılamazsa istisna fırlatır. `InvoiceApprovalService` sorguyu onay işleminden önce yapar. Yanıt gelmezse fatura taslak kalır, numara almaz ve e-Arşiv'e dönmez. Sorgu ile onay arasında alıcı veya vergi numarası değişirse onay durur.
+
+**Hata ayrımı**
+
+| Hata | Örnek | Davranış |
+|---|---|---|
+| Geçici: `IntegratorUnavailableException` | Ağ kesintisi, süre aşımı, HTTP 5xx | Yeniden denenir; fatura önce sorgulanır |
+| Kalıcı: `IntegratorPermanentException` | Yanlış şifre, HTTP 401/403 | Denenmez. Fatura `ERROR`, yanıt `FAILED` olur ve nedeni ekranda yazar |
+
+**Sahte veya gerçek bağlantı.** Tek ayar vardır: `erp.integrator.provider` (varsayılan `mock`). Gönderim ve mükellef sorgusu birlikte değişir; ayrı olsalardı gerçek fatura sahte listeye göre kesilebilirdi. `IntegratorSetup` açılışta ayarları denetler: bilgi eksikse veya sağlayıcının kodu yoksa uygulama nedenini yazarak açılmaz.
+
+Gerçek entegratör için `IntegratorClient` ve `EInvoiceRegistryClient` uygulamaları yazılır; adres, kimlik ve süre sınırları `IntegratorProperties`'ten alınır. Devre kesici (Resilience4j) bilerek eklenmedi: koruyacağı gerçek HTTP çağrısı henüz yok.
+
+Testler: `InboxResponseIntegrationTest`, `TaxpayerStatusIntegrationTest`, `IntegratorSetupTest`, `InvoiceDeliveryIntegrationTest`.
 
 ## Raporlar ve veri geçişi (S9)
 

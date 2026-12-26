@@ -19,14 +19,13 @@ import com.sau.erp.party.domain.PartyTransaction;
 import com.sau.erp.party.dto.AddressRequest;
 import com.sau.erp.party.dto.BalanceDto;
 import com.sau.erp.party.dto.ContactRequest;
-import com.sau.erp.party.dto.EInvoiceStatusDto;
 import com.sau.erp.party.dto.PartyDetailDto;
 import com.sau.erp.party.dto.PartyRequest;
 import com.sau.erp.party.dto.PartySummaryDto;
 import com.sau.erp.party.dto.StatementDto;
 import com.sau.erp.party.dto.TransactionDto;
 import com.sau.erp.party.dto.TransactionRequest;
-import com.sau.erp.party.einvoice.EInvoiceRegistryClient;
+import com.sau.erp.party.einvoice.TaxpayerStatusService.TaxpayerStatus;
 import com.sau.erp.party.repository.PartyRepository;
 import com.sau.erp.party.repository.PartyTransactionRepository;
 import com.sau.erp.user.service.CurrentUserService;
@@ -59,19 +58,17 @@ public class PartyService {
     private final PartyRepository partyRepository;
     private final PartyTransactionRepository transactionRepository;
     private final CurrencyRepository currencyRepository;
-    private final EInvoiceRegistryClient eInvoiceRegistry;
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public PartyService(PartyRepository partyRepository, PartyTransactionRepository transactionRepository,
-                        CurrencyRepository currencyRepository, EInvoiceRegistryClient eInvoiceRegistry,
+                        CurrencyRepository currencyRepository,
                         CurrentUserService currentUser, AuditService audit,
                         org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.partyRepository = partyRepository;
         this.transactionRepository = transactionRepository;
         this.currencyRepository = currencyRepository;
-        this.eInvoiceRegistry = eInvoiceRegistry;
         this.currentUser = currentUser;
         this.audit = audit;
         this.jdbc = jdbc;
@@ -378,15 +375,22 @@ public class PartyService {
         return TransactionDto.from(txn);
     }
 
+    @Transactional(readOnly = true)
+    public String taxIdOf(Long id) {
+        return find(id).getTaxId();
+    }
+
+    /** Mükellefiyet sorgusunun sonucunu karta yazar; sorgu sürerken vergi numarası değiştiyse sonuç geçersizdir. */
     @Transactional
-    public EInvoiceStatusDto checkEInvoice(Long id) {
-        Party party = find(id);
-        var alias = eInvoiceRegistry.findAlias(party.getTaxId());
-        Instant now = Instant.now();
-        party.recordEInvoiceStatus(alias.isPresent(), alias.orElse(null), now);
+    public void recordEInvoiceStatus(TaxpayerStatus status) {
+        Party party = find(status.partyId());
+        if (!party.getTaxId().equals(status.taxId())) {
+            throw new BusinessException(ErrorCode.CONCURRENT_UPDATE,
+                    "Carinin vergi numarası bu sırada değişti; yeniden deneyin");
+        }
+        party.recordEInvoiceStatus(status.registered(), status.alias(), status.checkedAt());
         party.touch(currentUser.currentUserId());
-        log.info("e-Fatura mükellefiyet sorgusu: cari={} sonuç={}", party.getCode(), alias.isPresent());
-        return new EInvoiceStatusDto(alias.isPresent(), alias.orElse(null), now);
+        log.info("e-Fatura mükellefiyet sorgusu: cari={} sonuç={}", party.getCode(), status.registered());
     }
 
     // ------------------------------------------------------------------ yardımcılar

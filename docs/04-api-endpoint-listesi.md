@@ -55,7 +55,7 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 | POST | `/api/v1/parties` | gövde: `PartyRequest` | Cari oluşturur → `201` | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
 | PUT | `/api/v1/parties/{id}` | gövde: `PartyRequest` + `version` | Günceller; adres/kişi listeleri tamamen değiştirilir. Eski `version` → `409 CONCURRENT_UPDATE` | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
 | POST | `/api/v1/parties/{id}/deactivate` · `/activate` | — | Pasife alır / aktifleştirir (CAR-10) | YONETICI, MUHASEBE |
-| POST | `/api/v1/parties/{id}/e-invoice-check` | — | e-Fatura mükellefiyet sorgusu (mock GİB listesi) | YONETICI, MUHASEBE, SATIS |
+| POST | `/api/v1/parties/{id}/e-invoice-check` | — | e-Fatura mükellefiyet sorgusu (mock GİB listesi). Servise ulaşılamazsa `422`, karttaki önceki sonuç değişmez (ENT-04) | YONETICI, MUHASEBE, SATIS |
 | GET | `/api/v1/parties/{id}/statement` | `from`, `to` (ISO tarih; varsayılan yıl başı → bugün) | Ekstre: devreden bakiye, hareketler, yürüyen bakiye (TL) | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
 | POST | `/api/v1/parties/{id}/transactions` | gövde: `TransactionRequest` | Elle hareket: yalnızca `OPENING` / `ADJUSTMENT` → `201` | YONETICI, MUHASEBE |
 
@@ -185,8 +185,9 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/inbox/{id}/lines/{lineId}/match-product` | `{ "id": ürünId }` | Satırı ürünle eşleştir | MUHASEBE |
 | POST | `/api/v1/inbox/{id}/assign` | `{ "id": kullanıcıId }` | Sorumlu ata | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox/{id}/recheck` | — | Kontrolleri yeniden çalıştır | MUHASEBE, YONETICI |
-| POST | `/api/v1/inbox/{id}/accept` | — | Kabul. Kontrol hatası (FAIL) varsa `422`; tutar onay limitini aşarsa ve kullanıcı yönetici değilse `PENDING_APPROVAL`; ticari faturada KABUL yanıtı gönderilir | MUHASEBE, YONETICI (onay bekleyende yalnız YONETICI) |
+| POST | `/api/v1/inbox/{id}/accept` | — | Kabul. Kontrol hatası (FAIL) varsa `422`; tutar onay limitini aşarsa ve kullanıcı yönetici değilse `PENDING_APPROVAL`; ticari faturada KABUL yanıtı gönderilir. Entegratöre ulaşılamasa da karar kaydedilir; gönderim durumu `response` alanındadır (`PENDING`, `SENT`, `FAILED`). Karar verilmiş belgede `422` | MUHASEBE, YONETICI (onay bekleyende yalnız YONETICI) |
 | POST | `/api/v1/inbox/{id}/reject` | `{ "reason": "…" }` (zorunlu) | Ret; ticari faturada RED yanıtı; süre dolduysa `422` | MUHASEBE, YONETICI |
+| POST | `/api/v1/inbox/{id}/resend-response` | — | Entegratörün geri çevirdiği (`FAILED`) yanıtı yeniden gönder (ENT-03); diğer durumlarda `422` | MUHASEBE, YONETICI |
 | POST | `/api/v1/inbox/{id}/register` | `{ "warehouseId": 1, "receiveStock": true, "lots": [{ "lineId": 7, "lotNo": "P1", "expiryDate": "2027-01-10" }] }` | Kabul edilmiş belgeden alış faturası (`REGISTERED`): cari alacak + (istenirse) stok girişi | MUHASEBE |
 | POST | `/api/v1/inbox/auto-accept-expired` | `asOf` (ISO tarih, isteğe bağlı) | Süresi dolan ticari faturaları (gelen + giden) kabul edilmiş say; günlük görev de çalıştırır | YONETICI |
 | POST | `/api/v1/attachments` | multipart `file` | Dosya yükle (PDF, XML, PNG, JPEG; ≤10 MB) → `201` | MUHASEBE, YONETICI |
@@ -234,7 +235,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | DELETE | `/api/v1/invoices/{id}` | — | Taslağı siler | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate` | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/returns` | gövde: `issueDate`, `warehouseId`, `lines[{originalLineId, quantity}]` | Bu faturaya bağlı iade taslağı; iade miktarı satılanı aşamaz → `201` | MUHASEBE, SATIS |
-| POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı. Mükellefiyet sorgulanamazsa `422`, fatura taslak kalır (ENT-04) | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`). Yanıt gelmezse son gönderim `PENDING` kalır, fatura durumu değişmez; sonuç belli olana kadar yeniden gönderim ve iptal `422` döner (ENT-02) | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/refresh-status` | — | Teslim durumunu sorgula (`SENT` → `DELIVERED`) | MUHASEBE, SATIS, YONETICI |
 | POST | `/api/v1/invoices/{id}/receiver-response` | gövde: `accepted`, `reason` (retde zorunlu) | Ticari faturaya alıcı yanıtı; ret → stok ve cari ters kaydı | MUHASEBE, YONETICI |

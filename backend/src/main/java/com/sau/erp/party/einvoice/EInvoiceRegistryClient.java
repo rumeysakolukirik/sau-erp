@@ -8,6 +8,11 @@ import java.util.Optional;
  */
 public interface EInvoiceRegistryClient {
 
-    /** Mükellefse posta kutusu etiketini (alias) döner, değilse boş. */
+    /**
+     * Mükellefse posta kutusu etiketini (alias) döner. Boş sonuç yalnızca "servis yanıt verdi, mükellef değil" demektir.
+     *
+     * @throws com.sau.erp.common.integrator.IntegratorUnavailableException servise ulaşılamadı, sonuç bilinmiyor
+     * @throws com.sau.erp.common.integrator.IntegratorPermanentException   bağlantı ayarları kabul edilmedi
+     */
     Optional<String> findAlias(String taxId);
 }

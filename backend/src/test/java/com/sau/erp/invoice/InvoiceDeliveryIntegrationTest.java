@@ -1,7 +1,7 @@
 package com.sau.erp.invoice;
 
 import com.jayway.jsonpath.JsonPath;
-import com.sau.erp.invoice.integrator.MockIntegratorClient;
+import com.sau.erp.common.integrator.MockIntegratorFault;
 import com.sau.erp.invoice.service.InvoiceDeliveryService;
 import com.sau.erp.support.IntegrationTestBase;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +38,7 @@ class InvoiceDeliveryIntegrationTest extends IntegrationTestBase {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @Autowired InvoiceDeliveryService delivery;
-    @Autowired MockIntegratorClient integrator;
+    @Autowired MockIntegratorFault fault;
     @Autowired JdbcTemplate jdbc;
 
     private long unit;
@@ -50,7 +50,7 @@ class InvoiceDeliveryIntegrationTest extends IntegrationTestBase {
 
     @AfterEach
     void entegratoru_ac() {
-        integrator.setOffline(false);
+        fault.set(MockIntegratorFault.Kind.NONE);
         // Paylaşılan veritabanında yolda fatura kalmasın; diğer sınıfların sorgu turu etkilenmesin
         jdbc.update("update mock_integrator_document set deliver_at = now() - interval '1 minute'");
         delivery.checkOpen();
@@ -193,7 +193,7 @@ class InvoiceDeliveryIntegrationTest extends IntegrationTestBase {
     @Test
     void entegrator_kapaliyken_gonderim_bekler_acilinca_tamamlanir() throws Exception {
         long invoice = approved(NORMAL);
-        integrator.setOffline(true);
+        fault.set(MockIntegratorFault.Kind.OFFLINE);
         action(invoice, "send").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.submissions[0].status").value("PENDING"));
         delivery.checkOpen();
@@ -204,7 +204,7 @@ class InvoiceDeliveryIntegrationTest extends IntegrationTestBase {
         List<String> titles = JsonPath.read(workItems(), "$.data[?(@.link == '/faturalar/" + invoice + "')].title");
         assertThat(titles).containsExactly("Entegratörden yanıt alınamıyor");
 
-        integrator.setOffline(false);
+        fault.set(MockIntegratorFault.Kind.NONE);
         delivery.checkOpen();
         detail(invoice).andExpect(jsonPath("$.data.status").value("SENT"));
         assertThat(deliveries(invoice)).isEqualTo(1);
@@ -225,5 +225,31 @@ class InvoiceDeliveryIntegrationTest extends IntegrationTestBase {
         detail(invoice).andExpect(jsonPath("$.data.status").value("ERROR"))
                 .andExpect(jsonPath("$.data.submissions", hasSize(3)));
         action(invoice, "send").andExpect(jsonPath("$.data.status").value("SENT"));
+    }
+
+    @Test
+    void yanlis_sifrede_fatura_hata_olur_kendiliginden_denenmez() throws Exception {
+        long invoice = approved(NORMAL);
+        fault.set(MockIntegratorFault.Kind.WRONG_CREDENTIALS);
+        action(invoice, "send").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ERROR"))
+                .andExpect(jsonPath("$.data.submissions[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.data.submissions[0].responseCode").value("BAGLANTI_AYARI"));
+
+        fault.set(MockIntegratorFault.Kind.NONE);
+        delivery.checkOpen();
+        detail(invoice).andExpect(jsonPath("$.data.submissions", hasSize(1)));
+        action(invoice, "send").andExpect(jsonPath("$.data.status").value("SENT"));
+        assertThat(deliveries(invoice)).isEqualTo(1);
+    }
+
+    @Test
+    void yanlis_sifrede_durum_sorgusu_nedeni_gosterir() throws Exception {
+        long invoice = approved(SLOW);
+        action(invoice, "send").andExpect(jsonPath("$.data.status").value("SENT"));
+        fault.set(MockIntegratorFault.Kind.WRONG_CREDENTIALS);
+        assertThat(delivery.checkOpen()).isZero();
+        action(invoice, "refresh-status").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.message", containsString("INTEGRATOR_PASSWORD")));
     }
 }

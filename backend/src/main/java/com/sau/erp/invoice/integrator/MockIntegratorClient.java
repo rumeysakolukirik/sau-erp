@@ -1,5 +1,8 @@
 package com.sau.erp.invoice.integrator;
 
+import com.sau.erp.common.integrator.ConditionalOnMockIntegrator;
+import com.sau.erp.common.integrator.IntegratorUnavailableException;
+import com.sau.erp.common.integrator.MockIntegratorFault;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -23,6 +26,7 @@ import java.util.UUID;
  * entegratöre çoktan ulaşmış belgeyi geri alamaz.
  */
 @Component
+@ConditionalOnMockIntegrator
 @EnableConfigurationProperties(MockIntegratorClient.Scenarios.class)
 public class MockIntegratorClient implements IntegratorClient {
 
@@ -42,16 +46,12 @@ public class MockIntegratorClient implements IntegratorClient {
 
     private final Scenarios scenarios;
     private final JdbcTemplate jdbc;
-    private volatile boolean offline;
+    private final MockIntegratorFault fault;
 
-    public MockIntegratorClient(Scenarios scenarios, JdbcTemplate jdbc) {
+    public MockIntegratorClient(Scenarios scenarios, JdbcTemplate jdbc, MockIntegratorFault fault) {
         this.scenarios = scenarios;
         this.jdbc = jdbc;
-    }
-
-    /** Entegratörün tamamen kapalı olduğu durumu dener. */
-    public void setOffline(boolean offline) {
-        this.offline = offline;
+        this.fault = fault;
     }
 
     @Override
@@ -61,7 +61,7 @@ public class MockIntegratorClient implements IntegratorClient {
 
     @Override
     public SendResult send(String documentKind, String receiverTaxId, String receiverAlias, UUID ettn, String ublXml) {
-        requireOnline();
+        fault.beforeRequest();
         if (scenarios.failTaxIds().contains(receiverTaxId)) {
             log.warn("MOCK entegratör: gönderim reddedildi ettn={} alıcı={}", ettn, receiverTaxId);
             return new SendResult(false, null, "1163", "Alıcı posta kutusu bulunamadı (mock hata)");
@@ -84,6 +84,7 @@ public class MockIntegratorClient implements IntegratorClient {
         if (lost || (firstRequest && scenarios.lostResponseTaxIds().contains(receiverTaxId))) {
             throw new IntegratorUnavailableException("Entegratör süresinde yanıt vermedi (mock)");
         }
+        fault.beforeResponse();
         UUID envelope = jdbc.queryForObject("select envelope_id from mock_integrator_document where ettn = ?",
                 UUID.class, ettn);
         log.info("MOCK entegratör: {} gönderildi ettn={} zarf={}", documentKind, ettn, envelope);
@@ -92,7 +93,7 @@ public class MockIntegratorClient implements IntegratorClient {
 
     @Override
     public DocumentStatus queryStatus(UUID ettn) {
-        requireOnline();
+        fault.beforeRequest();
         List<DocumentStatus> found = jdbc.query(
                 "select envelope_id, deliver_at from mock_integrator_document where ettn = ? and received",
                 (rs, n) -> new DocumentStatus(rs.getTimestamp("deliver_at").toInstant().isAfter(Instant.now())
@@ -102,14 +103,19 @@ public class MockIntegratorClient implements IntegratorClient {
 
     @Override
     public SendResult sendApplicationResponse(UUID invoiceEttn, boolean accepted, String reason) {
-        requireOnline();
+        fault.beforeRequest();
+        List<Boolean> earlier = jdbc.queryForList("select accepted from mock_integrator_response where ettn = ?",
+                Boolean.class, invoiceEttn);
+        if (!earlier.isEmpty() && earlier.get(0) != accepted) {
+            return new SendResult(false, null, "1180", "Bu faturaya daha önce farklı bir yanıt verilmiş (mock)");
+        }
+        if (earlier.isEmpty()) {
+            jdbc.update("insert into mock_integrator_response (ettn, accepted, reason) values (?, ?, ?) "
+                    + "on conflict (ettn) do update set deliveries = mock_integrator_response.deliveries + 1",
+                    invoiceEttn, accepted, reason);
+        }
+        fault.beforeResponse();
         log.info("MOCK entegratör: uygulama yanıtı {} ettn={} gerekçe={}", accepted ? "KABUL" : "RED", invoiceEttn, reason);
         return new SendResult(true, UUID.randomUUID(), "1000", "Uygulama yanıtı iletildi");
-    }
-
-    private void requireOnline() {
-        if (offline) {
-            throw new IntegratorUnavailableException("Entegratöre bağlanılamadı (mock)");
-        }
     }
 }

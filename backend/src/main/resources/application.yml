@@ -129,9 +129,18 @@ erp:
     connect-timeout: 5s
     read-timeout: 10s
   integrator:
-    check-delay-ms: 30000          # Yoldaki faturaların durumu bu aralıkla sorgulanır (ENT-01)
+    # mock: deneme entegratörü. Fatura gönderimi ve mükellef sorgusu birlikte değişir. Gerçek sağlayıcıda aşağıdaki
+    # dört ayar zorunludur; eksikse veya sağlayıcının kodu yoksa uygulama açılmaz (IntegratorSetup).
+    provider: ${INTEGRATOR_PROVIDER:mock}
+    base-url: ${INTEGRATOR_BASE_URL:}
+    username: ${INTEGRATOR_USERNAME:}
+    password: ${INTEGRATOR_PASSWORD:}
+    connect-timeout: ${INTEGRATOR_CONNECT_TIMEOUT:5s}
+    read-timeout: ${INTEGRATOR_READ_TIMEOUT:30s}
+    check-delay-ms: 30000          # Yoldaki faturalar (ENT-01) ve iletilemeyen yanıtlar (ENT-03) bu aralıkla denenir
     response-wait: 60s             # Yanıtı gelmeyen gönderim bu süreden önce sorgulanmaz (ENT-02)
     mock:
+      fault: ${INTEGRATOR_MOCK_FAULT:NONE}   # Demo: OFFLINE, LOST_RESPONSE veya WRONG_CREDENTIALS
       # Simülatörün senaryoları, alıcının VKN'sine göre (örnek cariler: demo-data/01-cari-kartlar.csv)
       fail-tax-ids: 1357924685             # Gönderim geri çevrilir; fatura HATA olur (FKS-07)
       slow-tax-ids: 5401000050             # M-005 Hendek Gıda: belge 5 dakika sonra ulaşır

@@ -508,6 +508,18 @@ Satır, oluşan kayıtla aynı transaction'da yazılır. Kayıt geri alınırsa 
 
 Alınan çekte tür, banka ve seri numarası birlikte tekildir. İade edilmiş ya da fişi iptal edilmiş çek (`RETURNED`) bu kuralın dışındadır; böylece yanlış girilen çek düzeltilip yeniden girilebilir.
 
+## Kabul/ret yanıtı kuyruğu (V18)
+
+| Tablo / sütun | Ne tutar |
+|---|---|
+| `inbox_response.inbox_document_id` | Yanıtın ait olduğu gelen fatura. Tekildir: bir faturaya tek yanıt verilir |
+| `ettn`, `accepted`, `reason` | Entegratöre gidecek bilgi |
+| `status` | `PENDING` gönderilecek veya yeniden denenecek, `SENT` iletildi, `FAILED` geri çevrildi |
+| `attempts`, `next_attempt_at` | Kaçıncı deneme ve sıradaki denemenin zamanı |
+| `response_code`, `response_message`, `sent_at` | Entegratörün cevabı ve iletildiği an |
+
+Satır, kararla aynı transaction'da yazılır. `mock_integrator_response` sahte entegratörün kendi defteridir; ERP kodu okumaz.
+
 ## Döviz kuru (S31)
 
 `exchange_rate` tablosu V1'den beri vardı, S31 ile kullanılmaya başlandı; yeni migration gerekmedi. `UNIQUE (currency_code, rate_date)` sayesinde aynı günün kuru bir kez durur: kayıt `ON CONFLICT DO NOTHING` ile yapılır, uygulamanın iki kopyası aynı anda çalışsa da ikinci satır oluşmaz. `rate_date`, TCMB'nin kuru açıkladığı gündür. Belgeler bu tabloya bağlı değildir; her belge kendi `exchange_rate` değerini saklar, böylece eski belgenin kuru sonradan değişmez.
