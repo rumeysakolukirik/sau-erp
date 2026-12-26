@@ -108,3 +108,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S24 — "Neden bu rakam?": cari bakiye, stok, maliyet ve kârdan kaynak hareketlere inme | ✅ |
 | S25 — Dövizli tahsilat ve ödemede kur farkı, muhasebe kararı (BR-27) | ✅ |
 | S26 — Satış rolü ürün kartında alış fiyatını görmez (MAL-03) | ✅ |
+| S27 — Kaydedilmemiş fatura için çıkış uyarısı, fatura formunda `useReducer` | ✅ |

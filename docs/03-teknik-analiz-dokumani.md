@@ -438,6 +438,17 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## Kaydedilmemiş fatura uyarısı (S27)
+
+Fatura formunda değişiklik varken menüye tıklanırsa, geri tuşuna basılırsa veya sekme kapatılırsa program önce sorar. Değişiklik geri alındıysa veya fatura kaydedildiyse sormaz.
+
+- **`useReducer`:** formun başlığı ve kalemleri birlikte değişir. Bütün değişiklikler `utils/invoiceForm.js` içindeki tek fonksiyondan geçer. Bu fonksiyon React'e bağlı olmadığı için tarayıcı açmadan test edilir.
+- **Değişiklik nasıl anlaşılır?** Formun açıldığı andaki hali saklanır ve şimdiki halle karşılaştırılır. "Bir tuşa basıldı" işareti kullanılmaz; eski değere dönülünce uyarı da kalkar.
+- **`useBlocker`:** React Router'ın sayfadan çıkışı durduran hook'u. Yalnızca veri yönlendiricisiyle çalıştığı için `BrowserRouter` yerine `createBrowserRouter` kullanılır; sayfa adresleri aynıdır.
+- **Sınır:** sekme kapanırken çıkan uyarının metnini tarayıcı belirler.
+
+Testler: `invoiceForm.test.js`, `e2e/gezinme.spec.mjs`.
+
 ## Alış fiyatının gizlenmesi (S26)
 
 Yalnızca SATIS rolü olan kullanıcıya ürün kartında alış fiyatı gönderilmez (MAL-03). Alan ekranda gizlenmekle kalmaz, sunucu yanıta hiç yazmaz; tarayıcının ağ sekmesinden de görülemez. DEPO rolü kartı düzenlediği için fiyatı görmeyi sürdürür, aksi halde kaydederken fiyat silinirdi.

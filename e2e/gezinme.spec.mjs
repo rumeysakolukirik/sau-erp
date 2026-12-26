@@ -81,3 +81,37 @@ test('koyu tema seçimi sayfa yenilenince korunur', async ({ page }) => {
   await page.getByRole('button', { name: 'Açık temaya geç' }).click();
   await expect(html).not.toHaveAttribute('data-theme', 'dark');
 });
+
+test('kaydedilmemiş faturadan çıkarken sorulur', async ({ page }) => {
+  const dialog = page.getByRole('dialog', { name: 'Kaydedilmemiş değişiklikler var' });
+  const leave = () => page.getByRole('link', { name: 'Cari Hesaplar' }).click();
+  await page.goto('/faturalar/yeni');
+  await page.getByRole('button', { name: '+ Kalem' }).waitFor();
+  const note = page.getByLabel('Not');
+
+  await note.fill('Acil');
+  await leave();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(note).toHaveValue('Acil');
+
+  await leave();
+  await dialog.getByRole('button', { name: 'Kaydetmeden çık' }).click();
+  await expect(page).toHaveURL(/\/cari$/);
+
+  await page.goBack();
+  await note.fill('Acil');
+  await note.fill('');
+  await leave();
+  await expect(page).toHaveURL(/\/cari$/);
+
+  // Kayıttan sonra ayrıntı sayfasına sorulmadan geçilir
+  await page.route('**/api/v1/invoices', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ json: { success: true, data: { id: 1 } } }) : route.continue()));
+  await page.goto('/faturalar/yeni');
+  await note.fill('Acil');
+  await page.getByRole('button', { name: 'Taslağı kaydet' }).click();
+  await expect(page).toHaveURL(/\/faturalar\/1$/);
+  await expect(dialog).toBeHidden();
+});
