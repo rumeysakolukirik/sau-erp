@@ -17,7 +17,7 @@ export default function PartyListPage() {
   if (query.q) params.q = query.q;
   if (query.role) params.role = query.role;
   if (query.active) params.active = query.active;
-  const result = useApi(() => api.get('/parties', params), [page, query.q, query.role, query.active]);
+  const result = useApi((signal) => api.get('/parties', params, { signal }), [page, query.q, query.role, query.active]);
 
   const submit = (e) => {
     e.preventDefault();

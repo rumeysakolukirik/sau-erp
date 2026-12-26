@@ -35,6 +35,6 @@ public record InvoiceDetailDto(
     }
 
     public record Submission(int attemptNo, String integrator, UUID envelopeId, String status, String responseCode,
-                             String responseMessage, Instant sentAt, Instant respondedAt) {
+                             String responseMessage, Instant sentAt, Instant respondedAt, Instant checkedAt) {
     }
 }

@@ -16,7 +16,7 @@ export default function ProductListPage() {
   if (query.q) params.q = query.q;
   if (query.type) params.type = query.type;
   if (query.active) params.active = query.active;
-  const result = useApi(() => api.get('/products', params), [page, query.q, query.type, query.active]);
+  const result = useApi((signal) => api.get('/products', params, { signal }), [page, query.q, query.type, query.active]);
 
   return (
     <>

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
+import Skeleton from '../../components/Skeleton.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { taxIdError } from '../../utils/taxId.js';
+import { toast } from '../../utils/toast.js';
 
 const EMPTY = {
   code: '',
@@ -106,6 +108,7 @@ export default function PartyFormPage() {
     setSaving(true);
     try {
       const saved = editing ? await api.put(`/parties/${id}`, body) : await api.post('/parties', body);
+      toast('Cari kaydedildi');
       navigate(`/cari/${saved.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -115,7 +118,7 @@ export default function PartyFormPage() {
     }
   };
 
-  if (loading) return <p className="muted">Yükleniyor…</p>;
+  if (loading) return <Skeleton title />;
 
   return (
     <form onSubmit={submit}>

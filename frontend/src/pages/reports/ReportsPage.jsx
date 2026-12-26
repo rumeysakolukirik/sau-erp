@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
@@ -62,7 +63,7 @@ function AmountTable({ rows, groupBy }) {
 
 function AmountReport({ path, range, onError }) {
   const [groupBy, setGroupBy] = useState('party');
-  const rows = useApi(() => api.get(path, { ...range, groupBy }), [path, range.from, range.to, groupBy]);
+  const rows = useApi((signal) => api.get(path, { ...range, groupBy }, { signal }), [path, range.from, range.to, groupBy]);
   return (
     <section className="card">
       <div className="page-head">
@@ -83,7 +84,7 @@ function AmountReport({ path, range, onError }) {
 }
 
 function VatReport({ range, onError }) {
-  const vat = useApi(() => api.get('/reports/vat', range), [range.from, range.to]);
+  const vat = useApi((signal) => api.get('/reports/vat', range, { signal }), [range.from, range.to]);
   const v = vat.data;
   return (
     <section className="card">
@@ -136,7 +137,7 @@ const MARGIN_LINKS = { invoice: '/faturalar/', product: '/stok/urunler/', party:
 /** Kâr marjı (MAL-02). En düşük kâr üstte: önce sorunlu satışlar görünsün. */
 function MarginReport({ range }) {
   const [groupBy, setGroupBy] = useState('product');
-  const rows = useApi(() => api.get('/reports/margins', { ...range, groupBy }), [range.from, range.to, groupBy]);
+  const rows = useApi((signal) => api.get('/reports/margins', { ...range, groupBy }, { signal }), [range.from, range.to, groupBy]);
   const total = (k) => rows.data.reduce((s, r) => s + Number(r[k]), 0);
   return (
     <section className="card">
@@ -168,7 +169,7 @@ function MarginReport({ range }) {
                   <td>{r.id ? <Link to={MARGIN_LINKS[groupBy] + r.id}>{r.key}</Link> : r.key} · {r.label}</td>
                   <td className="num">{formatMoney(r.netAmount)}</td>
                   <td className="num">{formatMoney(r.costAmount)}</td>
-                  <td className={`num ${Number(r.profit) < 0 ? 'debt' : ''}`}><b>{formatMoney(r.profit)}</b></td>
+                  <td className={`num ${Number(r.profit) < 0 ? 'debt' : ''}`}><b>{formatMoney(r.profit)}</b>{r.id && <> <WhyLink to={`/iz/kar/${groupBy}/${r.id}?from=${range.from}&to=${range.to}`} what={r.key} /></>}</td>
                   <td className="num">{r.marginPercent === undefined ? '—' : `%${Number(r.marginPercent).toLocaleString('tr-TR')}`}</td>
                   <td className="num">{Number(r.unknownCostNet) ? formatMoney(r.unknownCostNet) : ''}</td>
                 </tr>
@@ -194,7 +195,7 @@ function MarginReport({ range }) {
 }
 
 function EInvoiceReport({ range }) {
-  const r = useApi(() => api.get('/reports/einvoice-status', range), [range.from, range.to]);
+  const r = useApi((signal) => api.get('/reports/einvoice-status', range, { signal }), [range.from, range.to]);
   return (
     <DataState {...r}>
       {r.data && (

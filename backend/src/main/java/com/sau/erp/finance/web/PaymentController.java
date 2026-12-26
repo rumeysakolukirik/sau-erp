@@ -1,6 +1,7 @@
 package com.sau.erp.finance.web;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -22,9 +24,11 @@ import com.sau.erp.finance.domain.Payment;
 import com.sau.erp.finance.domain.PaymentDirection;
 import com.sau.erp.finance.dto.AgingRowDto;
 import com.sau.erp.finance.dto.AllocateRequest;
+import com.sau.erp.finance.dto.ExchangeDecisionRequest;
 import com.sau.erp.finance.dto.OpenInvoiceDto;
 import com.sau.erp.finance.dto.PaymentDto;
 import com.sau.erp.finance.dto.PaymentRequest;
+import com.sau.erp.finance.service.PaymentAllocationService;
 import com.sau.erp.finance.service.PaymentService;
 
 import java.time.LocalDate;
@@ -36,9 +40,11 @@ import java.util.List;
 public class PaymentController {
 
     private final PaymentService service;
+    private final PaymentAllocationService allocations;
 
-    public PaymentController(PaymentService service) {
+    public PaymentController(PaymentService service, PaymentAllocationService allocations) {
         this.service = service;
+        this.allocations = allocations;
     }
 
     @GetMapping("/payments")
@@ -61,9 +67,11 @@ public class PaymentController {
     @PostMapping("/payments")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(FinanceRoles.WRITE)
-    @Operation(summary = "Tahsilat / ödeme fişi (isteğe bağlı kapama ile)")
-    public ApiResponse<PaymentDto> create(@Valid @RequestBody PaymentRequest request) {
-        return ApiResponse.ok(service.create(request));
+    @Operation(summary = "Tahsilat / ödeme fişi (isteğe bağlı kapama ile)",
+            description = "Idempotency-Key aynıysa yeni fiş oluşmaz, ilk fiş döner; istek farklıysa 409")
+    public ApiResponse<PaymentDto> create(@RequestHeader(name = IdempotencyService.HEADER, required = false) String idempotencyKey,
+                                          @Valid @RequestBody PaymentRequest request) {
+        return ApiResponse.ok(service.create(idempotencyKey, request));
     }
 
     @PostMapping("/payments/{id}/allocations")
@@ -78,6 +86,14 @@ public class PaymentController {
     @Operation(summary = "Kapamayı kaldır")
     public ApiResponse<PaymentDto> removeAllocation(@PathVariable Long id, @PathVariable Long allocationId) {
         return ApiResponse.ok(service.removeAllocation(id, allocationId));
+    }
+
+    @PostMapping("/payments/{id}/exchange-differences/{differenceId}/decision")
+    @PreAuthorize(FinanceRoles.WRITE)
+    @Operation(summary = "Kur farkı faturası gerekip gerekmediğine karar ver (BR-27)")
+    public ApiResponse<PaymentDto> decideExchangeDifference(@PathVariable Long id, @PathVariable Long differenceId,
+                                                            @Valid @RequestBody ExchangeDecisionRequest request) {
+        return ApiResponse.ok(service.decideExchangeDifference(id, differenceId, request));
     }
 
     @PutMapping("/payments/{id}/advance")
@@ -99,7 +115,7 @@ public class PaymentController {
     @Operation(summary = "Carinin kapanmamış faturaları (FIN-05)")
     public ApiResponse<List<OpenInvoiceDto>> openInvoices(@PathVariable Long partyId,
                                                           @RequestParam(defaultValue = "COLLECTION") PaymentDirection direction) {
-        return ApiResponse.ok(service.openInvoices(partyId, direction));
+        return ApiResponse.ok(allocations.openInvoices(partyId, direction));
     }
 
     @GetMapping("/finance/aging")

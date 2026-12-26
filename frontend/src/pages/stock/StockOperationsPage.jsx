@@ -9,7 +9,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { fieldErrors, formatQty } from '../../utils/format.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const goodsOnly = (q) => searchProducts(q, { type: 'GOODS' }).then((items) => items.filter((p) => p.trackStock));
+const goodsOnly = (q, signal) => searchProducts(q, { type: 'GOODS' }, signal).then((items) => items.filter((p) => p.trackStock));
 
 function ManualMovement({ warehouses }) {
   const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: today(), quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
