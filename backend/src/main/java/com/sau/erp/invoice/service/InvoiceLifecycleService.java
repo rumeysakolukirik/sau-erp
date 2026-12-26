@@ -4,7 +4,6 @@ import com.sau.erp.audit.AuditService;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.ValidationFailedException;
-import com.sau.erp.common.logging.RequestContext;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
@@ -20,7 +19,6 @@ import com.sau.erp.invoice.domain.InvoiceStatusHistory;
 import com.sau.erp.invoice.domain.InvoiceType;
 import com.sau.erp.invoice.dto.InvoiceDetailDto;
 import com.sau.erp.invoice.dto.ReceiverResponseRequest;
-import com.sau.erp.invoice.integrator.IntegratorClient;
 import com.sau.erp.invoice.repository.CompanyRepository;
 import com.sau.erp.invoice.repository.EInvoiceSubmissionRepository;
 import com.sau.erp.invoice.repository.InvoiceLineRepository;
@@ -61,8 +59,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Fatura yaşam döngüsü: onay (FKS-03/04/08), entegratöre gönderim ve yeniden gönderim (FKS-05/07),
- * durum takibi (FKS-06), ticari fatura kabul/ret (FKS-10) ve iptal.
+ * Fatura yaşam döngüsü: onay (FKS-03/04/08), ticari fatura kabul/ret (FKS-10) ve iptal.
+ * Entegratöre gönderim ve durum takibi: {@link InvoiceDeliveryService}.
  */
 @Service
 @Transactional
@@ -87,7 +85,6 @@ public class InvoiceLifecycleService {
     private final WarehouseService warehouseService;
     private final StockService stockService;
     private final DespatchService despatchService;
-    private final IntegratorClient integrator;
     private final ParameterService parameters;
     private final CurrentUserService currentUser;
     private final AuditService audit;
@@ -101,7 +98,7 @@ public class InvoiceLifecycleService {
                                    CompanyRepository companyRepository, UnitOfMeasureRepository unitRepository,
                                    PartyService partyService, ProductService productService,
                                    WarehouseService warehouseService, StockService stockService,
-                                   DespatchService despatchService, IntegratorClient integrator,
+                                   DespatchService despatchService,
                                    ParameterService parameters, CurrentUserService currentUser, AuditService audit,
                                    org.springframework.jdbc.core.JdbcTemplate jdbc,
             com.sau.erp.common.metrics.BusinessMetrics metrics) {
@@ -118,7 +115,6 @@ public class InvoiceLifecycleService {
         this.warehouseService = warehouseService;
         this.stockService = stockService;
         this.despatchService = despatchService;
-        this.integrator = integrator;
         this.parameters = parameters;
         this.currentUser = currentUser;
         this.audit = audit;
@@ -248,56 +244,7 @@ public class InvoiceLifecycleService {
         return invoiceService.toDetail(inv);
     }
 
-    // ------------------------------------------------------------------ gönderim ve durum
-
-    public InvoiceDetailDto send(Long id) {
-        Invoice inv = invoiceService.find(id);
-        if (inv.getStatus() != InvoiceStatus.APPROVED && inv.getStatus() != InvoiceStatus.ERROR) {
-            throw new BusinessException("Yalnızca onaylanmış veya hata almış fatura gönderilebilir (durum: "
-                    + inv.getStatus() + ")");
-        }
-        Party party = partyService.findByIds(List.of(inv.getPartyId())).get(inv.getPartyId());
-        String xml = ubl(inv);
-        int attempt = (int) submissionRepository.countByInvoiceId(id) + 1;
-        EInvoiceSubmission submission = new EInvoiceSubmission(id, attempt, integrator.name(), xml, traceId());
-        IntegratorClient.SendResult result = integrator.send(inv.getDocumentKind().name(), party.getTaxId(),
-                party.getEInvoiceAlias(), inv.getEttn(), xml);
-        submission.complete(result.success(), result.envelopeId(), result.code(), result.message());
-        submissionRepository.save(submission);
-        metrics.invoiceSent(result.success());
-
-        Long userId = currentUser.currentUserId();
-        InvoiceStatus from = inv.getStatus();
-        InvoiceStatus to = result.success() ? InvoiceStatus.SENT : InvoiceStatus.ERROR;
-        inv.changeStatus(to, userId);
-        history(inv, from, to, "Deneme " + attempt + ": " + result.code() + " " + result.message(), userId);
-        if (result.success()) {
-            log.info("Fatura gönderildi: {} deneme={} zarf={}", inv.getInvoiceNo(), attempt, result.envelopeId());
-        } else {
-            log.warn("Fatura gönderimi başarısız: {} deneme={} {} {}", inv.getInvoiceNo(), attempt, result.code(),
-                    result.message());
-        }
-        return invoiceService.toDetail(inv);
-    }
-
-    /** Entegratörden teslim durumunu sorgular: SENT → DELIVERED. */
-    public InvoiceDetailDto refreshStatus(Long id) {
-        Invoice inv = invoiceService.find(id);
-        if (inv.getStatus() != InvoiceStatus.SENT) {
-            return invoiceService.toDetail(inv);
-        }
-        var last = submissionRepository.findByInvoiceIdOrderByAttemptNoAsc(id).stream()
-                .filter(s -> s.getStatus() == EInvoiceSubmission.Status.SUCCESS).reduce((a, b) -> b);
-        if (last.isPresent() && integrator.isDelivered(last.get().getEnvelopeId())) {
-            Long userId = currentUser.currentUserId();
-            inv.changeStatus(InvoiceStatus.DELIVERED, userId);
-            history(inv, InvoiceStatus.SENT, InvoiceStatus.DELIVERED,
-                    inv.getProfile() == InvoiceProfile.TICARIFATURA ? "Alıcıya ulaştı; kabul/ret yanıtı bekleniyor ("
-                            + parameters.getInt(ParameterService.COMMERCIAL_RESPONSE_DAYS, 8) + " gün)"
-                            : "Alıcıya ulaştı", userId);
-        }
-        return invoiceService.toDetail(inv);
-    }
+    // ------------------------------------------------------------------ alıcı yanıtı ve iptal
 
     /** Ticari faturaya alıcı yanıtı (FKS-10). Ret: stok ve cari hareketleri ters kayıtla geri alınır. */
     public InvoiceDetailDto receiverResponse(Long id, ReceiverResponseRequest req) {
@@ -327,7 +274,11 @@ public class InvoiceLifecycleService {
      * e-Fatura yalnızca alıcıya gönderilmeden (onaylı veya hata) iptal edilebilir; gönderilmişse iade düzenlenir.
      */
     public InvoiceDetailDto cancel(Long id, String reason) {
-        Invoice inv = invoiceService.find(id);
+        Invoice inv = invoiceService.findForUpdate(id);
+        if (submissionRepository.existsByInvoiceIdAndStatus(id, EInvoiceSubmission.Status.PENDING)) {
+            throw new BusinessException("Gönderimin sonucu henüz belli değil; fatura alıcıya ulaşmış olabilir. "
+                    + "Sonuç belli olunca iptal edin veya iade faturası düzenleyin (ENT-02)");
+        }
         InvoiceStatus from = inv.getStatus();
         Long userId = currentUser.currentUserId();
         switch (from) {
@@ -540,9 +491,5 @@ public class InvoiceLifecycleService {
                 company.getAddress(), company.getDistrict(), company.getCity(), company.getEmail());
         return UblInvoiceBuilder.build(inv, supplier, customer, info,
                 original == null ? null : original.getInvoiceNo(), original == null ? null : original.getIssueDate());
-    }
-
-    private static String traceId() {
-        return RequestContext.traceOrRequestId();
     }
 }

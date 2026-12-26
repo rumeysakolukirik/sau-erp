@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 /**
  * Ağırlıklı ortalama maliyet (MAL-01). Stok hareketleri tarih sırasıyla baştan oynatılır; bu yüzden geç gelen
@@ -45,15 +46,26 @@ public final class CostLedger {
     private final Map<Long, BigDecimal> costByInvoiceLine = new HashMap<>();
     private final Map<Long, BigDecimal> costByDespatchLine = new HashMap<>();
 
-    /** @param movements tarih, sonra kayıt sırasıyla */
-    public CostLedger(List<Movement> movements) {
-        movements.forEach(this::apply);
+    /** Bir hareketten sonraki durum. unitCost: girişin kullanılan maliyeti, bilinmiyorsa null; çıkışta o günkü ortalama. */
+    public record Step(BigDecimal unitCost, BigDecimal quantity, BigDecimal average) {
     }
 
-    private void apply(Movement m) {
+    /** @param movements tarih, sonra kayıt sırasıyla */
+    public CostLedger(List<Movement> movements) {
+        this(movements, step -> { });
+    }
+
+    /** @param onStep her hareketten sonra, aynı sırayla çağrılır */
+    public CostLedger(List<Movement> movements, Consumer<Step> onStep) {
+        movements.forEach(m -> onStep.accept(apply(m)));
+    }
+
+    private Step apply(Movement m) {
+        BigDecimal used;
         State s = products.computeIfAbsent(m.productId(), k -> new State());
         if (m.quantity().signum() > 0) {
             BigDecimal cost = m.returnOf() != null ? saleCost(m.returnOf()) : m.inCost();
+            used = cost;
             if (cost != null) {
                 boolean noStock = s.average == null || s.quantity.signum() <= 0;
                 s.average = noStock ? cost.setScale(SCALE, RoundingMode.HALF_UP)
@@ -63,15 +75,17 @@ public final class CostLedger {
                     s.purchases.put(m.date(), cost);
                 }
             }
-        } else if (s.average != null) {
-            if (m.invoiceLineId() != null) {
+        } else {
+            used = s.average;
+            if (s.average != null && m.invoiceLineId() != null) {
                 costByInvoiceLine.put(m.invoiceLineId(), s.average);
             }
-            if (m.despatchLineId() != null) {
+            if (s.average != null && m.despatchLineId() != null) {
                 costByDespatchLine.put(m.despatchLineId(), s.average);
             }
         }
         s.quantity = s.quantity.add(m.quantity());
+        return new Step(used, s.quantity, s.average);
     }
 
     /** Bugünkü ortalama maliyet; hiç maliyetli giriş yoksa null. */

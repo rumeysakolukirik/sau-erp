@@ -12,6 +12,7 @@ import com.sau.erp.definition.domain.VatRate;
 import com.sau.erp.definition.repository.CurrencyRepository;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
 import com.sau.erp.definition.repository.VatRateRepository;
+import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.domain.ProductType;
 import com.sau.erp.stock.dto.ProductDetailDto;
@@ -74,7 +75,15 @@ public class ProductService {
 
     public ProductDetailDto get(Long id) {
         Product p = find(id);
-        return ProductDetailDto.from(p, scope.filter(movementRepository.balancesByProduct(id), StockBalanceDto::warehouseId));
+        ProductDetailDto dto = ProductDetailDto.from(p,
+                scope.filter(movementRepository.balancesByProduct(id), StockBalanceDto::warehouseId));
+        return canSeePurchasePrice() ? dto : dto.withoutPurchasePrice();
+    }
+
+    /** Satış dışında bir rolü daha olan kullanıcı alış fiyatını görür; kartı düzenleyen DEPO rolüne de gerekir. */
+    private boolean canSeePurchasePrice() {
+        return currentUser.hasRole(Roles.MUHASEBE) || currentUser.hasRole(Roles.YONETICI)
+                || currentUser.hasRole(Roles.DEPO) || currentUser.hasRole(Roles.BOLGE_MUDURU);
     }
 
     public Product find(Long id) {

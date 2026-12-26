@@ -94,7 +94,7 @@ export default function EmailsPage() {
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState(null);
-  const list = useApi(() => api.get('/emails', { page, size: 20, ...(status && { status }) }), [status, page, reload]);
+  const list = useApi((signal) => api.get('/emails', { page, size: 20, ...(status && { status }) }, { signal }), [status, page, reload]);
 
   const prepare = async () => {
     try {

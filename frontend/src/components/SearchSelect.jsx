@@ -3,7 +3,7 @@ import { firstActive, moveActive } from '../utils/keyboard.js';
 
 /**
  * Sunucuda arama yapan seçim kutusu (cari, ürün vb.).
- * search(q) → Promise<item[]>, label(item) → metin. value: seçili öğe (veya null).
+ * search(q, signal) → Promise<item[]>, label(item) → metin. value: seçili öğe (veya null).
  *
  * Klavye: ok tuşları listede gezer, Enter seçer, Esc listeyi kapatır. Barkod okuyucu metni yazıp hemen Enter
  * gönderir; sonuç o an gelmemişse beklenir ve tek sonuç varsa kendiliğinden seçilir.
@@ -41,17 +41,17 @@ const SearchSelect = forwardRef(function SearchSelect(
 
   useEffect(() => {
     if (!open) return undefined;
-    let stale = false;
+    const controller = new AbortController();
     const load = (found) => {
-      if (stale) return;
+      if (controller.signal.aborted) return;
       setResult({ text, items: found });
       setActive(firstActive(text, found.length));
       if (pickWhenLoaded.current && found.length === 1) choose(found[0]);
       pickWhenLoaded.current = false;
     };
-    const timer = setTimeout(() => search(text).then(load).catch(() => load([])), 250);
+    const timer = setTimeout(() => search(text, controller.signal).then(load).catch(() => load([])), 250);
     return () => {
-      stale = true;
+      controller.abort();
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

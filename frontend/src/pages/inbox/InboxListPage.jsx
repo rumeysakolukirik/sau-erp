@@ -24,7 +24,7 @@ export default function InboxListPage() {
   const params = { page, size: 20, openOnly: filters.openOnly };
   if (filters.status) params.status = filters.status;
   if (filters.source) params.source = filters.source;
-  const result = useApi(() => api.get('/inbox', params), [page, filters.openOnly, filters.status, filters.source]);
+  const result = useApi((signal) => api.get('/inbox', params, { signal }), [page, filters.openOnly, filters.status, filters.source]);
   const set = (k) => (e) => {
     setPage(0);
     setFilters({ ...filters, [k]: e.target.value });

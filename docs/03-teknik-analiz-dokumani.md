@@ -199,6 +199,11 @@ frontend/src
 
 - **Routing:** React Router 6; modül başına üst rota (`/cari`, `/stok`, `/fatura`…).
 - **State:** Oturum ve kullanıcı bilgisi Context API'de; sayfa verisi bileşen içinde (`useApi`). Redux gerekmez.
+- **Sayfa paketleri (S22):** Her sayfa `React.lazy` ile ayrı pakettir, açılınca indirilir; beklerken `Suspense` iskelet görünümü gösterir. Paket adları içerik özetli olduğu için nginx bunları bir yıl önbellekte tutar ve sıkıştırır, `index.html` her açılışta denetlenir.
+- **Sayfa hatası (S22):** `ErrorBoundary` yalnızca sayfa alanını sarar, menü çalışmaya devam eder. Hata `POST /client-errors` ile loglanır; ekrandaki iz numarası OpenSearch'teki `trace.id` ile aynıdır. Eski sürümün paketi bulunamazsa kullanıcıya sayfayı yenilemesi söylenir.
+- **İstek iptali (S22):** `useApi` ve `SearchSelect`, koşul değişince veya sayfadan çıkılınca eski isteği `AbortController` ile keser. Tarayıcı yanıtı beklemez; sunucuda başlamış sorgu ise kendi süresinde biter.
+- **Portal (S22):** Ctrl+K araması ve kısa bildirimler `createPortal` ile `body`ye çizilir, kart taşması onları kesemez. Bildirim yalnızca biten işi söyler; hatalar formun yanında kalıcı durur.
+- **Tema (S22):** Renkler `styles.css` başındaki değişkenlerden gelir; koyu tema aynı değişkenleri değiştirir. Tercih `localStorage`da durur, `public/theme.js` ilk çizimden önce uygular.
 - **API:** Yalnızca `api/client.js` üzerinden. Geliştirmede Vite proxy, container'da nginx `/api` → `backend:8080` yönlendirmesi yapar; tarayıcı tek origin gördüğü için CORS gerekmez.
 - **Mobil (S10):** `mobile/` — Expo SDK 58 + React Navigation 7. Aynı REST uç noktaları ve yanıt sözleşmesi; Keycloak `erp-mobile` istemcisiyle PKCE (sistem tarayıcısı, 2FA dahil), refresh token güvenli depoda. Ekranlar: ana sayfa (bekleyen işler), cari + tahsilat, ürün/stok + barkod okutma (kamera), satış faturaları, gelen fatura kabul/ret/yönetici onayı. Rol kuralları web ile aynı. Telefonla denemek için Keycloak'ın genel adresi `KEYCLOAK_PUBLIC_URL` ile ayarlanır (token `iss` değeri hem web hem mobilde aynı olmalı). Ayrıntı: `mobile/README.md`.
 
@@ -395,6 +400,7 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d -
 | Web katmanı | `@WebMvcTest`, MockMvc | Yanıt formatı, hata eşlemesi, doğrulama | `DefinitionControllerTest` |
 | Entegrasyon | `@SpringBootTest`, Testcontainers (PostgreSQL 16) | Flyway migration + Hibernate doğrulama + uçtan uca API. Tüm sınıflar tek container ve tek Spring context'i paylaşır (`IntegrationTestBase`) | `PartyIntegrationTest` |
 | Frontend | Vitest | API istemcisi, yardımcı fonksiyonlar | `client.test.js` |
+| Uçtan uca | Playwright | Ekran turu; sayfa hatası, Ctrl+K, istek iptali ve tema denetimi | `e2e/gezinme.spec.mjs` |
 | Performans (S11) | k6 veya JMeter | Liste/detay < 2 sn hedefi | — |
 
 Kural: her yeni iş kuralı (BR-xx) en az bir unit testle, her yeni modül en az bir entegrasyon testiyle gelir.
@@ -431,6 +437,115 @@ docker compose up -d postgres
 cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
+
+## Tahsilat koruması (S28)
+
+**Sorun:** Kaydet düğmesine çift tıklamak iki tahsilat fişi yazıyordu. Aynı fişe aynı anda gelen iki kapama isteği de fişin tutarından fazlasını kapatabiliyordu; 5 TL'lik fiş 10 TL fatura kapattı.
+
+**Çift kayıt:** Web ve mobil form açılınca bir UUID üretir ve `Idempotency-Key` başlığında gönderir. `IdempotencyService` anahtarı fişle aynı transaction'da `idempotency_key` tablosuna yazar.
+
+| Durum | Sonuç |
+|---|---|
+| Aynı anahtar, aynı istek | Yeni fiş yok, ilk fiş döner |
+| Aynı anahtar, aynı anda iki istek | İkincisi tekil anahtarda bekler, sonra ilk fişi döner |
+| Aynı anahtar, farklı bilgi veya kullanıcı | `409 CONFLICT` |
+| İlk istek hata aldı | Anahtar geri alınır, aynı anahtarla yeniden denenebilir |
+
+Anahtar her tıklamada değil form başına üretilir. Bağlantı koptuğunda ilk istek sunucuya ulaşmış olabilir; yeni anahtar ikinci bir fiş açardı.
+
+**Kapama:** `PaymentAllocationService` önce fişi, sonra faturaları id sırasıyla kilitler ve kalan tutarları kilitlerden sonra okur. Sıra her yerde aynı olduğu için iki işlem birbirini kilitleyemez. Kapama kaldırma ve fiş iptali de aynı fiş kilidini alır.
+
+**Yeni bir uca eklemek:** Servis metodunda `idempotency.execute(anahtar, işlem, istek, kaydet, kimlik, oku)` çağrılır. Virman, elle cari hareket ve stok girişi henüz korunmuyor.
+
+## Kaydedilmemiş fatura uyarısı (S27)
+
+Fatura formunda değişiklik varken menüye tıklanırsa, geri tuşuna basılırsa veya sekme kapatılırsa program önce sorar. Değişiklik geri alındıysa veya fatura kaydedildiyse sormaz.
+
+- **`useReducer`:** formun başlığı ve kalemleri birlikte değişir. Bütün değişiklikler `utils/invoiceForm.js` içindeki tek fonksiyondan geçer. Bu fonksiyon React'e bağlı olmadığı için tarayıcı açmadan test edilir.
+- **Değişiklik nasıl anlaşılır?** Formun açıldığı andaki hali saklanır ve şimdiki halle karşılaştırılır. "Bir tuşa basıldı" işareti kullanılmaz; eski değere dönülünce uyarı da kalkar.
+- **`useBlocker`:** React Router'ın sayfadan çıkışı durduran hook'u. Yalnızca veri yönlendiricisiyle çalıştığı için `BrowserRouter` yerine `createBrowserRouter` kullanılır; sayfa adresleri aynıdır.
+- **Sınır:** sekme kapanırken çıkan uyarının metnini tarayıcı belirler.
+
+Testler: `invoiceForm.test.js`, `e2e/gezinme.spec.mjs`.
+
+## Alış fiyatının gizlenmesi (S26)
+
+Yalnızca SATIS rolü olan kullanıcıya ürün kartında alış fiyatı gönderilmez (MAL-03). Alan ekranda gizlenmekle kalmaz, sunucu yanıta hiç yazmaz; tarayıcının ağ sekmesinden de görülemez. DEPO rolü kartı düzenlediği için fiyatı görmeyi sürdürür, aksi halde kaydederken fiyat silinirdi.
+
+Test: `StockIntegrationTest`.
+
+## Kur farkı (S25)
+
+**Sorun:** 100 USD'lik fatura 30 kurdan kesilip 35 kurdan tahsil edilirse döviz borcu kapanır, ama TL cari 500 TL açık kalır. BR-27 bu farkın hesaplanıp ayrı satırda gösterilmesini ister.
+
+**Akış:** fatura kapanırken `ExchangeDifferenceService` farkı hesaplar, cariye ayrı bir `EXCHANGE_DIFFERENCE` hareketi yazar ve `exchange_difference` tablosunda iki kuru saklar. Muhasebenin Bugün Masası'na "Kur farkı için karar bekliyor" işi düşer.
+
+| Karar | Sonuç |
+|---|---|
+| Fatura gerekmiyor | Hareket kalır, gerekçe zorunludur |
+| Fatura gerekiyor | Hareket ters kayıtla geri alınır. Aynı farkı kur farkı faturası yazacağı için iki kez sayılmaz. Faturayı muhasebe ayrıca girer |
+
+**Yön:** tahsilatta kur yükselirse, ödemede kur düşerse fark lehimizedir ve cariye borç yazılır. Tersinde alacak yazılır.
+
+**Yuvarlama:** fark birikimli tutardan hesaplanır. Fatura kaç parçada kapanırsa kapansın farkların toplamı kuruşu kuruşuna aynıdır.
+
+**Geri alma:** kapama kaldırılınca veya fiş iptal edilince fark da ters kayıtla geri alınır. Daha önce ters çevrilmiş hareket ikinci kez çevrilmez.
+
+**Sınır:** V15'ten önce yapılmış dövizli kapamalar için geriye dönük fark yazılmaz. Program verginin nasıl uygulanacağına karar vermez.
+
+Testler: `ExchangeDifferenceTest`, `ExchangeDifferenceIntegrationTest`.
+
+## "Neden bu rakam?" izi (S24)
+
+Cari bakiye, stok miktarı, ortalama maliyet ve kâr rakamının yanındaki **Neden?** bağlantısı, rakamı oluşturan hareketleri açar (IZ-01). Her satırda belge, onaylayan, kaydeden ve zaman görünür (IZ-02).
+
+**Rakam nasıl doğrulanır?** `TraceService` hareketleri tek tek toplar, sonra ekranın kendi servisinden gelen rakamla karşılaştırır. Fark varsa ekran bunu gizlemez, uyarı gösterir. Ortalama maliyet ise hareketler baştan oynatılarak yeniden hesaplanır (`CostLedger`).
+
+**Kuruş farkı:** kâr raporu artık satış ve maliyeti satır satır kuruşa yuvarlayıp toplar. Eskiden önce toplayıp sonra yuvarlıyordu; o zaman satırların toplamı rapordan bir iki kuruş sapabilirdi.
+
+**Çok hareket varsa:** en yeni 500 hareket listelenir, eskiler veritabanında toplanıp tek satırda gösterilir. Liste sanallaştırılmıştır.
+
+**Yetki:** iz, rakamın göründüğü ekranla aynı rollere açıktır. Kullanıcının açamayacağı belgenin numarası ve onaylayanı sunucudan hiç gönderilmez. Şube çalışanı yalnızca kendi deposunun hareketlerini görür.
+
+**Fikrin kaynağı:** ERPNext'in *General Ledger* ve *Stock Ledger Invariant Check* raporları incelendi (yürüyen bakiye, belge bağlantısı, "kayıtlı ve beklenen" karşılaştırması). Kod alınmadı. Bizim eklediklerimiz: rakamın yanından tek tıkla erişim, onaylayan bilgisi, belge yetkisi ve kâr izi.
+
+Testler: `TraceIntegrationTest`.
+
+## Entegratöre gönderim ve durum izleme (S23)
+
+Uygulama entegratörü yalnızca `IntegratorClient` arayüzüyle tanır (adaptör yapısı). Gerçek bir entegratöre geçmek için bu arayüzün yeni bir uygulaması yazılır; fatura kodu değişmez. Projede `MockIntegratorClient` çalışır.
+
+**Gönderim neden üç adım?** Entegratör ayrı bir sistemdir; veritabanındaki işlemi geri almak, ona ulaşmış faturayı geri almaz. Bu yüzden `InvoiceDeliveryService`:
+
+1. "Gönderiyorum" kaydını (`einvoice_submission`, `PENDING`) yazar ve kalıcı yapar.
+2. Entegratörü veritabanı işleminin dışında çağırır. Yavaş yanıt, veritabanı bağlantısını ve kilidini tutmaz.
+3. Sonucu yazar: başarılıysa fatura `SENT`, geri çevrildiyse `ERROR`.
+
+**Yanıt gelmezse (ENT-02):** belgenin ulaşıp ulaşmadığı bilinmez, kayıt `PENDING` kalır. Körlemesine yeniden göndermek alıcıya iki fatura gitmesine yol açabilir. Bu yüzden önce ETTN ile sorulur:
+
+| Entegratörün cevabı | Yapılan |
+|---|---|
+| Belge bende | Gönderim başarılı yazılır, yeniden gönderilmez |
+| Belge bende yok | Deneme `YANIT_YOK` ile kapanır, belge yeniden gönderilir. Üst üste 3 kayıpta fatura `ERROR` olur |
+| Yine yanıt yok | Hiçbir şey değişmez, sonraki turda yeniden sorulur |
+
+Sonuç belirsizken yeniden gönderim ve iptal kapalıdır. Program 2. adımda kapansa da kayıt durduğu için açılınca aynı yoldan tamamlanır.
+
+**Durumun kendiliğinden ilerlemesi (ENT-01):** `InvoiceDeliveryScheduler` 30 saniyede bir yoldaki faturaları sorgular; ulaşanlar `DELIVERED` olur. Açık fatura sayfası 10 saniyede bir bakar ve değişince yenilenir. 15 dakikadır yanıtı gelmeyen ve `invoice.deliveryWarnHours` (varsayılan 24) saattir ulaşmayan fatura Bugün Masası'na düşer.
+
+**Aynı anda iki işlem:** fatura satırı `SELECT ... FOR UPDATE` ile kilitlenir. Ayrıca kısmi benzersiz indeks (`ux_submission_pending`), bir faturanın sonucu belirsiz ikinci gönderimini veritabanında da engeller.
+
+**Simülatörün senaryoları** (`erp.integrator.mock`, alıcının VKN'sine göre; belgeler `mock_integrator_document` tablosunda):
+
+| Alıcı (örnek veri) | Ne olur? |
+|---|---|
+| VKN 1357924685 | Gönderim geri çevrilir |
+| M-005 Hendek Gıda | Alıcıya 5 dakika sonra ulaşır |
+| M-003 Sapanca Otelcilik | Belge ulaşır ama yanıtı kaybolur; yaklaşık 1,5 dakika içinde kendiliğinden düzelir |
+| T-003 Sakarya Bilişim | İlk gönderim yolda kaybolur; sorgulanınca yeniden gönderilir |
+| Diğerleri | Hemen ulaşır |
+
+Testler: `InvoiceDeliveryIntegrationTest`.
 
 ## Raporlar ve veri geçişi (S9)
 

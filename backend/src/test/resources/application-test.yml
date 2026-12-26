@@ -4,6 +4,13 @@ erp:
     app-url: http://erp.test
   transfer:
     scheduler-enabled: false       # Testler öneriyi kendisi tazeler (TransferProposalService)
+  integrator:
+    scheduler-enabled: false       # Testler durumu kendisi sorgular (InvoiceDeliveryService.checkOpen)
+    response-wait: 0s
+    mock:
+      slow-tax-ids: 9900000116
+      lost-response-tax-ids: 9900000124
+      lost-request-tax-ids: 9900000132
   radar:
     scheduler-enabled: false       # Testler taramayı kendisi başlatır (RadarRunner)
 logging:

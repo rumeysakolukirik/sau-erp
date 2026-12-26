@@ -15,7 +15,7 @@ export default function InvoiceListPage() {
   const params = { page, size: 20 };
   if (query.q) params.q = query.q;
   if (query.status) params.status = query.status;
-  const result = useApi(() => api.get('/invoices', params), [page, query.q, query.status]);
+  const result = useApi((signal) => api.get('/invoices', params, { signal }), [page, query.q, query.status]);
 
   return (
     <>

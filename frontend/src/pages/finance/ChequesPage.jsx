@@ -20,7 +20,7 @@ export default function ChequesPage() {
   const params = { page, size: 50 };
   if (filters.direction) params.direction = filters.direction;
   if (filters.status) params.status = filters.status;
-  const result = useApi(() => api.get('/cheques', params), [page, filters.direction, filters.status, reload]);
+  const result = useApi((signal) => api.get('/cheques', params, { signal }), [page, filters.direction, filters.status, reload]);
 
   const act = async (c, action, needsAccount) => {
     setMessage(null);

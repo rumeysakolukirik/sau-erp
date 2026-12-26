@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import EmailHistory from '../../components/EmailHistory.jsx';
 import Field from '../../components/Field.jsx';
 import SendEmailForm from '../../components/SendEmailForm.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
@@ -17,7 +18,7 @@ const yearStart = () => `${new Date().getFullYear()}-01-01`;
 function Statement({ partyId, email, reloadKey, onSent }) {
   const [range, setRange] = useState({ from: yearStart(), to: today() });
   const [applied, setApplied] = useState(range);
-  const st = useApi(() => api.get(`/parties/${partyId}/statement`, applied), [partyId, applied.from, applied.to, reloadKey]);
+  const st = useApi((signal) => api.get(`/parties/${partyId}/statement`, applied, { signal }), [partyId, applied.from, applied.to, reloadKey]);
   const v = useVirtualRows(st.data?.lines.length ?? 0);
   const [mailing, setMailing] = useState(false);
   const [message, setMessage] = useState(null);
@@ -251,13 +252,14 @@ export default function PartyDetailPage() {
                 <dd>{formatMoney(p.balance.chequeRisk)}</dd>
                 <dt>Bakiye</dt>
                 <dd className={Number(p.balance.balance) > 0 ? 'debt' : ''}>
-                  {formatMoney(p.balance.balance)} {Number(p.balance.balance) > 0 ? '(borçlu)' : Number(p.balance.balance) < 0 ? '(alacaklı)' : ''}
+                  {formatMoney(p.balance.balance)} {Number(p.balance.balance) > 0 ? '(borçlu)' : Number(p.balance.balance) < 0 ? '(alacaklı)' : ''}{' '}
+                  {editor && (finance || p.partyRole !== 'SUPPLIER') && <WhyLink to={`/iz/cari/${id}`} what="Bakiye" />}
                 </dd>
                 <dt>Risk limiti</dt>
-                <dd>{p.balance.riskLimit === null ? 'Tanımsız' : formatMoney(p.balance.riskLimit)}</dd>
+                <dd>{p.balance.riskLimit == null ? 'Tanımsız' : formatMoney(p.balance.riskLimit)}</dd>
                 <dt>Kullanılabilir risk</dt>
                 <dd className={p.balance.riskExceeded ? 'debt' : ''}>
-                  {p.balance.availableRisk === null ? '—' : formatMoney(p.balance.availableRisk)}
+                  {p.balance.availableRisk == null ? '—' : formatMoney(p.balance.availableRisk)}
                   {p.balance.riskExceeded && ' · LİMİT AŞILDI'}
                 </dd>
               </dl>

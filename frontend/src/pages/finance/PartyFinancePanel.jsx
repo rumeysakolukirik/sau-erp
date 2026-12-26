@@ -15,8 +15,8 @@ export default function PartyFinancePanel({ party, onChange }) {
   const clerk = hasRole('MUHASEBE');
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState(null);
-  const receivables = useApi(() => api.get(`/parties/${party.id}/open-invoices`, { direction: 'COLLECTION' }), [party.id, reload]);
-  const payables = useApi(() => (finance ? api.get(`/parties/${party.id}/open-invoices`, { direction: 'PAYMENT' }) : Promise.resolve([])), [party.id, reload, finance]);
+  const receivables = useApi((signal) => api.get(`/parties/${party.id}/open-invoices`, { direction: 'COLLECTION' }, { signal }), [party.id, reload]);
+  const payables = useApi((signal) => (finance ? api.get(`/parties/${party.id}/open-invoices`, { direction: 'PAYMENT' }, { signal }) : Promise.resolve([])), [party.id, reload, finance]);
   const recons = useApi(() => (finance ? api.get(`/parties/${party.id}/reconciliations`) : Promise.resolve([])), [party.id, reload, finance]);
 
   const act = async (fn) => {
