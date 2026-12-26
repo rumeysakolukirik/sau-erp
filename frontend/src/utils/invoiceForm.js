@@ -52,7 +52,11 @@ export function invoiceReducer(state, action) {
     case 'load':
       return fromInvoice(action.invoice);
     case 'field':
-      return { ...state, form: { ...state.form, [action.name]: action.value } };
+      return { ...state, form: {
+        ...state.form,
+        [action.name]: action.value,
+        ...(action.name === 'currencyCode' ? { exchangeRate: '' } : {}), // Eski birimin kuru yeni birimde kalmaz
+      } };
     case 'line':
       return patchLine(state, action.index, action.patch);
     case 'product': {

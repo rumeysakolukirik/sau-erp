@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { partyLabel, searchParties } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
+import RateField from '../../components/RateField.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
@@ -58,7 +59,7 @@ export default function PaymentFormPage() {
   const pickEndorse = (value) => {
     setEndorseId(value);
     const c = portfolio.find((x) => String(x.id) === value);
-    if (c) setForm({ ...form, amount: c.amount, currencyCode: c.currencyCode });
+    if (c) setForm({ ...form, amount: c.amount, currencyCode: c.currencyCode, exchangeRate: c.currencyCode === form.currencyCode ? form.exchangeRate : '' });
   };
 
   const submit = async (e) => {
@@ -121,16 +122,15 @@ export default function PaymentFormPage() {
           <input type="date" value={form.paymentDate} onChange={set('paymentDate')} />
         </Field>
         <Field label="Para birimi">
-          <select value={form.currencyCode} onChange={set('currencyCode')} disabled={Boolean(endorseId)}>
+          <select value={form.currencyCode} onChange={(e) => setForm({ ...form, currencyCode: e.target.value, exchangeRate: '' })} disabled={Boolean(endorseId)}>
             <option>TRY</option>
             <option>USD</option>
             <option>EUR</option>
           </select>
         </Field>
         {form.currencyCode !== 'TRY' && (
-          <Field label="Kur" required error={errors.exchangeRate}>
-            <input type="number" step="0.000001" value={form.exchangeRate} onChange={set('exchangeRate')} />
-          </Field>
+          <RateField currency={form.currencyCode} date={form.paymentDate} value={form.exchangeRate}
+            onChange={(v) => setForm((f) => ({ ...f, exchangeRate: v }))} error={errors.exchangeRate} />
         )}
         <Field label="Tutar" required error={errors.amount}>
           <input type="number" min="0.01" step="0.01" value={form.amount} onChange={set('amount')} disabled={Boolean(endorseId)} />

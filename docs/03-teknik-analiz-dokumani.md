@@ -439,6 +439,15 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## TCMB günlük döviz kuru (S31)
+
+`ExchangeRateScheduler`, iş günleri 16.00'da `ExchangeRateService.refresh` çağırır; o günün kuru gelmediyse 17.00 ve 18.00'de yeniden dener. Uygulama açıldıktan 15 saniye sonra da bir kez çalışır ve son 10 günün eksiklerini tamamlar. Kuru olan gün yeniden sorulmaz.
+
+- **Kaynak:** `ExchangeRateSource` arayüzü, bugün `TcmbRateSource` (`/kurlar/yyyyMM/ddMMyyyy.xml`). Kur açıklanmayan günün dosyası yoktur, TCMB 404 döner. JPY gibi 100'lük açıklanan birim 1'e bölünür.
+- **Süre sınırı:** bağlantı 5, yanıt 10 saniye (`erp.exchange-rate.*`). Ulaşılamazsa log'a uyarı yazılır, kalan günler o turda denenmez, uygulama çalışmaya devam eder. Ağ beklenirken veritabanı işlemi açık tutulmaz.
+- **Öneri:** belge tarihinden **önce** açıklanan son **döviz alış** kuru. TCMB kuru 15.30'da açıklar ve ertesi gün Resmî Gazete'de yayımlanır; İstanbul Vergi Dairesi Başkanlığının 18.08.2017 tarihli özelgesi faturada o gün yayımlanmış kuru esas alır. Hafta sonu ve tatilde son geçerli kur gelir. 10 günden eski kur önerilmez.
+- **Son söz kullanıcının:** kur sunucuda hâlâ zorunlu alandır (BR-08) ve öneri kendiliğinden kaydedilmez. `RateField` yalnızca boş kutuyu veya kendi doldurduğu kutuyu günceller; elle yazılan ve kayıttan gelen kura dokunmaz.
+
 ## Tahsilat koruması (S28)
 
 **Sorun:** Kaydet düğmesine çift tıklamak iki tahsilat fişi yazıyordu. Aynı fişe aynı anda gelen iki kapama isteği de fişin tutarından fazlasını kapatabiliyordu; 5 TL'lik fiş 10 TL fatura kapattı.

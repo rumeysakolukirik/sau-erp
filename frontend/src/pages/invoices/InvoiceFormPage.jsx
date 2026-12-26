@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { partyLabel, productLabel, searchParties, searchProducts } from '../../api/lookups.js';
 import Field from '../../components/Field.jsx';
+import RateField from '../../components/RateField.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import UnsavedGuard from '../../components/UnsavedGuard.jsx';
 import { useApi } from '../../hooks/useApi.js';
@@ -190,9 +191,8 @@ export default function InvoiceFormPage() {
             </select>
           </Field>
           {form.currencyCode !== 'TRY' && (
-            <Field label="Kur" required error={errors.exchangeRate}>
-              <input type="number" step="0.000001" min="0" value={form.exchangeRate} onChange={set('exchangeRate')} />
-            </Field>
+            <RateField currency={form.currencyCode} date={form.issueDate} value={form.exchangeRate}
+              onChange={(v) => setField('exchangeRate', v)} error={errors.exchangeRate} />
           )}
           <Field label="Not" error={errors.notes} wide>
             <input value={form.notes} onChange={set('notes')} maxLength={2000} />

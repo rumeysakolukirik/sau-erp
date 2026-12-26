@@ -364,6 +364,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/definitions/units/{id}` | `id` (path, sayı) | Birim detayı; yoksa `404 NOT_FOUND` | YONETICI, MUHASEBE, SATIS, DEPO |
 | GET | `/api/v1/definitions/vat-rates` | `activeOnly` (query, boolean, varsayılan `false`) | KDV oranlarını orana göre sıralı listeler | YONETICI, MUHASEBE, SATIS, DEPO |
 | GET | `/api/v1/definitions/currencies` | — | Para birimlerini listeler | YONETICI, MUHASEBE, SATIS, DEPO |
+| GET | `/api/v1/definitions/exchange-rates/suggestion` | `currency` (query), `date` (query, belge tarihi) | Belge tarihinden önce açıklanan son TCMB döviz alış kurunu önerir (`currencyCode`, `rateDate`, `rate`). 10 günden eski kur önerilmez; uygun kur yoksa `200` döner ve `data` alanı gelmez | YONETICI, MUHASEBE, SATIS, DEPO |
 
 **Örnek:** `GET /api/v1/definitions/units/1`
 
