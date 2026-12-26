@@ -522,3 +522,11 @@ kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 | GET | `/api/v1/trace/margins/{groupBy}/{id}` | `from`, `to` | Kârı oluşturan satış satırları (`product`, `party`, `invoice`) | MUHASEBE, YONETICI |
 
 Yanıtta `displayed` ekrandaki rakam, `total` hareketlerden hesaplanan rakam, `matches` ikisinin eşitliğidir. Kullanıcının açamayacağı belge `restricted: true` ile ve numarasız döner.
+
+## Kur farkı (S25)
+
+| Metot | Adres | Gövde | Açıklama | Roller |
+|---|---|---|---|---|
+| POST | `/api/v1/payments/{id}/exchange-differences/{differenceId}/decision` | `{invoiceNeeded, note?}` | Kur farkı faturası gerekip gerekmediği (BR-27). `invoiceNeeded: false` ise `note` zorunlu, `400`. Karar verilmişse `422` | MUHASEBE |
+
+`GET /api/v1/payments/{id}` yanıtına `exchangeDifferences` eklendi. `differenceTry` artıysa fark lehimize, eksiyse aleyhimizedir.

@@ -71,6 +71,7 @@ public class WorkItemService {
             items.addAll(sendErrors(today));
             items.addAll(slowDeliveries(today));
             items.addAll(reminderDrafts(today));
+            items.addAll(exchangeDifferences(today));
         }
         boolean finance = manager || accounting || sales;
         boolean region = roles.contains(Roles.BOLGE_MUDURU);
@@ -203,6 +204,17 @@ public class WorkItemService {
                 item("SEND_SLOW", "Fatura alıcıya henüz ulaşmadı", "/faturalar/", today),
                 parameters.getInt(ParameterService.DELIVERY_WARN_HOURS, 24) * 60));
         return items;
+    }
+
+    /** Kur farkı faturası gerekip gerekmediğine muhasebe karar verir (BR-27). */
+    private List<WorkItem> exchangeDifferences(LocalDate today) {
+        return jdbc.query("select pm.id, concat(" + PARTY_NAME + ", ' · ', pm.payment_no) as name, "
+                        + "sum(abs(d.difference_try)) as amount, "
+                        + "min((d.created_at at time zone 'Europe/Istanbul')::date) as since "
+                        + "from exchange_difference d join payment pm on pm.id = d.payment_id join party p on p.id = pm.party_id "
+                        + "where d.decision = 'PENDING' and d.cancelled_at is null "
+                        + "group by pm.id, p.id order by amount desc limit " + PER_TYPE,
+                item("EXCHANGE_DIFFERENCE", "Kur farkı için karar bekliyor", "/finans/fisler/", today));
     }
 
     private List<WorkItem> cheques(LocalDate today) {
