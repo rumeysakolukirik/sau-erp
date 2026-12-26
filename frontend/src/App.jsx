@@ -41,6 +41,7 @@ const ProductListPage = lazy(() => import('./pages/stock/ProductListPage.jsx'));
 const StockOperationsPage = lazy(() => import('./pages/stock/StockOperationsPage.jsx'));
 const StockStatusPage = lazy(() => import('./pages/stock/StockStatusPage.jsx'));
 const WarehousesPage = lazy(() => import('./pages/stock/WarehousesPage.jsx'));
+const TracePage = lazy(() => import('./pages/trace/TracePage.jsx'));
 const EmailsPage = lazy(() => import('./pages/system/EmailsPage.jsx'));
 const NotificationsPage = lazy(() => import('./pages/system/NotificationsPage.jsx'));
 const ParametersPage = lazy(() => import('./pages/system/ParametersPage.jsx'));
@@ -86,6 +87,10 @@ export default function App() {
         <Route path="irsaliyeler/yeni" element={<DespatchFormPage />} />
         <Route path="irsaliyeler/:id" element={<DespatchDetailPage />} />
         <Route path="irsaliyeler/:id/duzenle" element={<DespatchFormPage />} />
+        <Route path="iz/cari/:id" element={<TracePage path={(p) => `/trace/parties/${p.id}/balance`} />} />
+        <Route path="iz/stok/:id" element={<TracePage path={(p) => `/trace/products/${p.id}/stock`} />} />
+        <Route path="iz/maliyet/:id" element={<TracePage path={(p) => `/trace/products/${p.id}/cost`} />} />
+        <Route path="iz/kar/:groupBy/:id" element={<TracePage path={(p) => `/trace/margins/${p.groupBy}/${p.id}`} />} />
         <Route path="radar" element={<RadarPage />} />
         <Route path="raporlar" element={<ReportsPage />} />
         <Route path="veri-gecisi" element={<MigrationPage />} />

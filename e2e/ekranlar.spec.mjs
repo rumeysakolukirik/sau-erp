@@ -56,6 +56,7 @@ test('ekran turu', async ({ page }) => {
 
   await shot('02-ana-sayfa-yonetici-panosu', '/', 'Yönetici panosu');
   await shot('03-cari-liste', '/cari', 'Cari hesaplar');
+  if (party) await shot('04b-neden-bu-rakam', `/iz/cari/${party}`, 'Neden bu rakam? Cari bakiyenin hareketleri');
   if (party) await shot('04-cari-detay-ekstre', `/cari/${party}`, 'Cari detay, risk ve ekstre');
   await shot('05-cari-yeni', '/cari/yeni', 'Yeni cari formu');
   await shot('06-urunler', '/stok/urunler', 'Ürünler');

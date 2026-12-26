@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import EmailHistory from '../../components/EmailHistory.jsx';
 import Field from '../../components/Field.jsx';
 import SendEmailForm from '../../components/SendEmailForm.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
@@ -251,7 +252,8 @@ export default function PartyDetailPage() {
                 <dd>{formatMoney(p.balance.chequeRisk)}</dd>
                 <dt>Bakiye</dt>
                 <dd className={Number(p.balance.balance) > 0 ? 'debt' : ''}>
-                  {formatMoney(p.balance.balance)} {Number(p.balance.balance) > 0 ? '(borçlu)' : Number(p.balance.balance) < 0 ? '(alacaklı)' : ''}
+                  {formatMoney(p.balance.balance)} {Number(p.balance.balance) > 0 ? '(borçlu)' : Number(p.balance.balance) < 0 ? '(alacaklı)' : ''}{' '}
+                  {editor && (finance || p.partyRole !== 'SUPPLIER') && <WhyLink to={`/iz/cari/${id}`} what="Bakiye" />}
                 </dd>
                 <dt>Risk limiti</dt>
                 <dd>{p.balance.riskLimit === null ? 'Tanımsız' : formatMoney(p.balance.riskLimit)}</dd>

@@ -438,6 +438,22 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## "Neden bu rakam?" izi (S24)
+
+Cari bakiye, stok miktarı, ortalama maliyet ve kâr rakamının yanındaki **Neden?** bağlantısı, rakamı oluşturan hareketleri açar (IZ-01). Her satırda belge, onaylayan, kaydeden ve zaman görünür (IZ-02).
+
+**Rakam nasıl doğrulanır?** `TraceService` hareketleri tek tek toplar, sonra ekranın kendi servisinden gelen rakamla karşılaştırır. Fark varsa ekran bunu gizlemez, uyarı gösterir. Ortalama maliyet ise hareketler baştan oynatılarak yeniden hesaplanır (`CostLedger`).
+
+**Kuruş farkı:** kâr raporu artık satış ve maliyeti satır satır kuruşa yuvarlayıp toplar. Eskiden önce toplayıp sonra yuvarlıyordu; o zaman satırların toplamı rapordan bir iki kuruş sapabilirdi.
+
+**Çok hareket varsa:** en yeni 500 hareket listelenir, eskiler veritabanında toplanıp tek satırda gösterilir. Liste sanallaştırılmıştır.
+
+**Yetki:** iz, rakamın göründüğü ekranla aynı rollere açıktır. Kullanıcının açamayacağı belgenin numarası ve onaylayanı sunucudan hiç gönderilmez. Şube çalışanı yalnızca kendi deposunun hareketlerini görür.
+
+**Fikrin kaynağı:** ERPNext'in *General Ledger* ve *Stock Ledger Invariant Check* raporları incelendi (yürüyen bakiye, belge bağlantısı, "kayıtlı ve beklenen" karşılaştırması). Kod alınmadı. Bizim eklediklerimiz: rakamın yanından tek tıkla erişim, onaylayan bilgisi, belge yetkisi ve kâr izi.
+
+Testler: `TraceIntegrationTest`.
+
 ## Entegratöre gönderim ve durum izleme (S23)
 
 Uygulama entegratörü yalnızca `IntegratorClient` arayüzüyle tanır (adaptör yapısı). Gerçek bir entegratöre geçmek için bu arayüzün yeni bir uygulaması yazılır; fatura kodu değişmez. Projede `MockIntegratorClient` çalışır.

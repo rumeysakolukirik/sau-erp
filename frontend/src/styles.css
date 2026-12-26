@@ -344,3 +344,7 @@ a.kpi:hover { border-color: var(--accent); transform: translateY(-1px); transiti
 @keyframes skeleton-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .skeleton, .skeleton-bar { animation: none; } }
 @media (max-width: 800px) { .palette-open kbd { display: none; } }
+
+/* "Neden bu rakam?" izi */
+.why { font-size: .75rem; font-weight: 400; white-space: nowrap; }
+.trace-figure { font-size: 2rem; font-weight: 700; margin: .25rem 0; }

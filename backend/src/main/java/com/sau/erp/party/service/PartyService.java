@@ -97,12 +97,18 @@ public class PartyService {
         return PartyDetailDto.from(party, financeVisible ? balanceOf(party) : null);
     }
 
-    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+    /** Carinin hareketlerini görme yetkisi; ekstre ve bakiye izi aynı kuralı kullanır. */
+    public Party requireStatementAccess(Long id) {
         Party party = find(id);
         if (currentUser.hasRole(Roles.SATIS) && !currentUser.hasRole(Roles.MUHASEBE)
                 && !currentUser.hasRole(Roles.YONETICI) && !party.getPartyRole().isCustomer()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Satış rolü yalnızca müşteri ekstresi görebilir");
         }
+        return party;
+    }
+
+    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+        Party party = requireStatementAccess(id);
         LocalDate start = from != null ? from : LocalDate.now().withDayOfYear(1);
         LocalDate end = to != null ? to : LocalDate.now();
         if (start.isAfter(end)) {

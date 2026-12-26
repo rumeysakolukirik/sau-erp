@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
+import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, formatUnit, formatDate, formatMoney, formatQty, MOVEMENT_TYPES, PRODUCT_TYPES } from '../../utils/format.js';
@@ -82,14 +83,15 @@ export default function ProductDetailPage() {
                     <dt>Toplam</dt>
                     <dd className={p.belowMinimum ? 'debt' : ''}>
                       {formatQty(p.totalQuantity)} {formatUnit(p.unitCode)}
-                      {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}
+                      {p.belowMinimum && ' · MİNİMUMUN ALTINDA'}{' '}
+                      <WhyLink to={`/iz/stok/${id}`} what="Toplam stok" />
                     </dd>
                     <dt>Minimum</dt>
                     <dd>{p.minStock === null ? 'Tanımsız' : `${formatQty(p.minStock)} ${formatUnit(p.unitCode)}`}</dd>
                     {cost.data && (
                       <>
                         <dt>Ortalama maliyet</dt>
-                        <dd>{cost.data.averageCost === undefined ? 'Bilinmiyor' : `${formatMoney(cost.data.averageCost)} ₺`}</dd>
+                        <dd>{cost.data.averageCost === undefined ? 'Bilinmiyor' : <>{formatMoney(cost.data.averageCost)} ₺ <WhyLink to={`/iz/maliyet/${id}`} what="Ortalama maliyet" /></>}</dd>
                         <dt>Son alış</dt>
                         <dd>{cost.data.lastPurchasePrice === undefined ? '—' : `${formatMoney(cost.data.lastPurchasePrice)} ₺`}</dd>
                         <dt>Stok değeri</dt>
@@ -104,7 +106,7 @@ export default function ProductDetailPage() {
                           <td>
                             {s.warehouseCode} · {s.warehouseName}
                           </td>
-                          <td className="num">{formatQty(s.quantity)}</td>
+                          <td className="num">{formatQty(s.quantity)} <WhyLink to={`/iz/stok/${id}?warehouseId=${s.warehouseId}`} what={s.warehouseName} /></td>
                         </tr>
                       ))}
                     </tbody>
