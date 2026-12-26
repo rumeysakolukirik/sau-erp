@@ -11,6 +11,7 @@ import com.sau.erp.invoice.dto.InvoiceSummaryDto;
 import com.sau.erp.invoice.dto.ReceiverResponseRequest;
 import com.sau.erp.invoice.dto.ReturnRequest;
 import com.sau.erp.invoice.service.InvoiceDeliveryService;
+import com.sau.erp.invoice.service.InvoiceApprovalService;
 import com.sau.erp.invoice.service.InvoiceLifecycleService;
 import com.sau.erp.invoice.service.InvoiceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,11 +49,14 @@ public class InvoiceController {
     private static final String APPROVERS = "hasAnyRole('MUHASEBE','YONETICI')";
 
     private final InvoiceService service;
+    private final InvoiceApprovalService approval;
     private final InvoiceLifecycleService lifecycle;
     private final InvoiceDeliveryService delivery;
 
-    public InvoiceController(InvoiceService service, InvoiceLifecycleService lifecycle, InvoiceDeliveryService delivery) {
+    public InvoiceController(InvoiceService service, InvoiceApprovalService approval,
+                             InvoiceLifecycleService lifecycle, InvoiceDeliveryService delivery) {
         this.service = service;
+        this.approval = approval;
         this.lifecycle = lifecycle;
         this.delivery = delivery;
     }
@@ -128,7 +132,7 @@ public class InvoiceController {
     @PreAuthorize(APPROVERS)
     @Operation(summary = "Onayla: e-Fatura/e-Arşiv seçimi, numara, ETTN, stok ve cari hareketleri")
     public ApiResponse<InvoiceDetailDto> approve(@PathVariable Long id) {
-        return ApiResponse.ok(lifecycle.approve(id));
+        return ApiResponse.ok(approval.approve(id));
     }
 
     @PostMapping("/{id}/send")

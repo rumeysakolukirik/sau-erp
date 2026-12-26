@@ -70,6 +70,7 @@ public class WorkItemService {
             items.addAll(mailFiles(today));
             items.addAll(sendErrors(today));
             items.addAll(slowDeliveries(today));
+            items.addAll(undeliveredResponses(today));
             items.addAll(reminderDrafts(today));
             items.addAll(exchangeDifferences(today));
         }
@@ -204,6 +205,24 @@ public class WorkItemService {
                 item("SEND_SLOW", "Fatura alıcıya henüz ulaşmadı", "/faturalar/", today),
                 parameters.getInt(ParameterService.DELIVERY_WARN_HOURS, 24) * 60));
         return items;
+    }
+
+    /** İletilemeyen ret yanıtı süre dolunca kabul sayılır; bu yüzden yasal son günüyle görünür (ENT-03, BR-11). */
+    private List<WorkItem> undeliveredResponses(LocalDate today) {
+        return jdbc.query("select d.id, d.sender_title, d.invoice_no, d.response_deadline, r.accepted, r.status, "
+                        + "d.payable_amount * coalesce(d.exchange_rate, 1) as amount, "
+                        + "(r.created_at at time zone 'Europe/Istanbul')::date as since "
+                        + "from inbox_response r join inbox_document d on d.id = r.inbox_document_id "
+                        + "where r.status = 'FAILED' or (r.status = 'PENDING' and r.created_at < now() - make_interval(mins => ?)) "
+                        + "order by d.response_deadline limit " + PER_TYPE,
+                (rs, n) -> new WorkItem("INBOX_RESPONSE",
+                        (rs.getBoolean("accepted") ? "Kabul" : "Ret") + ("FAILED".equals(rs.getString("status"))
+                                ? " yanıtı iletilemedi, yeniden gönderin" : " yanıtı hâlâ iletilemiyor"),
+                        rs.getString("sender_title") + " · " + rs.getString("invoice_no"),
+                        rs.getObject("response_deadline", LocalDate.class), rs.getBigDecimal("amount"),
+                        since(rs.getObject("since", LocalDate.class), today), "/gelen-kutusu/" + rs.getLong("id"))
+                        .due(rs.getObject("response_deadline", LocalDate.class)),
+                NO_RESPONSE_WARN_MINUTES);
     }
 
     /** Kur farkı faturası gerekip gerekmediğine muhasebe karar verir (BR-27). */

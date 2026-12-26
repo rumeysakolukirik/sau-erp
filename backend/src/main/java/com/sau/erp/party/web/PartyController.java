@@ -4,6 +4,8 @@ import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.party.domain.PartyRole;
+import com.sau.erp.party.einvoice.TaxpayerStatusService;
+import com.sau.erp.party.einvoice.TaxpayerStatusService.TaxpayerStatus;
 import com.sau.erp.party.dto.EInvoiceStatusDto;
 import com.sau.erp.party.dto.PartyDetailDto;
 import com.sau.erp.party.dto.PartyRequest;
@@ -39,9 +41,11 @@ public class PartyController {
     private static final String FINANCE = "hasAnyRole('YONETICI','MUHASEBE')";
 
     private final PartyService service;
+    private final TaxpayerStatusService taxpayers;
 
-    public PartyController(PartyService service) {
+    public PartyController(PartyService service, TaxpayerStatusService taxpayers) {
         this.service = service;
+        this.taxpayers = taxpayers;
     }
 
     @GetMapping
@@ -94,9 +98,10 @@ public class PartyController {
 
     @PostMapping("/{id}/e-invoice-check")
     @PreAuthorize(EDITORS)
-    @Operation(summary = "e-Fatura mükellefiyetini sorgula (CAR-04, mock)")
+    @Operation(summary = "e-Fatura mükellefiyetini sorgula (CAR-04); servise ulaşılamazsa hata döner, önceki sonuç değişmez")
     public ApiResponse<EInvoiceStatusDto> checkEInvoice(@PathVariable Long id) {
-        return ApiResponse.ok(service.checkEInvoice(id));
+        TaxpayerStatus s = taxpayers.query(id);
+        return ApiResponse.ok(new EInvoiceStatusDto(s.registered(), s.alias(), s.checkedAt()));
     }
 
     @GetMapping("/{id}/statement")

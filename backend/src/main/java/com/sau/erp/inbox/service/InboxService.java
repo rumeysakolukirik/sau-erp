@@ -16,6 +16,7 @@ import com.sau.erp.inbox.dto.InboxDetailDto;
 import com.sau.erp.inbox.dto.InboxSummaryDto;
 import com.sau.erp.inbox.dto.ManualInboxRequest;
 import com.sau.erp.inbox.repository.InboxDocumentRepository;
+import com.sau.erp.inbox.repository.InboxResponseOutbox;
 import com.sau.erp.inbox.workflow.ApprovalWorkflow;
 import com.sau.erp.invoice.repository.InvoiceRepository;
 import com.sau.erp.party.domain.LegalType;
@@ -59,13 +60,15 @@ public class InboxService {
     private final AppUserRepository userRepository;
     private final InvoiceRepository invoiceRepository;
     private final ApprovalWorkflow workflow;
+    private final InboxResponseOutbox responses;
     private final ParameterService parameters;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public InboxService(InboxDocumentRepository repository, InboxCheckService checkService, PartyService partyService,
                         ProductService productService, AttachmentService attachmentService,
                         AppUserRepository userRepository, InvoiceRepository invoiceRepository,
-                        ApprovalWorkflow workflow, ParameterService parameters,
+                        ApprovalWorkflow workflow, InboxResponseOutbox responses,
+                        ParameterService parameters,
             com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.repository = repository;
         this.checkService = checkService;
@@ -75,6 +78,7 @@ public class InboxService {
         this.userRepository = userRepository;
         this.invoiceRepository = invoiceRepository;
         this.workflow = workflow;
+        this.responses = responses;
         this.parameters = parameters;
         this.metrics = metrics;
     }
@@ -111,6 +115,12 @@ public class InboxService {
 
     public InboxDocument find(Long id) {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Gelen belge", id));
+    }
+
+    /** Satırı kilitleyerek okur; aynı belge üzerindeki kararlar sıraya girer. */
+    @Transactional
+    public InboxDocument findForUpdate(Long id) {
+        return repository.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Gelen belge", id));
     }
 
     @Transactional(readOnly = true)
@@ -386,7 +396,8 @@ public class InboxService {
                             product != null && product.tracksExpiry());
                 }).toList(),
                 d.getChecks().stream().map(c -> new InboxDetailDto.Check(c.getCheckCode(), c.getResult(), c.getMessage()))
-                        .toList(), workflow.steps(d));
+                        .toList(), workflow.steps(d),
+                responses.find(d.getId()).orElse(null));
     }
 
     private Map<Long, String> userNames() {

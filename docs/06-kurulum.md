@@ -50,6 +50,17 @@ Varsayılan kurulumda e-postalar dışarı çıkmaz, mailpit'e düşer. Gmail'de
 
 Kutu salt okunur açılır: e-postalar silinmez, taşınmaz, okundu sayılmaz.
 
+## e-Fatura entegratörü
+
+Ayar yazılmazsa deneme entegratörü (`mock`) çalışır. Bütün ayarlar `.env` içindeki `INTEGRATOR_*` satırlarıdır:
+
+| Ayar | Anlamı |
+|---|---|
+| `INTEGRATOR_PROVIDER` | Sağlayıcının adı. Şu an yalnızca `mock` yazılıdır |
+| `INTEGRATOR_BASE_URL`, `INTEGRATOR_USERNAME`, `INTEGRATOR_PASSWORD` | Gerçek sağlayıcıda zorunlu. Eksikse uygulama açılmaz ve log'da eksik ayarın adı yazar |
+| `INTEGRATOR_CONNECT_TIMEOUT`, `INTEGRATOR_READ_TIMEOUT` | Bağlantı ve yanıt süresi sınırı (5 ve 30 saniye) |
+| `INTEGRATOR_MOCK_FAULT` | Sunumda arıza göstermek için: `OFFLINE`, `LOST_RESPONSE`, `WRONG_CREDENTIALS`. Değiştirince `docker compose up -d backend` çalıştırın |
+
 ## Gözlemlenebilirlik (loglar, trace'ler, metrikler → OpenSearch)
 
 ```bash

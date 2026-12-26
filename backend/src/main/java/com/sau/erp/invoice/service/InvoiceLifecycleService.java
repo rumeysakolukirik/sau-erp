@@ -31,6 +31,7 @@ import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.domain.PartyAddress;
 import com.sau.erp.party.domain.TransactionSource;
 import com.sau.erp.party.dto.BalanceDto;
+import com.sau.erp.party.einvoice.TaxpayerStatusService.TaxpayerStatus;
 import com.sau.erp.party.service.PartyService;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.service.DespatchService;
@@ -124,7 +125,8 @@ public class InvoiceLifecycleService {
 
     // ------------------------------------------------------------------ onay
 
-    public InvoiceDetailDto approve(Long id) {
+    /** Mükellefiyet dış servisten geldiği için işlemden önce sorgulanır; giriş noktası {@link InvoiceApprovalService}. */
+    public InvoiceDetailDto approve(Long id, TaxpayerStatus taxpayer) {
         Invoice inv = invoiceService.find(id);
         InvoiceService.requireDraft(inv);
         if (inv.getLines().isEmpty()) {
@@ -138,7 +140,11 @@ public class InvoiceLifecycleService {
         List<String> notes = new ArrayList<>();
 
         // BR-06: belge türü onay anında, alıcının güncel mükellefiyetine göre
-        boolean registered = partyService.checkEInvoice(party.getId()).registered();
+        if (!party.getId().equals(taxpayer.partyId()) || !party.getTaxId().equals(taxpayer.taxId())) {
+            throw new BusinessException(ErrorCode.CONCURRENT_UPDATE,
+                    "Faturanın alıcısı bu sırada değişti; yeniden onaylayın");
+        }
+        boolean registered = taxpayer.registered();
         DocumentKind kind = registered ? DocumentKind.E_INVOICE : DocumentKind.E_ARCHIVE;
         InvoiceProfile profile;
         if (!registered) {

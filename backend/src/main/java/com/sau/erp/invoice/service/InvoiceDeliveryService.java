@@ -1,6 +1,8 @@
 package com.sau.erp.invoice.service;
 
 import com.sau.erp.common.exception.BusinessException;
+import com.sau.erp.common.integrator.IntegratorPermanentException;
+import com.sau.erp.common.integrator.IntegratorUnavailableException;
 import com.sau.erp.common.logging.RequestContext;
 import com.sau.erp.common.metrics.BusinessMetrics;
 import com.sau.erp.common.parameter.ParameterService;
@@ -14,7 +16,6 @@ import com.sau.erp.invoice.integrator.IntegratorClient;
 import com.sau.erp.invoice.integrator.IntegratorClient.DocumentStatus;
 import com.sau.erp.invoice.integrator.IntegratorClient.SendResult;
 import com.sau.erp.invoice.integrator.IntegratorClient.State;
-import com.sau.erp.invoice.integrator.IntegratorUnavailableException;
 import com.sau.erp.invoice.repository.EInvoiceSubmissionRepository;
 import com.sau.erp.invoice.repository.InvoiceStatusHistoryRepository;
 import com.sau.erp.party.domain.Party;
@@ -108,6 +109,8 @@ public class InvoiceDeliveryService {
             check(id);
         } catch (IntegratorUnavailableException e) {
             throw new BusinessException("Entegratöre şu an ulaşılamıyor. Durum kendiliğinden yeniden sorgulanacak");
+        } catch (IntegratorPermanentException e) {
+            throw new BusinessException("Durum sorgulanamadı: " + e.getMessage());
         }
         return invoices.get(id);
     }
@@ -123,6 +126,9 @@ public class InvoiceDeliveryService {
             } catch (IntegratorUnavailableException e) {
                 log.warn("Entegratöre ulaşılamıyor, kalan {} fatura sonraki turda sorgulanacak: {}",
                         open.size() - checked, e.getMessage());
+                break;
+            } catch (IntegratorPermanentException e) {
+                log.error("Entegratör bağlantı ayarları kabul edilmiyor, durum sorgulama durdu: {}", e.getMessage());
                 break;
             } catch (RuntimeException e) {
                 log.error("Fatura durumu sorgulanamadı: id={}", id, e);
@@ -207,12 +213,16 @@ public class InvoiceDeliveryService {
             log.warn("Entegratörden yanıt gelmedi, sonuç sorgulanacak: fatura id={} ettn={} {}", o.invoiceId(), o.ettn(),
                     e.getMessage());
             return;
+        } catch (IntegratorPermanentException e) {
+            log.error("Fatura gönderilemedi: id={} {}", o.invoiceId(), e.getMessage());
+            result = new SendResult(false, null, IntegratorPermanentException.CODE, e.getMessage());
         }
+        SendResult outcome = result;
         tx.executeWithoutResult(s -> {
             Invoice inv = invoices.findForUpdate(o.invoiceId());
             EInvoiceSubmission submission = submissions.findById(o.submissionId()).orElseThrow();
             if (submission.getStatus() == EInvoiceSubmission.Status.PENDING) {
-                finish(inv, submission, result);
+                finish(inv, submission, outcome);
             }
         });
     }

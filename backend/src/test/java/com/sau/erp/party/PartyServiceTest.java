@@ -11,7 +11,6 @@ import com.sau.erp.party.domain.Party;
 import com.sau.erp.party.domain.PartyRole;
 import com.sau.erp.party.dto.BalanceDto;
 import com.sau.erp.party.dto.PartyRequest;
-import com.sau.erp.party.einvoice.EInvoiceRegistryClient;
 import com.sau.erp.party.repository.PartyRepository;
 import com.sau.erp.party.repository.PartyTransactionRepository;
 import com.sau.erp.party.service.PartyService;
@@ -43,7 +42,6 @@ class PartyServiceTest {
     @Mock PartyRepository partyRepository;
     @Mock PartyTransactionRepository transactionRepository;
     @Mock CurrencyRepository currencyRepository;
-    @Mock EInvoiceRegistryClient eInvoiceRegistry;
     @Mock CurrentUserService currentUser;
     @Mock AuditService audit;
 

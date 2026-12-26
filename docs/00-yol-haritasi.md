@@ -113,3 +113,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S29 — Çek/senet testleri: iptal, arama, hesap seçimi, yanlış durum ve dövizli karşılıksız çek (`ChequeServiceIntegrationTest`) | ✅ |
 | S30 — İptal veya iade edilen çekin yeniden girilebilmesi, ciro iptalinde eski hamilin silinmesi (V17) | ✅ |
 | S31 — TCMB günlük döviz kuru: kendiliğinden alma, belge tarihine göre öneri, elle giriş açık (`ExchangeRateService`) | ✅ |
+| S32 — Gerçek entegratöre hazırlık: kabul/ret yanıtı kuyruğu (V18), mükellef sorgusunda "ulaşılamadı", bağlantı ayarları ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |

@@ -12,6 +12,7 @@ import com.sau.erp.inbox.dto.ManualInboxRequest;
 import com.sau.erp.inbox.dto.RegisterRequest;
 import com.sau.erp.inbox.dto.RejectRequest;
 import com.sau.erp.inbox.service.InboxDecisionService;
+import com.sau.erp.inbox.service.InboxResponseService;
 import com.sau.erp.inbox.service.InboxService;
 import com.sau.erp.invoice.service.InvoiceLifecycleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,11 +52,13 @@ public class InboxController {
 
     private final InboxService service;
     private final InboxDecisionService decisions;
+    private final InboxResponseService responses;
     private final InvoiceLifecycleService invoices;
 
-    public InboxController(InboxService service, InboxDecisionService decisions, InvoiceLifecycleService invoices) {
+    public InboxController(InboxService service, InboxDecisionService decisions, InboxResponseService responses, InvoiceLifecycleService invoices) {
         this.service = service;
         this.decisions = decisions;
+        this.responses = responses;
         this.invoices = invoices;
     }
 
@@ -141,14 +144,21 @@ public class InboxController {
     @PreAuthorize(DECIDERS)
     @Operation(summary = "Kabul (limit üstü → yönetici onayına; ticari faturada kabul yanıtı gönderilir)")
     public ApiResponse<InboxDetailDto> accept(@PathVariable Long id) {
-        return ApiResponse.ok(decisions.accept(id));
+        return ApiResponse.ok(responses.accept(id));
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize(DECIDERS)
     @Operation(summary = "Ret (gerekçe zorunlu; ticaride ret yanıtı gönderilir, temelde itiraz bilgisi istenir)")
     public ApiResponse<InboxDetailDto> reject(@PathVariable Long id, @Valid @RequestBody RejectRequest request) {
-        return ApiResponse.ok(decisions.reject(id, request));
+        return ApiResponse.ok(responses.reject(id, request));
+    }
+
+    @PostMapping("/{id}/resend-response")
+    @PreAuthorize(DECIDERS)
+    @Operation(summary = "Entegratörün geri çevirdiği kabul/ret yanıtını yeniden gönder (ENT-03)")
+    public ApiResponse<InboxDetailDto> resendResponse(@PathVariable Long id) {
+        return ApiResponse.ok(responses.resend(id));
     }
 
     @PostMapping("/{id}/register")

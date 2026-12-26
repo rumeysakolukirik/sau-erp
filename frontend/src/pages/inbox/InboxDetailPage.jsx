@@ -14,7 +14,7 @@ import {
   CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
 import { approvalSteps } from './approvalSteps.js';
-import { daysLeftText } from './inboxForm.js';
+import { daysLeftText, responseState } from './inboxForm.js';
 import RejectForm from './RejectForm.jsx';
 import { toast } from '../../utils/toast.js';
 
@@ -38,6 +38,7 @@ export default function InboxDetailPage() {
   const users = useApi(() => (clerk || manager ? api.get('/users') : Promise.resolve([])), [clerk, manager]);
   const d = doc.data;
   const trackedLines = (d?.lines ?? []).filter((l) => l.tracksExpiry);
+  const response = d ? responseState(d) : null;
   const steps = d ? approvalSteps(d) : [];
   const open = d && ['NEW', 'IN_REVIEW', 'PENDING_APPROVAL'].includes(d.status);
 
@@ -120,6 +121,17 @@ export default function InboxDetailPage() {
             </div>
           )}
 
+          {response?.detail && (
+            <div className={d.response.status === 'FAILED' ? 'alert' : 'info waiting'}>
+              {response.detail}{' '}
+              {d.response.status === 'FAILED' && (clerk || manager) && (
+                <button type="button" onClick={() => run('resend-response')}>
+                  Yanıtı yeniden gönder
+                </button>
+              )}
+            </div>
+          )}
+
           <ProcessSteps title="Onay adımları" steps={steps} />
 
           <div className="grid">
@@ -152,7 +164,15 @@ export default function InboxDetailPage() {
                     <dd className={d.daysLeft <= 2 ? 'debt' : ''}>
                       {formatDate(d.responseDeadline)}
                       {daysLeftText(d.daysLeft)}
-                      {d.responseSentAt && ' · yanıt gönderildi'}
+                    </dd>
+                  </>
+                )}
+                {response && (
+                  <>
+                    <dt>{response.label}</dt>
+                    <dd>
+                      <span className={`badge ${response.tone}`}>{response.text}</span>
+                      {response.sentAt && ` ${new Date(response.sentAt).toLocaleString('tr-TR')}`}
                     </dd>
                   </>
                 )}

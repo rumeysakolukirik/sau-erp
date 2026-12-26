@@ -1,4 +1,8 @@
 erp:
+  einvoice:
+    mock:
+      # application.yml'deki liste + 6401517291 (yalnızca TaxpayerStatusIntegrationTest)
+      registered-tax-ids: 1234567890,9876543217,4567890128,2468135797,3692581472,6401517291
   mail:
     scheduler-enabled: false       # Testler gönderimi kendisi başlatır (EmailDispatcher.dispatchDue)
     app-url: http://erp.test

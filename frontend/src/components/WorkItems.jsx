@@ -8,13 +8,13 @@ import DataState from './DataState.jsx';
 import Icon from './Icon.jsx';
 
 const ICONS = {
-  INBOX: 'inbox', UNINVOICED_DESPATCH: 'truck', DRAFT_INVOICE: 'invoice', SEND_ERROR: 'alert', SEND_UNKNOWN: 'clock', SEND_SLOW: 'clock', CHEQUE: 'cheque',
+  INBOX: 'inbox', UNINVOICED_DESPATCH: 'truck', DRAFT_INVOICE: 'invoice', SEND_ERROR: 'alert', SEND_UNKNOWN: 'clock', SEND_SLOW: 'clock', INBOX_RESPONSE: 'alert', CHEQUE: 'cheque',
   OVERDUE: 'coins', REMINDER_DRAFT: 'mail', FAILED_EMAIL: 'mail', MAIL_FILE: 'inbox', MAILBOX_ERROR: 'mail', DRAFT_DESPATCH: 'truck', LOW_STOCK: 'box',
   EXPIRED_LOT: 'calendar', TRANSFER: 'truck', RADAR: 'radar', RADAR_MISSED: 'alert', EXCHANGE_DIFFERENCE: 'coins',
 };
 // Satırdaki tek işlem düğmesi: işin bitirileceği ekranı açar
 const ACTIONS = {
-  INBOX: 'Karar ver', UNINVOICED_DESPATCH: 'Faturayı kes', DRAFT_INVOICE: 'Onaya bak', SEND_ERROR: 'Yeniden gönder', SEND_UNKNOWN: 'Durumu gör', SEND_SLOW: 'Durumu gör', CHEQUE: 'Çeke git',
+  INBOX: 'Karar ver', UNINVOICED_DESPATCH: 'Faturayı kes', DRAFT_INVOICE: 'Onaya bak', SEND_ERROR: 'Yeniden gönder', SEND_UNKNOWN: 'Durumu gör', SEND_SLOW: 'Durumu gör', INBOX_RESPONSE: 'Yanıta bak', CHEQUE: 'Çeke git',
   OVERDUE: 'Cariye git', REMINDER_DRAFT: 'Taslaklara bak', FAILED_EMAIL: 'E-postalara bak', MAIL_FILE: 'Dosyalara bak', MAILBOX_ERROR: 'Hataya bak',
   DRAFT_DESPATCH: 'Onaya bak', LOW_STOCK: 'Ürüne git', EXPIRED_LOT: 'Partiye git', TRANSFER: 'Transferi aç', RADAR: 'Bulguyu aç', RADAR_MISSED: 'Radara git', EXCHANGE_DIFFERENCE: 'Karar ver',
 };

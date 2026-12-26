@@ -68,7 +68,9 @@ test('yeni arama başlayınca eski istek iptal edilir', async ({ page }) => {
   await search.fill('G-001');
   await search.press('Enter');
   await expect(page.getByRole('link', { name: 'G-001' })).toBeVisible();
-  expect(cancelled).toContain('yavas');
+  // Tarayıcının iptal bildirimi yeni sonuçla yarışır, birkaç milisaniye sonra gelebilir.
+  // Süre, yavaş yanıtın 3 saniyesinden kısa: iptal edilmeyen istek testi yine düşürür.
+  await expect.poll(() => cancelled, { timeout: 2000 }).toContain('yavas');
 });
 
 test('koyu tema seçimi sayfa yenilenince korunur', async ({ page }) => {
