@@ -7,12 +7,13 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import UnsavedGuard from '../../components/UnsavedGuard.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
+import { visibleTaxFields } from '../../utils/invoiceLine.js';
 import { invoiceReducer, isDirty, newInvoice } from '../../utils/invoiceForm.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
 import { afterLineEnter, withoutBlankTail } from '../../utils/keyboard.js';
 import { toast } from '../../utils/toast.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
 const toNull = (v) => (v === '' || v === undefined ? null : v);
 
 /** Satış faturası taslağı. Belge türü (e-Fatura / e-Arşiv) onayda otomatik belirlenir. */
@@ -23,7 +24,7 @@ export default function InvoiceFormPage() {
   const units = useApi(() => api.get('/definitions/units'));
   const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
   const warehouses = useApi(() => api.get('/warehouses'));
-  const [state, dispatch] = useReducer(invoiceReducer, undefined, () => newInvoice(today()));
+  const [state, dispatch] = useReducer(invoiceReducer, undefined, () => newInvoice(localIsoDate()));
   const { form, lines } = state;
   const dirty = useMemo(() => isDirty(state), [state]);
   const leaveAllowed = useRef(false);
@@ -85,7 +86,7 @@ export default function InvoiceFormPage() {
 
   const tevkifat = form.invoiceType === 'TEVKIFAT';
   const istisna = form.invoiceType === 'ISTISNA';
-  const totals = useMemo(() => calculateTotals(lines), [lines]);
+  const totals = useMemo(() => calculateTotals(lines.map((l) => visibleTaxFields(l, form.invoiceType))), [lines, form.invoiceType]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -101,7 +102,7 @@ export default function InvoiceFormPage() {
       exchangeRate: form.currencyCode === 'TRY' ? null : toNull(form.exchangeRate),
       notes: toNull(form.notes),
       version: form.version,
-      lines: withoutBlankTail(lines).map((l) => ({
+      lines: withoutBlankTail(lines).map((l) => visibleTaxFields(l, form.invoiceType)).map((l) => ({
         productId: l.product?.id ?? null,
         description: toNull(l.description),
         quantity: Number(l.quantity),
@@ -109,8 +110,8 @@ export default function InvoiceFormPage() {
         unitPrice: toNull(l.unitPrice),
         discountRate: toNull(l.discountRate),
         vatRate: toNull(l.vatRate),
-        withholdingCode: tevkifat ? toNull(l.withholdingCode) : null,
-        withholdingRate: tevkifat ? toNull(l.withholdingRate) : null,
+        withholdingCode: toNull(l.withholdingCode),
+        withholdingRate: toNull(l.withholdingRate),
         exemptionCode: toNull(l.exemptionCode),
         despatchLineId: l.despatchLineId,
       })),

@@ -1,11 +1,14 @@
 // Onay adımlarının (AKS-03) ekrana hazırlanması; saf mantık.
 import { ROLE_LABELS } from '../../utils/format.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 
 const RESULTS = { KABUL: 'Kabul etti', RED: 'Reddetti', AKTARILDI: 'Aktardı' };
 const DAY = 24 * 60 * 60 * 1000;
 
 function waited(since, now) {
-  const days = Math.floor((now - new Date(since)) / DAY);
+  // Takvim günü sayılır: dün 17.00'de gelen iş bu sabah 1 gündür bekliyordur, 24 saat dolması beklenmez
+  const day = (date) => Date.parse(localIsoDate(date));
+  const days = Math.round((day(now) - day(new Date(since))) / DAY);
   return days < 1 ? 'bugünden beri' : `${days} gündür`;
 }
 

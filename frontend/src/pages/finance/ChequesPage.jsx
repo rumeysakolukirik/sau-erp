@@ -5,7 +5,8 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatAmount, CHEQUE_STATUSES, formatDate, formatMoney } from '../../utils/format.js';
+import { formatAmount, CHEQUE_STATUSES, formatDate } from '../../utils/format.js';
+import { totalsByCurrency } from '../../utils/money.js';
 
 /** Çek/senet portföyü ve vade listesi; satırdan işlem (bankaya ver, tahsil, karşılıksız, iade, öde). */
 export default function ChequesPage() {
@@ -37,13 +38,17 @@ export default function ChequesPage() {
     }
   };
 
-  const total = (result.data?.items ?? []).reduce((s, c) => s + Number(c.amount), 0);
+  const totals = totalsByCurrency(result.data?.items ?? []);
 
   return (
     <>
       <div className="page-head">
         <h1>Çek ve Senetler</h1>
-        <span className="badge">Listelenen toplam {formatMoney(total)}</span>
+        <div className="actions">
+          {totals.map(([currency, total]) => (
+            <span key={currency} className="badge">Listelenen toplam {formatAmount(total, currency)}</span>
+          ))}
+        </div>
       </div>
       <div className="filters card">
         <select value={filters.direction} onChange={(e) => { setPage(0); setFilters({ ...filters, direction: e.target.value }); }}>

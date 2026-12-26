@@ -14,6 +14,7 @@ import {
   CHECK_NAMES, formatDate, formatMoney, formatQty, INBOX_SOURCES, INBOX_STATUSES, OBJECTION_METHODS, PROFILES,
 } from '../../utils/format.js';
 import { approvalSteps } from './approvalSteps.js';
+import { daysLeftText } from './inboxForm.js';
 import RejectForm from './RejectForm.jsx';
 import { toast } from '../../utils/toast.js';
 
@@ -148,9 +149,9 @@ export default function InboxDetailPage() {
                 {d.responseDeadline && (
                   <>
                     <dt>Yanıt süresi</dt>
-                    <dd className={d.daysLeft !== null && d.daysLeft <= 2 ? 'debt' : ''}>
+                    <dd className={d.daysLeft <= 2 ? 'debt' : ''}>
                       {formatDate(d.responseDeadline)}
-                      {d.daysLeft !== null && ` (${d.daysLeft < 0 ? 'doldu' : `${d.daysLeft} gün kaldı`})`}
+                      {daysLeftText(d.daysLeft)}
                       {d.responseSentAt && ' · yanıt gönderildi'}
                     </dd>
                   </>

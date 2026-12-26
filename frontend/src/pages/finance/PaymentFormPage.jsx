@@ -7,10 +7,9 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import { newIdempotencyKey } from '../../utils/idempotency.js';
+import { localIsoDate } from '../../utils/returnDraft.js';
 import OpenInvoicesTable from './OpenInvoicesTable.jsx';
 import { toast } from '../../utils/toast.js';
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Tahsilat / ödeme fişi: yöntem, hesap veya çek/senet, açık faturalara kapama (FIN-02..04). */
 export default function PaymentFormPage() {
@@ -20,7 +19,7 @@ export default function PaymentFormPage() {
   const collection = direction === 'COLLECTION';
   const accounts = useApi(() => api.get('/treasury-accounts'));
   const [party, setParty] = useState(null);
-  const [form, setForm] = useState({ method: 'CASH', accountId: '', paymentDate: today(), amount: '', currencyCode: 'TRY', exchangeRate: '', description: '' });
+  const [form, setForm] = useState({ method: 'CASH', accountId: '', paymentDate: localIsoDate(), amount: '', currencyCode: 'TRY', exchangeRate: '', description: '' });
   const [doc, setDoc] = useState({ serialNo: '', drawerName: '', bankName: '', branchName: '', dueDate: '' });
   const [endorseId, setEndorseId] = useState('');
   const [mode, setMode] = useState('auto');

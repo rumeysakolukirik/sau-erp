@@ -20,4 +20,13 @@ describe('approvalSteps', () => {
   it('süreçten önce alınmış belgede bölüm boş kalır', () => {
     expect(approvalSteps({ steps: [] }, now)).toEqual([]);
   });
+
+  it('dün akşam gelen adım ertesi sabah "bugünden beri" görünmez', () => {
+    const waiting = (enteredAt, at) => approvalSteps({
+      steps: [{ nodeId: 'yoneticiOnayi', name: 'Yönetici onayı', role: 'YONETICI', enteredAt }],
+    }, at)[1].text;
+    // Saat dilimi yazılmadığı için yerel saattir
+    expect(waiting('2027-03-09T17:00:00', new Date('2027-03-10T09:00:00'))).toBe('Şu an Yönetici bekleniyor, 1 gündür');
+    expect(waiting('2027-03-10T08:00:00', new Date('2027-03-10T23:00:00'))).toBe('Şu an Yönetici bekleniyor, bugünden beri');
+  });
 });
