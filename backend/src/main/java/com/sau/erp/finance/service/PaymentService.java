@@ -21,6 +21,7 @@ import com.sau.erp.finance.domain.TreasuryMovementType;
 import com.sau.erp.finance.dto.AgingRowDto;
 import com.sau.erp.finance.dto.AllocateRequest;
 import com.sau.erp.finance.dto.AllocationRequest;
+import com.sau.erp.finance.dto.ExchangeDecisionRequest;
 import com.sau.erp.finance.dto.OpenInvoiceDto;
 import com.sau.erp.finance.dto.PaymentDto;
 import com.sau.erp.finance.dto.PaymentRequest;
@@ -72,12 +73,13 @@ public class PaymentService {
     private final JdbcTemplate jdbc;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final ExchangeDifferenceService exchangeDifferences;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
 
     public PaymentService(PaymentRepository payments, PaymentAllocationRepository allocations, ChequeRepository cheques,
                           TreasuryService treasury, ChequeService chequeService, PartyService partyService,
                           CurrencyRepository currencies, JdbcTemplate jdbc, CurrentUserService currentUser,
-                          AuditService audit,
+                          AuditService audit, ExchangeDifferenceService exchangeDifferences,
             com.sau.erp.common.metrics.BusinessMetrics metrics) {
         this.payments = payments;
         this.allocations = allocations;
@@ -89,6 +91,7 @@ public class PaymentService {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.exchangeDifferences = exchangeDifferences;
         this.metrics = metrics;
     }
 
@@ -244,7 +247,7 @@ public class PaymentService {
                 collection ? BigDecimal.ZERO : req.amount(), collection ? req.amount() : BigDecimal.ZERO,
                 currency, rate, userId);
 
-        allocate(p, req.allocations(), Boolean.TRUE.equals(req.autoAllocate()), userId);
+        allocate(p, req.allocations(), Boolean.TRUE.equals(req.autoAllocate()), req.paymentDate(), userId);
         metrics.payment(req.direction().name(), req.method().name(), req.amount().multiply(rate));
         audit.record("PAYMENT", p.getId(), "CREATE", null, Map.of("paymentNo", number, "direction",
                 req.direction().name(), "method", req.method().name(), "amount", req.amount(), "currency", currency), userId);
@@ -260,7 +263,7 @@ public class PaymentService {
             throw new BusinessException("İptal edilmiş fişte kapama yapılamaz");
         }
         Long userId = currentUser.currentUserId();
-        allocate(p, req.allocations(), Boolean.TRUE.equals(req.auto()), userId);
+        allocate(p, req.allocations(), Boolean.TRUE.equals(req.auto()), LocalDate.now(), userId);
         audit.record("PAYMENT", id, "ALLOCATE", null, Map.of("auto", Boolean.TRUE.equals(req.auto())), userId);
         return toDto(p, true);
     }
@@ -283,9 +286,19 @@ public class PaymentService {
         PaymentAllocation a = allocations.findById(allocationId)
                 .filter(x -> x.getPaymentId().equals(id))
                 .orElseThrow(() -> new NotFoundException("Kapama", allocationId));
+        Long userId = currentUser.currentUserId();
         allocations.delete(a);
+        exchangeDifferences.cancelFor(p, a.getInvoiceId(), userId);
         audit.record("PAYMENT", id, "UNALLOCATE", Map.of("invoiceId", a.getInvoiceId(), "amount", a.getAmount()),
-                null, currentUser.currentUserId());
+                null, userId);
+        return toDto(p, true);
+    }
+
+    /** Muhasebenin kur farkı kararı (BR-27). */
+    @Transactional
+    public PaymentDto decideExchangeDifference(Long id, Long differenceId, ExchangeDecisionRequest req) {
+        Payment p = find(id);
+        exchangeDifferences.decide(p, differenceId, req, currentUser.currentUserId());
         return toDto(p, true);
     }
 
@@ -303,6 +316,7 @@ public class PaymentService {
         String desc = "İptal: " + p.getPaymentNo() + (reason == null || reason.isBlank() ? "" : " · " + reason);
         LocalDate today = LocalDate.now();
         allocations.deleteByPaymentId(id);
+        exchangeDifferences.cancelAll(id);
         treasury.reversePayment(id, today, desc);
         partyService.reversePayment(id, today, desc, userId);
         p.cancel();
@@ -338,7 +352,8 @@ public class PaymentService {
      * Kapama (FIN-04). Fatura satırı kilitlenir; bir faturaya kapanan toplam ödenecek tutarı aşamaz (BR-10),
      * fişte dağıtılan toplam fiş tutarını aşamaz. auto: en eski vadeli açık faturadan başlayarak.
      */
-    private void allocate(Payment p, List<AllocationRequest> requested, boolean auto, Long userId) {
+    private void allocate(Payment p, List<AllocationRequest> requested, boolean auto, LocalDate differenceDate,
+                          Long userId) {
         BigDecimal remaining = p.getAmount().subtract(allocations.allocatedFromPayment(p.getId()));
         List<AllocationRequest> plan = new ArrayList<>();
         if (auto) {
@@ -374,9 +389,12 @@ public class PaymentService {
                 errors.add(new FieldViolation("allocations[" + i + "].amount", error));
                 continue;
             }
+            BigDecimal paidBefore = allocations.allocatedFromPayment(p.getId());
+            BigDecimal closedBefore = allocations.allocatedToInvoice(a.invoiceId());
             allocations.findByPaymentIdAndInvoiceId(p.getId(), a.invoiceId()).ifPresentOrElse(
                     existing -> existing.add(a.amount()),
                     () -> allocations.save(new PaymentAllocation(p.getId(), a.invoiceId(), a.amount(), userId)));
+            exchangeDifferences.post(p, a.invoiceId(), a.amount(), paidBefore, closedBefore, differenceDate, userId);
         }
         if (!errors.isEmpty()) {
             throw new ValidationFailedException(errors);
@@ -432,6 +450,7 @@ public class PaymentService {
                 party == null ? null : party.getCode(), party == null ? null : party.displayName(), p.getAccountId(),
                 accountCode, p.getChequeId(), chequeSerial, p.getPaymentDate(), p.getAmount(), p.getCurrencyCode(),
                 p.getExchangeRate(), allocated, p.getAmount().subtract(allocated), p.isAdvance(), p.getDescription(), dtoAllocations,
+                withAllocations ? exchangeDifferences.of(p.getId()) : List.of(),
                 p.getCreatedAt());
     }
 

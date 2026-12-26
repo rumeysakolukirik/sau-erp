@@ -23,6 +23,7 @@ export const TXN_SOURCES = {
   CHEQUE: 'Çek/Senet',
   OPENING: 'Açılış',
   ADJUSTMENT: 'Düzeltme',
+  EXCHANGE_DIFFERENCE: 'Kur farkı',
   REVERSAL: 'Ters kayıt',
 };
 

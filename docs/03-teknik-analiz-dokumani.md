@@ -438,6 +438,27 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## Kur farkı (S25)
+
+**Sorun:** 100 USD'lik fatura 30 kurdan kesilip 35 kurdan tahsil edilirse döviz borcu kapanır, ama TL cari 500 TL açık kalır. BR-27 bu farkın hesaplanıp ayrı satırda gösterilmesini ister.
+
+**Akış:** fatura kapanırken `ExchangeDifferenceService` farkı hesaplar, cariye ayrı bir `EXCHANGE_DIFFERENCE` hareketi yazar ve `exchange_difference` tablosunda iki kuru saklar. Muhasebenin Bugün Masası'na "Kur farkı için karar bekliyor" işi düşer.
+
+| Karar | Sonuç |
+|---|---|
+| Fatura gerekmiyor | Hareket kalır, gerekçe zorunludur |
+| Fatura gerekiyor | Hareket ters kayıtla geri alınır. Aynı farkı kur farkı faturası yazacağı için iki kez sayılmaz. Faturayı muhasebe ayrıca girer |
+
+**Yön:** tahsilatta kur yükselirse, ödemede kur düşerse fark lehimizedir ve cariye borç yazılır. Tersinde alacak yazılır.
+
+**Yuvarlama:** fark birikimli tutardan hesaplanır. Fatura kaç parçada kapanırsa kapansın farkların toplamı kuruşu kuruşuna aynıdır.
+
+**Geri alma:** kapama kaldırılınca veya fiş iptal edilince fark da ters kayıtla geri alınır. Daha önce ters çevrilmiş hareket ikinci kez çevrilmez.
+
+**Sınır:** V15'ten önce yapılmış dövizli kapamalar için geriye dönük fark yazılmaz. Program verginin nasıl uygulanacağına karar vermez.
+
+Testler: `ExchangeDifferenceTest`, `ExchangeDifferenceIntegrationTest`.
+
 ## "Neden bu rakam?" izi (S24)
 
 Cari bakiye, stok miktarı, ortalama maliyet ve kâr rakamının yanındaki **Neden?** bağlantısı, rakamı oluşturan hareketleri açar (IZ-01). Her satırda belge, onaylayan, kaydeden ve zaman görünür (IZ-02).

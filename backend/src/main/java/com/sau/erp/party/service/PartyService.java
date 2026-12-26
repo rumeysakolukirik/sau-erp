@@ -196,10 +196,28 @@ public class PartyService {
     /** İptal edilen tahsilat/ödemenin cari hareketlerini ters kayıtla geri alır. */
     @Transactional
     public int reversePayment(Long paymentId, LocalDate date, String description, Long userId) {
-        var originals = transactionRepository.findByPaymentIdAndSourceTypeNot(paymentId,
-                com.sau.erp.party.domain.TransactionSource.REVERSAL);
+        var originals = transactionRepository.findUnreversedByPaymentId(paymentId);
         originals.forEach(t -> transactionRepository.save(t.reversal(date, description, userId)));
         return originals.size();
+    }
+
+    /** Kur farkı (BR-27), TL hareket: artı tutar cariye borç, eksi tutar alacak yazılır. Hareketin id'sini döner. */
+    @Transactional
+    public Long postExchangeDifference(Long partyId, Long paymentId, LocalDate date, String description,
+                                       BigDecimal differenceTry, Long userId) {
+        return transactionRepository.save(PartyTransaction.forPayment(partyId, paymentId, date,
+                com.sau.erp.party.domain.TransactionSource.EXCHANGE_DIFFERENCE, description,
+                differenceTry.max(BigDecimal.ZERO), differenceTry.negate().max(BigDecimal.ZERO), "TRY",
+                BigDecimal.ONE, userId)).getId();
+    }
+
+    /** Tek bir hareketi ters kayıtla geri alır; daha önce ters çevrildiyse dokunmaz (BR-09). */
+    @Transactional
+    public void reverseTransaction(Long transactionId, LocalDate date, String description, Long userId) {
+        if (!transactionRepository.existsByReversalOfId(transactionId)) {
+            transactionRepository.findById(transactionId)
+                    .ifPresent(t -> transactionRepository.save(t.reversal(date, description, userId)));
+        }
     }
 
     /** Çekten doğan cari hareket (karşılıksız çek). */

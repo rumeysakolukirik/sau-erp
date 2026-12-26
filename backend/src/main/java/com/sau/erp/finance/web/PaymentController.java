@@ -22,6 +22,7 @@ import com.sau.erp.finance.domain.Payment;
 import com.sau.erp.finance.domain.PaymentDirection;
 import com.sau.erp.finance.dto.AgingRowDto;
 import com.sau.erp.finance.dto.AllocateRequest;
+import com.sau.erp.finance.dto.ExchangeDecisionRequest;
 import com.sau.erp.finance.dto.OpenInvoiceDto;
 import com.sau.erp.finance.dto.PaymentDto;
 import com.sau.erp.finance.dto.PaymentRequest;
@@ -78,6 +79,14 @@ public class PaymentController {
     @Operation(summary = "Kapamayı kaldır")
     public ApiResponse<PaymentDto> removeAllocation(@PathVariable Long id, @PathVariable Long allocationId) {
         return ApiResponse.ok(service.removeAllocation(id, allocationId));
+    }
+
+    @PostMapping("/payments/{id}/exchange-differences/{differenceId}/decision")
+    @PreAuthorize(FinanceRoles.WRITE)
+    @Operation(summary = "Kur farkı faturası gerekip gerekmediğine karar ver (BR-27)")
+    public ApiResponse<PaymentDto> decideExchangeDifference(@PathVariable Long id, @PathVariable Long differenceId,
+                                                            @Valid @RequestBody ExchangeDecisionRequest request) {
+        return ApiResponse.ok(service.decideExchangeDifference(id, differenceId, request));
     }
 
     @PutMapping("/payments/{id}/advance")
