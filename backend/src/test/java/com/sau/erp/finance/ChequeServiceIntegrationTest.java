@@ -37,9 +37,9 @@ class ChequeServiceIntegrationTest extends IntegrationTestBase {
     private static final AtomicInteger SEQ = new AtomicInteger();
     private static final AtomicInteger IBAN = new AtomicInteger();
     private static final String[] CUSTOMER_VKN = {"6301517295", "6302517294", "6303517293", "6304517292", "6305517291",
-            "6306517290", "6307517299", "6308517298", "6309517297", "6310517294", "6311517293", "6312517292"};
+            "6306517290", "6307517299", "6308517298", "6309517297", "6310517294", "6311517293", "6312517292", "6325517297"};
     private static final String[] SUPPLIER_VKN = {"6313517291", "6314517290", "6315517299", "6316517298", "6317517297",
-            "6318517296", "6319517295", "6320517292", "6321517291", "6322517290", "6323517299", "6324517298"};
+            "6318517296", "6319517295", "6320517292", "6321517291", "6322517290", "6323517299", "6324517298", "6326517296"};
 
     private final LocalDate today = LocalDate.now();
     private int n;
@@ -104,6 +104,22 @@ class ChequeServiceIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void fisi_iptal_edilen_veya_iade_edilen_cekin_serisi_yeniden_girilebilir() throws Exception {
+        Map<String, Object> wrong = document("COLLECTION", "CHEQUE", customer, 500, "YG1", 30);
+        cancel(paymentId(create(wrong))).andExpect(status().isOk());
+
+        Map<String, Object> corrected = document("COLLECTION", "CHEQUE", customer, 550, "YG1", 30);
+        long cheque = chequeId(create(corrected));
+        post("/api/v1/payments", corrected).andExpect(status().isConflict());            // elimizdeyken ikinci kez girilemez
+        act(cheque, "bounce", null).andExpect(status().isOk());
+        post("/api/v1/payments", corrected).andExpect(status().isConflict());            // karşılıksız çek hâlâ bizde
+        act(cheque, "return", null).andExpect(status().isOk());
+
+        create(corrected);
+        assertThat(balance(customer)).isEqualTo(-550.0);
+    }
+
+    @Test
     void ciro_fisi_iptal_edilince_cek_portfoye_doner_ve_yeniden_kullanilir() throws Exception {
         long cheque = chequeId(create(document("COLLECTION", "CHEQUE", customer, 300, "CR1", 30)));
         String endorsed = create(endorse(cheque, 300));
@@ -112,7 +128,9 @@ class ChequeServiceIntegrationTest extends IntegrationTestBase {
         cancel(paymentId(endorsed)).andExpect(status().isOk());
 
         cheque(cheque).andExpect(jsonPath("$.data.status").value("PORTFOLIO"))
-                .andExpect(jsonPath("$.data.movements[*].toStatus", contains("PORTFOLIO", "ENDORSED", "PORTFOLIO")));
+                .andExpect(jsonPath("$.data.movements[*].toStatus", contains("PORTFOLIO", "ENDORSED", "PORTFOLIO")))
+                .andExpect(jsonPath("$.data.currentHolderPartyId").doesNotExist())
+                .andExpect(jsonPath("$.data.currentHolderName").doesNotExist());
         assertThat(balance(supplier)).isZero();
         assertThat(balance(customer)).as("müşterinin tahsilatı etkilenmez").isEqualTo(-300.0);
         act(cheque, "deposit", Map.of("accountId", bank)).andExpect(jsonPath("$.data.status").value("IN_BANK"));

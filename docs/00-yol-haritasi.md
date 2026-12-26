@@ -111,3 +111,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S27 — Kaydedilmemiş fatura için çıkış uyarısı, fatura formunda `useReducer` | ✅ |
 | S28 — Tahsilatın iki kez yazılmaması (`Idempotency-Key`), eşzamanlı kapamada fiş kilidi, `PaymentAllocationService` | ✅ |
 | S29 — Çek/senet testleri: iptal, arama, hesap seçimi, yanlış durum ve dövizli karşılıksız çek (`ChequeServiceIntegrationTest`) | ✅ |
+| S30 — İptal veya iade edilen çekin yeniden girilebilmesi, ciro iptalinde eski hamilin silinmesi (V17) | ✅ |
