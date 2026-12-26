@@ -110,3 +110,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S26 — Satış rolü ürün kartında alış fiyatını görmez (MAL-03) | ✅ |
 | S27 — Kaydedilmemiş fatura için çıkış uyarısı, fatura formunda `useReducer` | ✅ |
 | S28 — Tahsilatın iki kez yazılmaması (`Idempotency-Key`), eşzamanlı kapamada fiş kilidi, `PaymentAllocationService` | ✅ |
+| S29 — Çek/senet testleri: iptal, arama, hesap seçimi, yanlış durum ve dövizli karşılıksız çek (`ChequeServiceIntegrationTest`) | ✅ |
