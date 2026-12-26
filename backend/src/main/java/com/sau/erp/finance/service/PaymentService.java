@@ -11,6 +11,7 @@ import com.sau.erp.finance.domain.AccountType;
 import com.sau.erp.finance.domain.Cheque;
 import com.sau.erp.finance.domain.ChequeDirection;
 import com.sau.erp.finance.domain.ChequeKind;
+import com.sau.erp.finance.domain.ChequeStatus;
 import com.sau.erp.finance.domain.Payment;
 import com.sau.erp.finance.domain.PaymentAllocation;
 import com.sau.erp.finance.domain.PaymentDirection;
