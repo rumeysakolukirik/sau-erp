@@ -120,6 +120,12 @@ public class InvoiceService {
         return toDetail(find(id));
     }
 
+    /** Satırı işlem bitene kadar kilitler; gönderim, durum sorgusu ve iptal aynı anda çalışamaz. */
+    public Invoice findForUpdate(Long id) {
+        repository.lockById(id);
+        return find(id);
+    }
+
     public Invoice find(Long id) {
         Invoice inv = repository.findById(id).orElseThrow(() -> new NotFoundException("Fatura", id));
         if (inv.getDirection() != InvoiceDirection.SALES) {
@@ -431,7 +437,7 @@ public class InvoiceService {
     static final class EInvoiceSubmissionMapper {
         static InvoiceDetailDto.Submission toDto(EInvoiceSubmission s) {
             return new InvoiceDetailDto.Submission(s.getAttemptNo(), s.getIntegrator(), s.getEnvelopeId(),
-                    s.getStatus().name(), s.getResponseCode(), s.getResponseMessage(), s.getSentAt(), s.getRespondedAt());
+                    s.getStatus().name(), s.getResponseCode(), s.getResponseMessage(), s.getSentAt(), s.getRespondedAt(), s.getCheckedAt());
         }
     }
 
