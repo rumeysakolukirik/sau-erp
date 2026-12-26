@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
@@ -28,6 +29,11 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Page<Payment> search(@Param("directions") Collection<PaymentDirection> directions,
                          @Param("statuses") Collection<Payment.Status> statuses,
                          @Param("partyId") long partyId, Pageable pageable);
+
+    /** Çek/senetle yapılmış, iptal edilmemiş tahsilat fişlerinin id'leri; fişler sonra tek tek kilitlenir. */
+    @Query("select p.id from Payment p where p.chequeId = :chequeId and p.direction = com.sau.erp.finance.domain.PaymentDirection.COLLECTION"
+            + " and p.status = com.sau.erp.finance.domain.Payment.Status.POSTED order by p.id")
+    List<Long> findPostedCollectionIds(@Param("chequeId") Long chequeId);
 
     @Query(value = "select nextval('payment_collection_no_seq')", nativeQuery = true)
     long nextCollectionNumber();

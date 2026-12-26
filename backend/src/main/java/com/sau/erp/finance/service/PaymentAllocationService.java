@@ -156,6 +156,19 @@ public class PaymentAllocationService {
         return a;
     }
 
+    /**
+     * Karşılıksız çekte fişin bütün kapamalarını ve kur farklarını kaldırır; fiş kayıtlı kalır, faturalar yeniden açılır.
+     *
+     * @return serbest kalan tutar (fişin para biriminde)
+     */
+    public BigDecimal releaseAll(Payment p, Long userId) {
+        BigDecimal released = BigDecimal.ZERO;
+        for (PaymentAllocation a : allocations.findByPaymentIdOrderByIdAsc(p.getId())) {
+            released = released.add(remove(p, a.getId(), userId).getAmount());
+        }
+        return released;
+    }
+
     /** Fiş iptalinde bütün kapamaları kaldırır. */
     public void removeAll(Payment p) {
         allocations.deleteByPaymentId(p.getId());

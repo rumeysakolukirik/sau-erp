@@ -457,6 +457,8 @@ Anahtar her tıklamada değil form başına üretilir. Bağlantı koptuğunda il
 
 **Yeni bir uca eklemek:** Servis metodunda `idempotency.execute(anahtar, işlem, istek, kaydet, kimlik, oku)` çağrılır. Virman, elle cari hareket ve stok girişi henüz korunmuyor.
 
+**Karşılıksız çek:** `ChequeService.bounce` önce çekin tahsilat fişini kilitler, sonra bütün kapamaları ve kur farklarını kaldırır. Fatura yeniden açılır, müşteri çekin tahsilattaki kurla TL karşılığı kadar borçlanır.
+
 ## Kaydedilmemiş fatura uyarısı (S27)
 
 Fatura formunda değişiklik varken menüye tıklanırsa, geri tuşuna basılırsa veya sekme kapatılırsa program önce sorar. Değişiklik geri alındıysa veya fatura kaydedildiyse sormaz.
