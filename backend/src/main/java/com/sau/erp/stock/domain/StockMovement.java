@@ -59,6 +59,13 @@ public class StockMovement {
     @Column(name = "reversal_of_id")
     private Long reversalOfId;
 
+    @Column(name = "lot_id")
+    private Long lotId;
+
+    /** En yakın tarihli parti yerine başkası seçildiyse gerekçesi (SKT-02). */
+    @Column(name = "lot_reason", length = 300)
+    private String lotReason;
+
     @Column(length = 500)
     private String description;
 
@@ -119,6 +126,20 @@ public class StockMovement {
         return m;
     }
 
+    /** Fire hareketi: çıkış, o günkü ortalama maliyetle değerlenir. */
+    public static StockMovement waste(Long productId, Long warehouseId, LocalDate date, BigDecimal quantity,
+                                      BigDecimal unitCost, String description, Long userId) {
+        return new StockMovement(productId, warehouseId, date, MovementType.WASTE, quantity.negate(), unitCost,
+                description, userId);
+    }
+
+    /** Partiyi yazar; yalnızca kayıttan önce çağrılır. */
+    public StockMovement withLot(Long lotId, String lotReason) {
+        this.lotId = lotId;
+        this.lotReason = lotReason;
+        return this;
+    }
+
     /** Bu hareketi tersine çeviren kayıt (iptal). */
     public StockMovement reversal(LocalDate date, String description, Long userId) {
         StockMovement m = new StockMovement(productId, warehouseId, date, MovementType.REVERSAL,
@@ -126,6 +147,7 @@ public class StockMovement {
         m.reversalOfId = id;
         m.despatchLineId = despatchLineId;
         m.invoiceLineId = invoiceLineId;
+        m.lotId = lotId;
         return m;
     }
 
@@ -140,6 +162,8 @@ public class StockMovement {
     public Long getInvoiceLineId() { return invoiceLineId; }
     public UUID getTransferGroup() { return transferGroup; }
     public Long getReversalOfId() { return reversalOfId; }
+    public Long getLotId() { return lotId; }
+    public String getLotReason() { return lotReason; }
     public String getDescription() { return description; }
     public Instant getCreatedAt() { return createdAt; }
 }

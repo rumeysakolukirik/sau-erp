@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { fieldErrors } from '../../utils/format.js';
+import { EXPIRY_KINDS, fieldErrors } from '../../utils/format.js';
+import { toast } from '../../utils/toast.js';
 
 const EMPTY = {
   code: '', name: '', productType: 'GOODS', unitId: '', vatRateId: '', barcode: '',
-  purchasePrice: '', salesPrice: '', currencyCode: 'TRY', trackStock: true, minStock: '', version: null,
+  purchasePrice: '', salesPrice: '', currencyCode: 'TRY', trackStock: true, minStock: '', expiryKind: '', expiryWarnDays: '', version: null,
 };
 const toNull = (v) => (v === '' || v === undefined ? null : v);
 
@@ -16,7 +17,7 @@ export default function ProductFormPage() {
   const editing = Boolean(id);
   const navigate = useNavigate();
   const units = useApi(() => api.get('/definitions/units'));
-  const vats = useApi(() => api.get('/definitions/vat-rates', { activeOnly: true }));
+  const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -52,10 +53,13 @@ export default function ProductFormPage() {
       salesPrice: toNull(form.salesPrice),
       trackStock: goods && form.trackStock,
       minStock: goods && form.trackStock ? toNull(form.minStock) : null,
+      expiryKind: goods && form.trackStock ? toNull(form.expiryKind) : null,
+      expiryWarnDays: goods && form.trackStock && form.expiryKind ? toNull(form.expiryWarnDays) : null,
       version: editing ? form.version : null,
     };
     try {
       const saved = editing ? await api.put(`/products/${id}`, body) : await api.post('/products', body);
+      toast('Ürün kaydedildi');
       navigate(`/stok/urunler/${saved.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -134,6 +138,19 @@ export default function ProductFormPage() {
             {form.trackStock && (
               <Field label="Minimum stok" error={errors.minStock}>
                 <input type="number" min="0" step="0.0001" value={form.minStock} onChange={set('minStock')} />
+              </Field>
+            )}
+            {form.trackStock && (
+              <Field label="Parti ve tarih takibi" error={errors.expiryKind}>
+                <select value={form.expiryKind} onChange={set('expiryKind')}>
+                  <option value="">Yok</option>
+                  {Object.entries(EXPIRY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </Field>
+            )}
+            {form.trackStock && form.expiryKind && (
+              <Field label="Kaç gün kala uyarılsın" error={errors.expiryWarnDays}>
+                <input type="number" min="0" max="365" value={form.expiryWarnDays} onChange={set('expiryWarnDays')} placeholder="Genel ayar" />
               </Field>
             )}
           </>

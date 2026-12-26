@@ -123,7 +123,7 @@ public class InboxCheckService {
         // Ticari fatura yanıt süresi
         if (d.isCommercial() && d.getResponseDeadline() != null) {
             long left = ChronoUnit.DAYS.between(today, d.getResponseDeadline());
-            int soon = Integer.parseInt(parameters.get("inbox.dueSoonDays", "2"));
+            int soon = parameters.getInt(ParameterService.DUE_SOON_DAYS, 2);
             r.add(left < 0
                     ? new InboxCheckResult(CheckCode.DEADLINE, CheckOutcome.FAIL, "Yanıt süresi doldu; fatura kabul edilmiş sayılır")
                     : left <= soon

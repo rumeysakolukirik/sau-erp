@@ -10,6 +10,8 @@ import com.sau.erp.stock.domain.ProductType;
 import com.sau.erp.stock.repository.ProductRepository;
 import com.sau.erp.stock.repository.StockMovementRepository;
 import com.sau.erp.stock.service.ProductService;
+import com.sau.erp.stock.service.BranchScope;
+import com.sau.erp.stock.service.LotService;
 import com.sau.erp.stock.service.StockService;
 import com.sau.erp.stock.service.WarehouseService;
 import com.sau.erp.user.service.CurrentUserService;
@@ -48,13 +50,16 @@ class StockServiceTest {
     @Mock AuditService audit;
     @Mock com.sau.erp.common.metrics.BusinessMetrics metrics;
 
+    @Mock LotService lots;
+    @Mock BranchScope scope;
+
     @InjectMocks StockService service;
 
     /** Kaydedilmemiş ürün: kimliği (id) null olduğundan eşleştiricilerde any() kullanılır. */
     private static Product product(ProductType type) {
         Product p = new Product("P1", 1L);
         p.apply("P1", "Vida", type, new UnitOfMeasure("ADET", "Adet", "C62"),
-                new VatRate(new BigDecimal("20"), "KDV %20"), null, null, null, "TRY", true, null);
+                new VatRate(new BigDecimal("20"), "KDV %20"), null, null, null, "TRY", true, null, null, null);
         return p;
     }
 

@@ -1,5 +1,6 @@
 package com.sau.erp.migration;
 
+import com.sau.erp.common.csv.CsvValues;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -18,6 +19,19 @@ class CsvValuesTest {
         assertThat(CsvValues.decimal("-200")).isEqualByComparingTo(new BigDecimal("-200"));
         assertThat(CsvValues.decimal("")).isNull();
         assertThatThrownBy(() -> CsvValues.decimal("12a")).hasMessageContaining("Sayı okunamadı");
+    }
+
+    @Test
+    void binlik_mi_ondalik_mi_belli_olmayan_sayi_tahmin_edilmez() {
+        assertThatThrownBy(() -> CsvValues.decimal("1.500")).hasMessageContaining("1500").hasMessageContaining("virgülle");
+        assertThatThrownBy(() -> CsvValues.decimal("-12.750")).hasMessageContaining("binlik mi");
+        assertThatThrownBy(() -> CsvValues.decimal("1.234.567")).hasMessageContaining("1234567");
+        assertThatThrownBy(() -> CsvValues.decimal("1,234.56")).hasMessageContaining("Sayı okunamadı");
+        // Tek anlamlı yazımlar okunmaya devam eder
+        assertThat(CsvValues.decimal("1.500,00")).isEqualByComparingTo("1500");
+        assertThat(CsvValues.decimal("0.125")).isEqualByComparingTo("0.125");
+        assertThat(CsvValues.decimal("95.5")).isEqualByComparingTo("95.5");
+        assertThat(CsvValues.decimal("1500.250")).isEqualByComparingTo("1500.25");
     }
 
     @Test

@@ -67,6 +67,9 @@ public class Payment {
     @Column(nullable = false, length = 10)
     private Status status = Status.POSTED;
 
+    @Column(name = "is_advance", nullable = false)
+    private boolean advance;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -102,6 +105,10 @@ public class Payment {
         this.status = Status.CANCELLED;
     }
 
+    public void markAdvance(boolean advance) {
+        this.advance = advance;
+    }
+
     public Long getId() { return id; }
     public String getPaymentNo() { return paymentNo; }
     public PaymentDirection getDirection() { return direction; }
@@ -115,6 +122,7 @@ public class Payment {
     public BigDecimal getExchangeRate() { return exchangeRate; }
     public String getDescription() { return description; }
     public Status getStatus() { return status; }
+    public boolean isAdvance() { return advance; }
     public Instant getCreatedAt() { return createdAt; }
     public Integer getVersion() { return version; }
 }

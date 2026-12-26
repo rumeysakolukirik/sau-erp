@@ -35,7 +35,7 @@ jobs:
             -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
             | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
           MFA=$(curl -s -H "Authorization: Bearer $ADMIN" http://localhost:8180/admin/realms/erp/roles/MFA_REQUIRED)
-          for ROLE in YONETICI MUHASEBE; do
+          for ROLE in YONETICI MUHASEBE BOLGE_MUDURU; do
             curl -s -o /dev/null -w "$ROLE: %{http_code}\n" -X DELETE -H "Authorization: Bearer $ADMIN" \
               -H 'Content-Type: application/json' -d "[$MFA]" \
               "http://localhost:8180/admin/realms/erp/roles/$ROLE/composites"

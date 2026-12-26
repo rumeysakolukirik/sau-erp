@@ -1,7 +1,8 @@
 // Fatura tutar hesabı — backend'deki InvoiceCalculator (BR-07) ile aynı kurallar.
 // Satır bazında 2 ondalık, yarım yukarı yuvarlama. Ekranda canlı önizleme içindir; kesin tutar backend'de hesaplanır.
 
-const round2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+// İkili sayı hatası (2,135 → 2,13499…) 15 anlamlı haneye indirilerek temizlenir; sonra yarım kuruş yukarı yuvarlanır
+const round2 = (v) => Math.round(Number((v * 100).toPrecision(15))) / 100;
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
 
 export function calculateLine(line) {

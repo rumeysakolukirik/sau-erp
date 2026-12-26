@@ -12,14 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
@@ -61,18 +59,32 @@ public class AttachmentService {
         if (!ALLOWED.contains(type)) {
             throw ValidationFailedException.of("file", "İzin verilen türler: PDF, XML, PNG, JPEG");
         }
-        checkSignature(file, type);
+        byte[] content;
+        try {
+            content = file.getBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException("Dosya okunamadı", e);
+        }
+        String name = file.getOriginalFilename() == null ? "dosya" : Path.of(file.getOriginalFilename()).getFileName().toString();
+        return store(name, type, content);
+    }
+
+    /** Başka bir kanaldan (ör. e-posta eki) gelen dosyayı saklar; içerik türüyle uyuşmalıdır. */
+    @Transactional
+    public AttachmentDto store(String name, String type, byte[] content) {
+        if (!matchesType(content, type)) {
+            throw ValidationFailedException.of("file", "Dosya içeriği bildirilen türle (" + type + ") uyuşmuyor");
+        }
         LocalDate today = LocalDate.now();
         Path dir = root.resolve(String.valueOf(today.getYear())).resolve(String.format("%02d", today.getMonthValue()));
         Path target = dir.resolve(UUID.randomUUID().toString());
-        try (InputStream in = new DigestInputStream(file.getInputStream(), MessageDigest.getInstance("SHA-256"))) {
+        try {
             Files.createDirectories(dir);
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            String sha = HexFormat.of().formatHex(((DigestInputStream) in).getMessageDigest().digest());
-            String name = file.getOriginalFilename() == null ? "dosya" : Path.of(file.getOriginalFilename()).getFileName().toString();
+            Files.write(target, content);
+            String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
             Attachment a = repository.save(new Attachment(name.length() > 255 ? name.substring(0, 255) : name, type,
-                    file.getSize(), sha, root.relativize(target).toString(), currentUser.currentUserId()));
-            log.info("Dosya yüklendi: id={} ad={} boyut={} sha256={}", a.getId(), name, file.getSize(), sha);
+                    content.length, sha, root.relativize(target).toString(), currentUser.currentUserId()));
+            log.info("Dosya yüklendi: id={} ad={} boyut={} sha256={}", a.getId(), name, content.length, sha);
             return AttachmentDto.from(a);
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("Dosya kaydedilemedi", e);
@@ -100,23 +112,15 @@ public class AttachmentService {
      * Tarayıcının bildirdiği türe güvenilmez: dosyanın ilk baytları türle uyuşmalı (PDF "%PDF", PNG imzası,
      * JPEG FFD8FF, XML "<"). Aksi halde ör. "fatura.pdf" adıyla HTML/script yüklenebilirdi.
      */
-    static void checkSignature(MultipartFile file, String type) {
-        byte[] head = new byte[8];
-        int n;
-        try (InputStream in = file.getInputStream()) {
-            n = in.readNBytes(head, 0, head.length);
-        } catch (IOException e) {
-            throw new IllegalStateException("Dosya okunamadı", e);
-        }
-        boolean ok = switch (type) {
+    public static boolean matchesType(byte[] content, String type) {
+        byte[] head = Arrays.copyOf(content, Math.min(content.length, 8));
+        int n = head.length;
+        return switch (type) {
             case "application/pdf" -> startsWith(head, n, '%', 'P', 'D', 'F');
             case "image/png" -> startsWith(head, n, 0x89, 'P', 'N', 'G');
             case "image/jpeg" -> startsWith(head, n, 0xFF, 0xD8, 0xFF);
             default -> isXml(head, n);
         };
-        if (!ok) {
-            throw ValidationFailedException.of("file", "Dosya içeriği bildirilen türle (" + type + ") uyuşmuyor");
-        }
     }
 
     private static boolean startsWith(byte[] head, int n, int... sig) {

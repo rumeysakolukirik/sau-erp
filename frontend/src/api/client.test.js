@@ -54,6 +54,23 @@ describe('api istemcisi ve kimlik', () => {
     expect(options.headers.Authorization).toBe('Bearer abc.def.ghi');
   });
 
+  it('kaydetme anahtarı verilirse Idempotency-Key başlığıyla gider', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 201, json: async () => ({ success: true, data: {} }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await api.post('/payments', { amount: 5 }, { idempotencyKey: 'anahtar-1' });
+    await api.post('/payments', { amount: 5 });
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBe('anahtar-1');
+    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('Idempotency-Key');
+  });
+
+  it('iptal sinyali fetch çağrısına iletilir', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200, json: async () => ({ success: true, data: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const { signal } = new AbortController();
+    await api.get('/parties', { q: 'a' }, { signal });
+    expect(fetchMock.mock.calls[0][1].signal).toBe(signal);
+  });
+
   it('401 yanıtında onUnauthorized çağrılır ve UNAUTHORIZED hatası fırlar', async () => {
     stubFetch(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Oturum açmanız gerekiyor' } });
     const onUnauthorized = vi.fn();
@@ -61,5 +78,12 @@ describe('api istemcisi ve kimlik', () => {
 
     await expect(api.get('/definitions/units')).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it('dosya açılamazsa sunucunun hata mesajı gösterilir', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false, status: 403, json: async () => ({ success: false, error: { code: 'FORBIDDEN', message: 'Bu dosyayı açma yetkiniz yok' } }),
+    }));
+    await expect(api.openBlob('/attachments/5')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Bu dosyayı açma yetkiniz yok' });
   });
 });

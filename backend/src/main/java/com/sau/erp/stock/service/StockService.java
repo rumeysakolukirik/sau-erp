@@ -6,6 +6,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.parameter.ParameterService;
+import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.domain.StockMovement;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,11 +49,13 @@ public class StockService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
+    private final LotService lots;
+    private final BranchScope scope;
 
     public StockService(StockMovementRepository movementRepository, ProductRepository productRepository,
                         ProductService productService, WarehouseService warehouseService,
                         ParameterService parameters, CurrentUserService currentUser, AuditService audit,
-            com.sau.erp.common.metrics.BusinessMetrics metrics) {
+            com.sau.erp.common.metrics.BusinessMetrics metrics, LotService lots, BranchScope scope) {
         this.movementRepository = movementRepository;
         this.productRepository = productRepository;
         this.productService = productService;
@@ -60,6 +64,8 @@ public class StockService {
         this.currentUser = currentUser;
         this.audit = audit;
         this.metrics = metrics;
+        this.lots = lots;
+        this.scope = scope;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -67,9 +73,15 @@ public class StockService {
     public List<StockBalanceDto> balances(Long warehouseId, Long productId) {
         if (productId != null) {
             List<StockBalanceDto> rows = movementRepository.balancesByProduct(productId);
-            return warehouseId == null ? rows : rows.stream().filter(r -> r.warehouseId().equals(warehouseId)).toList();
+            return visibleRows(warehouseId == null ? rows
+                    : rows.stream().filter(r -> r.warehouseId().equals(warehouseId)).toList());
         }
-        return warehouseId != null ? movementRepository.balancesByWarehouse(warehouseId) : movementRepository.balances();
+        return visibleRows(warehouseId != null ? movementRepository.balancesByWarehouse(warehouseId)
+                : movementRepository.balances());
+    }
+
+    private List<StockBalanceDto> visibleRows(List<StockBalanceDto> rows) {
+        return scope.filter(rows, StockBalanceDto::warehouseId);
     }
 
     public List<BelowMinDto> belowMinimum() {
@@ -79,12 +91,21 @@ public class StockService {
     public PageResponse<StockMovementDto> movements(Long productId, Long warehouseId, int page, int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         if (productId != null) {
-            return PageResponse.of(movementRepository.movementsOfProduct(productId, pageable), m -> m);
+            var visible = scope.visibleWarehouses();
+            return PageResponse.of(visible == null ? movementRepository.movementsOfProduct(productId, pageable)
+                    : movementRepository.movementsOfProductIn(productId, visible, pageable), this::visible);
         }
         if (warehouseId != null) {
-            return PageResponse.of(movementRepository.movementsOfWarehouse(warehouseId, pageable), m -> m);
+            scope.require(warehouseId);
+            return PageResponse.of(movementRepository.movementsOfWarehouse(warehouseId, pageable), this::visible);
         }
         throw ValidationFailedException.of("productId", "Ürün veya depo seçilmelidir");
+    }
+
+    private StockMovementDto visible(StockMovementDto m) {
+        boolean seesCost = currentUser.hasRole(Roles.DEPO) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.YONETICI);
+        return seesCost ? m : m.withoutCost();
     }
 
     // ------------------------------------------------------------------ komutlar
@@ -108,12 +129,27 @@ public class StockService {
         }
         Long userId = currentUser.currentUserId();
         StockMovement m = movementRepository.save(StockMovement.manual(product.getId(), warehouse.getId(),
-                req.movementDate(), req.movementType(), req.quantity(), req.unitCost(), req.description(), userId));
+                req.movementDate(), req.movementType(), req.quantity(), req.unitCost(), req.description(), userId)
+                .withLot(manualLot(product, warehouse.getId(), req), null));
         audit.record("STOCK_MOVEMENT", m.getId(), "MANUAL_" + req.movementType().name(), null, Map.of(
                 "product", product.getCode(), "warehouse", warehouse.getCode(), "quantity", req.quantity()), userId);
         log.info("Elle stok hareketi: {} {} depo={} miktar={}", req.movementType(), product.getCode(),
                 warehouse.getCode(), req.quantity());
         return toDto(m, product, warehouse.getCode());
+    }
+
+    /** Fazla veya açılış partiye girer; eksik, sayılan partiden düşer (tarihi geçmiş olsa da sayılabilir). */
+    private Long manualLot(Product product, Long warehouseId, ManualMovementRequest req) {
+        if (!product.tracksExpiry()) {
+            return null;
+        }
+        if (req.quantity().signum() > 0 && req.lotId() == null) {
+            return lots.receive(product, req.quantity(), req.lotNo(), req.expiryDate(), null).lotId();
+        }
+        if (req.lotId() == null) {
+            throw ValidationFailedException.of("lotId", "Eksik çıkan partiyi seçin (BR-30)");
+        }
+        return lots.requireInLot(product, req.lotId(), warehouseId, req.quantity().negate());
     }
 
     @Transactional
@@ -123,6 +159,12 @@ public class StockService {
         }
         var from = warehouseService.requireActive(req.fromWarehouseId());
         var to = warehouseService.requireActive(req.toWarehouseId());
+        if (from.isBranch()) {
+            throw new BusinessException("Şubeden çıkış yetkili onayı ister; mal bu ekrandan gönderilemez");
+        }
+        if (to.isBranch()) {
+            throw new BusinessException("Şubeye mal sevk irsaliyesiyle gönderilir; Transferler ekranından hazırlayın (TRF-03)");
+        }
 
         Map<Long, BigDecimal> totals = new LinkedHashMap<>();
         Map<Long, Product> products = new LinkedHashMap<>();
@@ -138,12 +180,14 @@ public class StockService {
         List<StockMovementDto> result = new ArrayList<>();
         for (var e : totals.entrySet()) {
             Product p = products.get(e.getKey());
-            StockMovement out = movementRepository.save(StockMovement.transfer(p.getId(), from.getId(),
-                    req.movementDate(), false, e.getValue(), group, desc, userId));
-            StockMovement in = movementRepository.save(StockMovement.transfer(p.getId(), to.getId(),
-                    req.movementDate(), true, e.getValue(), group, desc, userId));
-            result.add(toDto(out, p, from.getCode()));
-            result.add(toDto(in, p, to.getCode()));
+            for (LotService.Share s : lots.allocate(p, from.getId(), e.getValue(), LotService.today(), null, null)) {
+                StockMovement out = movementRepository.save(StockMovement.transfer(p.getId(), from.getId(),
+                        req.movementDate(), false, s.quantity(), group, desc, userId).withLot(s.lotId(), null));
+                StockMovement in = movementRepository.save(StockMovement.transfer(p.getId(), to.getId(),
+                        req.movementDate(), true, s.quantity(), group, desc, userId).withLot(s.lotId(), null));
+                result.add(toDto(out, p, from.getCode()));
+                result.add(toDto(in, p, to.getCode()));
+            }
         }
         log.info("Depo transferi {}: {} → {}, {} kalem", group, from.getCode(), to.getCode(), totals.size());
         return new TransferResultDto(group, result);
@@ -177,12 +221,36 @@ public class StockService {
         }
     }
 
-    /** Faturadan stok hareketi yazar (fatura onayı). Miktar kontrolü çağıran tarafta yapılır. */
+    /** Faturadan satış çıkışı (fatura onayı): tarihi en yakın partiden başlar. Miktar kontrolü çağıran tarafta yapılır. */
     @Transactional
-    public void recordInvoiceMovement(Long productId, Long warehouseId, java.time.LocalDate date, MovementType type,
-                                      BigDecimal signedQuantity, Long invoiceLineId, String description, Long userId) {
-        movementRepository.save(StockMovement.fromInvoice(productId, warehouseId, date, type, signedQuantity,
-                invoiceLineId, description, userId));
+    public void recordInvoiceSale(Product p, Long warehouseId, LocalDate date, BigDecimal quantity, Long invoiceLineId,
+                                  String description, Long userId) {
+        for (LotService.Share s : lots.allocate(p, warehouseId, quantity, LotService.today(), null, null)) {
+            save(p, warehouseId, date, MovementType.SALE, s.quantity().negate(), invoiceLineId, description, userId, s);
+        }
+    }
+
+    /** İade faturası: mal, satıldığı partiye geri girer. */
+    @Transactional
+    public void recordInvoiceReturn(Product p, Long warehouseId, LocalDate date, BigDecimal quantity, Long invoiceLineId,
+                                    Long originalLineId, Long originalDespatchLineId, String description, Long userId) {
+        for (LotService.Share s : lots.returned(p, quantity, originalLineId, originalDespatchLineId)) {
+            save(p, warehouseId, date, MovementType.SALES_RETURN, s.quantity(), invoiceLineId, description, userId, s);
+        }
+    }
+
+    /** Alış faturasıyla gelen mal; partiyle izlenen üründe parti ve tarih zorunludur. */
+    @Transactional
+    public void recordPurchase(Product p, Long warehouseId, LocalDate date, BigDecimal quantity, Long invoiceLineId,
+                               String lotNo, LocalDate expiryDate, String description, Long userId) {
+        save(p, warehouseId, date, MovementType.PURCHASE, quantity, invoiceLineId, description, userId,
+                lots.receive(p, quantity, lotNo, expiryDate, date));
+    }
+
+    private void save(Product p, Long warehouseId, LocalDate date, MovementType type, BigDecimal signedQuantity,
+                      Long invoiceLineId, String description, Long userId, LotService.Share share) {
+        movementRepository.save(StockMovement.fromInvoice(p.getId(), warehouseId, date, type, signedQuantity,
+                invoiceLineId, description, userId).withLot(share.lotId(), share.reason()));
     }
 
     /**
@@ -190,7 +258,7 @@ public class StockService {
      * (ör. iade faturasının iptali) önce yeterli stok kontrol edilir.
      */
     @Transactional
-    public int reverseInvoiceMovements(java.util.Collection<Long> invoiceLineIds, java.time.LocalDate date,
+    public int reverseInvoiceMovements(java.util.Collection<Long> invoiceLineIds, LocalDate date,
                                        String description, Long userId) {
         if (invoiceLineIds.isEmpty()) {
             return 0;
@@ -205,6 +273,7 @@ public class StockService {
             }
         }
         outgoingByWarehouse.forEach((warehouseId, out) -> ensureAvailable(out, warehouseId));
+        lots.ensureReversible(originals);
         originals.forEach(m -> movementRepository.save(m.reversal(date, description, userId)));
         return originals.size();
     }
@@ -218,9 +287,11 @@ public class StockService {
         return p;
     }
 
-    private static StockMovementDto toDto(StockMovement m, Product p, String warehouseCode) {
+    private StockMovementDto toDto(StockMovement m, Product p, String warehouseCode) {
+        var lot = m.getLotId() == null ? null : lots.find(m.getLotId());
         return new StockMovementDto(m.getId(), m.getMovementDate(), m.getMovementType(), p.getId(), p.getCode(),
                 p.getName(), m.getWarehouseId(), warehouseCode, m.getQuantity(), m.getUnitCost(), m.getDescription(),
-                m.getDespatchLineId(), m.getTransferGroup());
+                m.getDespatchLineId(), m.getTransferGroup(), lot == null ? null : lot.getLotNo(),
+                lot == null ? null : lot.getExpiryDate());
     }
 }

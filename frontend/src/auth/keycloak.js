@@ -1,4 +1,5 @@
 import Keycloak from 'keycloak-js';
+import { createTokenProvider } from './session.js';
 
 // Tek Keycloak örneği. Ayarlar .env (VITE_*) ile değiştirilebilir.
 export const keycloak = new Keycloak({
@@ -22,13 +23,4 @@ export function initKeycloak() {
   return initPromise;
 }
 
-/** Süresi 30 sn içinde dolacaksa token'ı yeniler ve geçerli token'ı döner. */
-export async function freshToken() {
-  try {
-    await keycloak.updateToken(30);
-  } catch {
-    keycloak.login();
-    throw new Error('Oturum süresi doldu');
-  }
-  return keycloak.token;
-}
+export const freshToken = createTokenProvider(keycloak);

@@ -91,15 +91,24 @@ public class PartyService {
 
     public PartyDetailDto get(Long id) {
         Party party = find(id);
-        return PartyDetailDto.from(party, balanceOf(party));
+        // BR-28: depo rolü bakiye ve risk bilgisini göremez; alanlar yanıta hiç yazılmaz
+        boolean financeVisible = currentUser.hasRole(Roles.YONETICI) || currentUser.hasRole(Roles.MUHASEBE)
+                || currentUser.hasRole(Roles.SATIS);
+        return PartyDetailDto.from(party, financeVisible ? balanceOf(party) : null);
     }
 
-    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+    /** Carinin hareketlerini görme yetkisi; ekstre ve bakiye izi aynı kuralı kullanır. */
+    public Party requireStatementAccess(Long id) {
         Party party = find(id);
         if (currentUser.hasRole(Roles.SATIS) && !currentUser.hasRole(Roles.MUHASEBE)
                 && !currentUser.hasRole(Roles.YONETICI) && !party.getPartyRole().isCustomer()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Satış rolü yalnızca müşteri ekstresi görebilir");
         }
+        return party;
+    }
+
+    public StatementDto statement(Long id, LocalDate from, LocalDate to) {
+        Party party = requireStatementAccess(id);
         LocalDate start = from != null ? from : LocalDate.now().withDayOfYear(1);
         LocalDate end = to != null ? to : LocalDate.now();
         if (start.isAfter(end)) {
@@ -152,6 +161,11 @@ public class PartyService {
         return taxId == null ? java.util.Optional.empty() : partyRepository.findFirstByTaxId(taxId);
     }
 
+    /** E-postanın gönderenini tanıma (EPS-04). Bir adres birden çok kartta yazılı olabilir. */
+    public List<Party> findActiveSuppliersByEmail(String email) {
+        return email == null || email.isBlank() ? List.of() : partyRepository.findActiveSuppliersByEmail(email);
+    }
+
     /** Liste ekranları için toplu cari okuma. */
     public Map<Long, Party> findByIds(java.util.Collection<Long> ids) {
         Map<Long, Party> map = new java.util.HashMap<>();
@@ -182,18 +196,54 @@ public class PartyService {
     /** İptal edilen tahsilat/ödemenin cari hareketlerini ters kayıtla geri alır. */
     @Transactional
     public int reversePayment(Long paymentId, LocalDate date, String description, Long userId) {
-        var originals = transactionRepository.findByPaymentIdAndSourceTypeNot(paymentId,
-                com.sau.erp.party.domain.TransactionSource.REVERSAL);
+        var originals = transactionRepository.findUnreversedByPaymentId(paymentId);
         originals.forEach(t -> transactionRepository.save(t.reversal(date, description, userId)));
         return originals.size();
     }
 
-    /** Çekten doğan cari hareket (karşılıksız çek). */
+    /** Kur farkı (BR-27), TL hareket: artı tutar cariye borç, eksi tutar alacak yazılır. Hareketin id'sini döner. */
+    @Transactional
+    public Long postExchangeDifference(Long partyId, Long paymentId, LocalDate date, String description,
+                                       BigDecimal differenceTry, Long userId) {
+        return transactionRepository.save(PartyTransaction.forPayment(partyId, paymentId, date,
+                com.sau.erp.party.domain.TransactionSource.EXCHANGE_DIFFERENCE, description,
+                differenceTry.max(BigDecimal.ZERO), differenceTry.negate().max(BigDecimal.ZERO), "TRY",
+                BigDecimal.ONE, userId)).getId();
+    }
+
+    /** Tek bir hareketi ters kayıtla geri alır; daha önce ters çevrildiyse dokunmaz (BR-09). */
+    @Transactional
+    public void reverseTransaction(Long transactionId, LocalDate date, String description, Long userId) {
+        if (!transactionRepository.existsByReversalOfId(transactionId)) {
+            transactionRepository.findById(transactionId)
+                    .ifPresent(t -> transactionRepository.save(t.reversal(date, description, userId)));
+        }
+    }
+
+    /**
+     * Çekten doğan cari hareket (karşılıksız çek). Döviz çekinde TL karşılığı, çeki cariye bağlayan
+     * tahsilattaki kurla hesaplanır; böylece karşılıksız kayıt tahsilatın düşürdüğü tutarı aynen geri getirir.
+     */
     @Transactional
     public void postCheque(Long partyId, Long chequeId, LocalDate date, String description, BigDecimal debit,
                            BigDecimal credit, String currency, Long userId) {
+        BigDecimal rate = "TRY".equals(currency) ? BigDecimal.ONE : chequeRate(partyId, chequeId);
         transactionRepository.save(PartyTransaction.forCheque(partyId, chequeId, date, description, debit, credit,
-                currency, BigDecimal.ONE, userId));
+                currency, rate, userId));
+    }
+
+    /** Çeki cariden alan (veya cariye veren) ilk ödeme fişinin kuru; bulunamazsa 1. */
+    private BigDecimal chequeRate(Long partyId, Long chequeId) {
+        List<BigDecimal> rates = jdbc.queryForList("""
+                select p.exchange_rate from payment p
+                where p.cheque_id = ? and p.party_id = ?
+                order by p.id limit 1
+                """, BigDecimal.class, chequeId, partyId);
+        if (rates.isEmpty() || rates.get(0) == null) {
+            log.warn("Çek {} için kur bulunamadı, 1 kabul edildi (cari={})", chequeId, partyId);
+            return BigDecimal.ONE;
+        }
+        return rates.get(0);
     }
 
     /** Belirli tarih itibarıyla TL bakiye (mutabakat). */
@@ -378,14 +428,21 @@ public class PartyService {
         return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
-    /** Carinin verdiği, henüz tahsil edilmemiş ve vadesi geçmemiş çek/senetler (TL). */
+    /**
+     * Carinin verdiği, henüz tahsil edilmemiş ve vadesi geçmemiş çek/senetler (TL).
+     * Döviz çeki, cariden alındığı tahsilat fişinin kuruyla TL'ye çevrilir (bakiye de o kurla düşmüştür).
+     */
     private BigDecimal chequeRiskTry(Long partyId) {
         BigDecimal v = jdbc.queryForObject("""
-                select coalesce(sum(c.amount), 0) from cheque c
+                select coalesce(sum(c.amount * case when c.currency_code = 'TRY' then 1 else coalesce(
+                           (select p.exchange_rate from payment p
+                            where p.cheque_id = c.id and p.party_id = c.party_id
+                            order by p.id limit 1), 1) end), 0)
+                from cheque c
                 where c.party_id = ? and c.direction = 'RECEIVED'
                   and c.status in ('PORTFOLIO','IN_BANK','ENDORSED') and c.due_date >= current_date
                 """, BigDecimal.class, partyId);
-        return v == null ? BigDecimal.ZERO : v;
+        return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     /** Satış rolü (yönetici/muhasebe değilse) yalnızca müşteri kartı yönetebilir. */

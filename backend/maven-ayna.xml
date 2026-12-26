@@ -1,0 +1,11 @@
+<settings>
+  <!-- Maven Central istek sınırına takılınca (429) kullanılan resmi Google aynası; içerik aynıdır.
+       id "central" kalmalı: Maven, indirdiği dosyanın hangi depodan geldiğini bu adla izler. -->
+  <mirrors>
+    <mirror>
+      <id>central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+  </mirrors>
+</settings>

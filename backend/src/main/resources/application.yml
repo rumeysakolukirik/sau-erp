@@ -20,12 +20,33 @@ spring:
     default-property-inclusion: non_null
     time-zone: Europe/Istanbul
 
+  task:
+    scheduling:
+      pool:
+        size: 2                  # Yavaş bir posta sunucusu diğer zamanlanmış görevleri bekletmesin
+  mail:
+    # Varsayılan: yerel sahte posta kutusu (mailpit, http://localhost:8025). Gerçek hesap .env ile verilir.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: ${MAIL_STARTTLS_REQUIRED:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
 server:
   port: 8080
   error:
     include-stacktrace: never
 
 management:
+  health:
+    mail:
+      enabled: false            # Posta sunucusu kapalıyken uygulama "sağlıksız" sayılmasın; e-posta kuyrukta bekler
   endpoints:
     web:
       exposure:
@@ -52,6 +73,11 @@ management:
     health:
       probes:
         enabled: true
+
+# jBPM tablolarını motorun kendisi değil V10__jbpm.sql oluşturur
+kie:
+  flyway:
+    enabled: false
 
 # JDBC span'leri: yalnızca sorgular (bağlantı/sonuç kümesi span'leri gürültü yaratır)
 jdbc:
@@ -83,9 +109,30 @@ erp:
     # Yüklenen dosyaların klasörü (container'da kalıcı volume)
     dir: ${ERP_STORAGE_DIR:${java.io.tmpdir}/erp-files}
     max-bytes: 10485760
+  mail:
+    from: ${MAIL_FROM:}                  # Boşsa MAIL_USERNAME, o da boşsa no-reply@erp.local
+    # Doluysa TÜM e-postalar asıl alıcı yerine bu adrese gider (demo verisiyle gerçek kişilere e-posta gitmesin)
+    redirect-to: ${MAIL_REDIRECT_TO:}
+    app-url: ${APP_URL:http://localhost:3000}
+    dispatch-delay-ms: 15000
+    # Faturaların geldiği posta kutusu (IMAP). Sunucu adı boşsa okunmaz; kutuda hiçbir şey değiştirilmez.
+    inbox:
+      host: ${MAIL_INBOX_HOST:}
+      port: ${MAIL_INBOX_PORT:993}
+      ssl: ${MAIL_INBOX_SSL:true}
+      username: ${MAIL_INBOX_USERNAME:}
+      password: ${MAIL_INBOX_PASSWORD:}
+      folder: ${MAIL_INBOX_FOLDER:INBOX}
+      poll-delay-ms: 300000
   integrator:
+    check-delay-ms: 30000          # Yoldaki faturaların durumu bu aralıkla sorgulanır (ENT-01)
+    response-wait: 60s             # Yanıtı gelmeyen gönderim bu süreden önce sorgulanmaz (ENT-02)
     mock:
-      # Bu VKN/TCKN'lere gönderim sahte entegratörde hata verir (hata + yeniden gönderim senaryosu, FKS-07)
-      fail-tax-ids: 1357924685
+      # Simülatörün senaryoları, alıcının VKN'sine göre (örnek cariler: demo-data/01-cari-kartlar.csv)
+      fail-tax-ids: 1357924685             # Gönderim geri çevrilir; fatura HATA olur (FKS-07)
+      slow-tax-ids: 5401000050             # M-005 Hendek Gıda: belge 5 dakika sonra ulaşır
+      slow-delivery: 5m
+      lost-response-tax-ids: 5401000035    # M-003 Sapanca Otelcilik: belge alınır, yanıtı kaybolur
+      lost-request-tax-ids: 5401000093     # T-003 Sakarya Bilişim: ilk gönderim entegratöre ulaşmaz
   logging:
     slow-request-ms: 2000          # Bu süreyi aşan istekler WARN seviyesinde loglanır

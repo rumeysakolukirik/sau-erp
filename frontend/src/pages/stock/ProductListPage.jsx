@@ -5,7 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatMoney, PRODUCT_TYPES } from '../../utils/format.js';
+import { formatAmount, formatUnit, PRODUCT_TYPES } from '../../utils/format.js';
 
 export default function ProductListPage() {
   const { hasRole } = useAuth();
@@ -16,7 +16,7 @@ export default function ProductListPage() {
   if (query.q) params.q = query.q;
   if (query.type) params.type = query.type;
   if (query.active) params.active = query.active;
-  const result = useApi(() => api.get('/products', params), [page, query.q, query.type, query.active]);
+  const result = useApi((signal) => api.get('/products', params, { signal }), [page, query.q, query.type, query.active]);
 
   return (
     <>
@@ -71,10 +71,10 @@ export default function ProductListPage() {
                   </td>
                   <td>{p.name}</td>
                   <td>{PRODUCT_TYPES[p.productType]}</td>
-                  <td>{p.unitCode}</td>
+                  <td>{formatUnit(p.unitCode)}</td>
                   <td>{p.barcode ?? '—'}</td>
                   <td className="num">
-                    {formatMoney(p.salesPrice)} {p.salesPrice !== null && p.currencyCode}
+                    {formatAmount(p.salesPrice, p.currencyCode)}
                   </td>
                   <td>{p.trackStock ? 'Evet' : 'Hayır'}</td>
                 </tr>

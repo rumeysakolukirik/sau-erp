@@ -12,11 +12,13 @@ import com.sau.erp.definition.domain.VatRate;
 import com.sau.erp.definition.repository.CurrencyRepository;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
 import com.sau.erp.definition.repository.VatRateRepository;
+import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.domain.ProductType;
 import com.sau.erp.stock.dto.ProductDetailDto;
 import com.sau.erp.stock.dto.ProductRequest;
 import com.sau.erp.stock.dto.ProductSummaryDto;
+import com.sau.erp.stock.dto.StockBalanceDto;
 import com.sau.erp.stock.repository.ProductRepository;
 import com.sau.erp.stock.repository.StockMovementRepository;
 import com.sau.erp.user.service.CurrentUserService;
@@ -47,10 +49,12 @@ public class ProductService {
     private final CurrencyRepository currencyRepository;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final BranchScope scope;
 
     public ProductService(ProductRepository repository, StockMovementRepository movementRepository,
                           UnitOfMeasureRepository unitRepository, VatRateRepository vatRateRepository,
-                          CurrencyRepository currencyRepository, CurrentUserService currentUser, AuditService audit) {
+                          CurrencyRepository currencyRepository, CurrentUserService currentUser, AuditService audit,
+                          BranchScope scope) {
         this.repository = repository;
         this.movementRepository = movementRepository;
         this.unitRepository = unitRepository;
@@ -58,6 +62,7 @@ public class ProductService {
         this.currencyRepository = currencyRepository;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.scope = scope;
     }
 
     public PageResponse<ProductSummaryDto> search(String q, ProductType type, Boolean active, int page, int size) {
@@ -70,7 +75,15 @@ public class ProductService {
 
     public ProductDetailDto get(Long id) {
         Product p = find(id);
-        return ProductDetailDto.from(p, movementRepository.balancesByProduct(id));
+        ProductDetailDto dto = ProductDetailDto.from(p,
+                scope.filter(movementRepository.balancesByProduct(id), StockBalanceDto::warehouseId));
+        return canSeePurchasePrice() ? dto : dto.withoutPurchasePrice();
+    }
+
+    /** Satış dışında bir rolü daha olan kullanıcı alış fiyatını görür; kartı düzenleyen DEPO rolüne de gerekir. */
+    private boolean canSeePurchasePrice() {
+        return currentUser.hasRole(Roles.MUHASEBE) || currentUser.hasRole(Roles.YONETICI)
+                || currentUser.hasRole(Roles.DEPO) || currentUser.hasRole(Roles.BOLGE_MUDURU);
     }
 
     public Product find(Long id) {
@@ -96,6 +109,7 @@ public class ProductService {
 
     @Transactional
     public ProductDetailDto create(ProductRequest req) {
+        scope.requireCentral();
         Refs refs = validate(req, null);
         Long userId = currentUser.currentUserId();
         Product p = new Product(req.code().trim(), userId);
@@ -108,6 +122,7 @@ public class ProductService {
 
     @Transactional
     public ProductDetailDto update(Long id, ProductRequest req) {
+        scope.requireCentral();
         if (req.version() == null) {
             throw ValidationFailedException.of("version", "Güncellemede kayıt sürümü (version) zorunludur");
         }
@@ -125,6 +140,10 @@ public class ProductService {
         if (hasMovements && req.productType() == ProductType.SERVICE) {
             throw ValidationFailedException.of("productType", "Stokta miktarı olan ürün hizmete çevrilemez");
         }
+        if (hasMovements && req.expiryKind() != p.getExpiryKind()) {
+            throw ValidationFailedException.of("expiryKind",
+                    "Stokta miktarı olan ürünün tarih takibi değiştirilemez; eldeki malın partisi belli olmaz (BR-30)");
+        }
         Map<String, Object> before = snapshot(p);
         Long userId = currentUser.currentUserId();
         apply(p, req, refs);
@@ -136,6 +155,7 @@ public class ProductService {
 
     @Transactional
     public ProductDetailDto setActive(Long id, boolean active) {
+        scope.requireCentral();
         Product p = find(id);
         if (p.isActive() != active) {
             Long userId = currentUser.currentUserId();
@@ -180,7 +200,7 @@ public class ProductService {
         p.apply(req.code().trim(), req.name().trim(), req.productType(), refs.unit(), refs.vatRate(),
                 trim(req.barcode()), req.purchasePrice(), req.salesPrice(),
                 req.currencyCode() == null ? "TRY" : req.currencyCode(),
-                req.trackStock() == null || req.trackStock(), req.minStock());
+                req.trackStock() == null || req.trackStock(), req.minStock(), req.expiryKind(), req.expiryWarnDays());
     }
 
     private static Map<String, Object> snapshot(Product p) {
@@ -192,6 +212,7 @@ public class ProductService {
         m.put("vatRate", p.getVatRate().getRate());
         m.put("salesPrice", p.getSalesPrice());
         m.put("trackStock", p.isTrackStock());
+        m.put("expiryKind", p.getExpiryKind() == null ? null : p.getExpiryKind().name());
         m.put("active", p.isActive());
         return m;
     }
