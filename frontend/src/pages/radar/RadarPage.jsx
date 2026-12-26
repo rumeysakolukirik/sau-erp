@@ -72,9 +72,9 @@ export default function RadarPage() {
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState(null);
   const summary = useApi(() => api.get('/radar/summary'), [reload]);
-  const list = useApi(() => api.get('/radar/findings', {
+  const list = useApi((signal) => api.get('/radar/findings', {
     page, size: 20, includeMinor, ...(status && { status }), ...(category && { category }),
-  }), [status, category, includeMinor, page, reload]);
+  }, { signal }), [status, category, includeMinor, page, reload]);
   const s = summary.data;
 
   const setParam = (key, value) => {

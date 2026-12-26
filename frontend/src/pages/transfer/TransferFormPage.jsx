@@ -7,7 +7,7 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { fieldErrors } from '../../utils/format.js';
 
-const goodsOnly = (q) => searchProducts(q, { type: 'GOODS' });
+const goodsOnly = (q, signal) => searchProducts(q, { type: 'GOODS' }, signal);
 const EMPTY = { product: null, quantity: '' };
 
 /** Merkezden şubeye dağıtım (BR-33): kendi şubesine fatura değil sevk irsaliyesi kesilir. */

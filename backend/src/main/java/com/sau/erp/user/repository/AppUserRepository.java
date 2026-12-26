@@ -10,6 +10,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByKeycloakId(UUID keycloakId);
 
+    Optional<AppUser> findByUsername(String username);
+
     java.util.List<AppUser> findAllByActiveTrueOrderByFullNameAsc();
 
     /** Bildirim alıcısı adayları: aktif ve yakın zamanda giriş yapmış kullanıcılar. */

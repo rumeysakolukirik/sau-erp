@@ -128,7 +128,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount` | Virman (aynı para birimi) |
 | GET | `/api/v1/payments` | `direction`, `status`, `partyId`, `page`, `size` | Tahsilat ve ödeme fişleri |
 | GET | `/api/v1/payments/{id}` | — | Fiş, kapamalar, kapanmamış tutar |
-| POST | `/api/v1/payments` | gövde: `PaymentRequest` | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
+| POST | `/api/v1/payments` | gövde: `PaymentRequest`; başlık: `Idempotency-Key` (isteğe bağlı) | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
 | POST | `/api/v1/payments/{id}/allocations` | gövde: `allocations[]` veya `auto: true` | Kalan tutarı faturalara kapat |
 | DELETE | `/api/v1/payments/{id}/allocations/{allocationId}` | — | Kapamayı kaldır |
 | POST | `/api/v1/payments/{id}/cancel` | `reason` | İptal: kapamalar kalkar, cari ve kasa/banka ters kaydı, çek/senet geri alınır |
@@ -139,7 +139,9 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET / POST | `/api/v1/parties/{id}/reconciliations` | gövde: `periodEnd` | Mutabakat listesi / dönem sonu bakiyesiyle gönder (CAR-09) |
 | POST | `/api/v1/reconciliations/{id}/respond` | gövde: `confirmed`, `counterpartyBalance`, `note` | Karşı tarafın onayı / itirazı |
 
-**Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı aşamaz; fatura satırı kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
+**Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı, fişten kapanan toplam fiş tutarını aşamaz; önce fiş, sonra faturalar kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
+
+**`Idempotency-Key`:** İstemcinin form açılınca ürettiği UUID (16-100 karakter). Aynı anahtar ve aynı gövde yeniden gelirse yeni fiş oluşmaz, `201` ile ilk fiş döner. Gövde veya kullanıcı farklıysa `409 CONFLICT`, anahtarın biçimi bozuksa `400`. Başlık yoksa istek korumasız işlenir.
 
 **Örnek istek:** `POST /api/v1/payments` (çekle tahsilat, en eski vadeden otomatik kapama)
 
@@ -233,7 +235,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate` | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/returns` | gövde: `issueDate`, `warehouseId`, `lines[{originalLineId, quantity}]` | Bu faturaya bağlı iade taslağı; iade miktarı satılanı aşamaz → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı | MUHASEBE, YONETICI |
-| POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`) | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`). Yanıt gelmezse son gönderim `PENDING` kalır, fatura durumu değişmez; sonuç belli olana kadar yeniden gönderim ve iptal `422` döner (ENT-02) | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/refresh-status` | — | Teslim durumunu sorgula (`SENT` → `DELIVERED`) | MUHASEBE, SATIS, YONETICI |
 | POST | `/api/v1/invoices/{id}/receiver-response` | gövde: `accepted`, `reason` (retde zorunlu) | Ticari faturaya alıcı yanıtı; ret → stok ve cari ters kaydı | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/cancel` | `reason` (query, isteğe bağlı) | İptal + ters kayıt. Alıcıya iletilmiş e-Fatura iptal edilemez (iade düzenlenir) | MUHASEBE, YONETICI |
@@ -280,7 +282,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST / PUT | `/api/v1/warehouses` · `/{id}` | gövde: `code`, `name`, `address`, `kind` (`CENTRAL`\|`BRANCH`), `regionId` (şubede zorunlu) | Depo veya şube oluştur / güncelle | DEPO (merkez), YONETICI |
 | POST | `/api/v1/warehouses/{id}/deactivate` · `/activate` | — | Pasif depoya hareket girilemez | DEPO, YONETICI |
 | GET | `/api/v1/products` | `q` (kod/ad/barkod), `type` (`GOODS`\|`SERVICE`), `active`, `page`, `size` | Sayfalı ürün arama; satış fiyatı ve KDV oranı da döner | Tüm roller |
-| GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı | Tüm roller |
+| GET | `/api/v1/products/{id}` | — | Detay + depo bazında stok, toplam, minimum altında mı. Yalnızca SATIS rolü olana `purchasePrice` dönmez (MAL-03) | Tüm roller |
 | POST / PUT | `/api/v1/products` · `/{id}` | gövde: `ProductRequest` (+`version`) | Ürün/hizmet kartı. Hizmet stok takip edilmez; stokta miktarı olan ürünün birimi değişmez | DEPO, YONETICI |
 | POST | `/api/v1/products/{id}/deactivate` · `/activate` | — | Pasif ürünle belge düzenlenemez | DEPO, YONETICI |
 | GET | `/api/v1/stock/balances` | `warehouseId`, `productId` (isteğe bağlı) | Ürün + depo bazında anlık stok | Tüm roller |
@@ -507,7 +509,27 @@ kısa süre sonra çalışır. Eşikler `radar.*` parametrelerindedir.
 
 | Metot | Endpoint | Açıklama |
 |---|---|---|
+| POST | `/api/v1/client-errors` | Web'de çöken sayfayı loglar `{message, path, component?}`; `traceId` döner. Giriş yapmış herkes (S22) |
 | GET | `/actuator/health` | Uygulama ve veritabanı sağlık durumu (`{"status":"UP"}`) |
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Container probları |
 | GET | `/api-docs` | OpenAPI 3 JSON |
 | GET | `/swagger-ui` | Etkileşimli API belgesi |
+
+## "Neden bu rakam?" (S24)
+
+| Metot | Adres | Parametre | Açıklama | Roller |
+|---|---|---|---|---|
+| GET | `/api/v1/trace/parties/{id}/balance` | — | Cari bakiyeyi oluşturan hareketler | MUHASEBE, YONETICI, SATIS (yalnızca müşteri) |
+| GET | `/api/v1/trace/products/{id}/stock` | `warehouseId` | Stok miktarını oluşturan hareketler | Stok görebilen roller, kendi depolarıyla |
+| GET | `/api/v1/trace/products/{id}/cost` | — | Ortalama maliyetin adım adım oluşması | MUHASEBE, YONETICI |
+| GET | `/api/v1/trace/margins/{groupBy}/{id}` | `from`, `to` | Kârı oluşturan satış satırları (`product`, `party`, `invoice`) | MUHASEBE, YONETICI |
+
+Yanıtta `displayed` ekrandaki rakam, `total` hareketlerden hesaplanan rakam, `matches` ikisinin eşitliğidir. Kullanıcının açamayacağı belge `restricted: true` ile ve numarasız döner.
+
+## Kur farkı (S25)
+
+| Metot | Adres | Gövde | Açıklama | Roller |
+|---|---|---|---|---|
+| POST | `/api/v1/payments/{id}/exchange-differences/{differenceId}/decision` | `{invoiceNeeded, note?}` | Kur farkı faturası gerekip gerekmediği (BR-27). `invoiceNeeded: false` ise `note` zorunlu, `400`. Karar verilmişse `422` | MUHASEBE |
+
+`GET /api/v1/payments/{id}` yanıtına `exchangeDifferences` eklendi. `differenceTry` artıysa fark lehimize, eksiyse aleyhimizedir.

@@ -126,7 +126,9 @@ public class ReportService {
         List<EInvoiceStatusDto.Attention> attention = jdbc.query("""
                 select i.id, i.invoice_no, coalesce(p.title, concat(p.first_name, ' ', p.last_name)) as party,
                        i.status, i.profile, i.issue_date,
-                       case when i.status = 'ERROR' then 'Gönderim hatası; yeniden gönderin'
+                       case when exists (select 1 from einvoice_submission s where s.invoice_id = i.id and s.status = 'PENDING')
+                                then 'Entegratörden yanıt bekleniyor; durum kendiliğinden sorgulanıyor'
+                            when i.status = 'ERROR' then 'Gönderim hatası; yeniden gönderin'
                             when i.status = 'APPROVED' then 'Onaylandı ama entegratöre gönderilmedi'
                             when i.status = 'SENT' then 'Gönderildi; teslim bilgisi bekleniyor'
                             else 'Ticari fatura: alıcı yanıtı bekleniyor' end as reason

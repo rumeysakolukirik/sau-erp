@@ -18,7 +18,7 @@ export default function TransfersPage() {
   const [status, setStatus] = useState('PROPOSED');
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState(null);
-  const transfers = useApi(() => api.get('/transfers', status ? { status } : undefined), [status, reload]);
+  const transfers = useApi((signal) => api.get('/transfers', status ? { status } : undefined, { signal }), [status, reload]);
   const canDecide = hasRole('YONETICI') || hasRole('BOLGE_MUDURU');
   const list = transfers.data ?? [];
 

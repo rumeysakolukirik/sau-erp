@@ -214,6 +214,12 @@ public class DespatchService {
             case INVOICED -> throw new BusinessException("Faturaya aktarılmış irsaliye iptal edilemez; önce fatura iptal edilmeli");
             case DRAFT -> d.changeStatus(DespatchStatus.CANCELLED, userId);
             case APPROVED -> {
+                // Kısmen faturalanmış irsaliye iptal edilirse faturalanan mal da stoğa geri döner
+                // (faturanın irsaliyeli satırları stok hareketi üretmez): önce fatura iptal edilmeli.
+                if (d.getLines().stream().anyMatch(l -> l.getInvoicedQuantity().signum() > 0)) {
+                    throw new BusinessException("Kısmen faturalanmış irsaliye iptal edilemez; önce ilgili fatura iptal edilmeli: "
+                            + d.getDespatchNo());
+                }
                 Set<Long> lineIds = d.getLines().stream().map(DespatchLine::getId).collect(Collectors.toSet());
                 List<StockMovement> originals = movementRepository.findByDespatchLineIdInAndReversalOfIdIsNull(lineIds)
                         .stream().filter(m -> m.getMovementType() != MovementType.REVERSAL).toList();
@@ -278,6 +284,13 @@ public class DespatchService {
         Long userId = currentUser.currentUserId();
         Set<Despatch> touched = new java.util.HashSet<>();
         for (DespatchLine line : lineRepository.findWithDespatch(deltaByDespatchLine.keySet())) {
+            Despatch d = line.getDespatch();
+            if (deltaByDespatchLine.get(line.getId()).signum() > 0 && d.getStatus() != DespatchStatus.APPROVED
+                    && d.getStatus() != DespatchStatus.INVOICED) {
+                // Taslak fatura hazırlandıktan sonra irsaliye iptal edildiyse fatura onayında yakalanır
+                throw new BusinessException("İrsaliye " + d.getDespatchNo() + " " + d.getStatus()
+                        + " durumunda; faturaya aktarılamaz");
+            }
             try {
                 line.addInvoiced(deltaByDespatchLine.get(line.getId()));
             } catch (IllegalStateException e) {
@@ -286,7 +299,12 @@ public class DespatchService {
             }
             touched.add(line.getDespatch());
         }
-        touched.forEach(d -> d.refreshInvoicedStatus(userId));
+        // touch: irsaliye satırı değişse de başlığın sürümü (version) artsın. Böylece aynı anda yapılan
+        // irsaliye iptali ile fatura onayından ikincisi iyimser kilit hatası (409) alır.
+        touched.forEach(d -> {
+            d.refreshInvoicedStatus(userId);
+            d.touch(userId);
+        });
     }
 
     // ------------------------------------------------------------------ yardımcılar

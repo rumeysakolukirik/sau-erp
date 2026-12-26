@@ -20,7 +20,7 @@ export function LotFields({ value, onChange, errors = {} }) {
 /** Depodaki partiler, tarihi en yakın olan önce. */
 export function LotSelect({ productId, warehouseId, value, onChange, empty, includeExpired = false }) {
   const lots = useApi(
-    () => (warehouseId ? api.get('/stock/lots', { productId, warehouseId, ...(includeExpired ? {} : { status: 'OK,NEAR,ALLOWED' }) }) : Promise.resolve([])),
+    (signal) => (warehouseId ? api.get('/stock/lots', { productId, warehouseId, ...(includeExpired ? {} : { status: 'OK,NEAR,ALLOWED' }) }, { signal }) : Promise.resolve([])),
     [productId, warehouseId, includeExpired],
   );
   return (

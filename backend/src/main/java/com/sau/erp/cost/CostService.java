@@ -38,7 +38,7 @@ public class CostService {
      * fiyatı, stok girişi yapmadan kaydedilen alış faturasından bulunur (aynı tedarikçi ve ürün, en yakın tarih).
      */
     private static final String MOVEMENTS = """
-            select m.product_id, m.movement_date, m.movement_type, m.quantity, m.unit_cost, m.invoice_line_id,
+            select m.id, m.product_id, m.movement_date, m.movement_type, m.quantity, m.unit_cost, m.invoice_line_id,
                    m.despatch_line_id, il.line_amount * i.exchange_rate / il.quantity as invoice_cost,
                    il.original_line_id, ol.despatch_line_id as original_despatch_line_id, dp.cost as despatch_cost
             from stock_movement m
@@ -98,6 +98,22 @@ public class CostService {
         return new CostLedger.Movement(rs.getLong("product_id"), rs.getObject("movement_date", LocalDate.class),
                 rs.getBigDecimal("quantity"), cost, purchase, rs.getObject("invoice_line_id", Long.class),
                 rs.getObject("despatch_line_id", Long.class), returnOf);
+    }
+
+    /** Ortalamayı oluşturan hareketler, eskiden yeniye (IZ-01). */
+    public record CostStep(Long movementId, BigDecimal unitCost, BigDecimal quantityAfter, BigDecimal average) {
+    }
+
+    public List<CostStep> steps(Long productId) {
+        List<Long> ids = new ArrayList<>();
+        List<CostLedger.Movement> movements = jdbc.query(
+                MOVEMENTS + " and m.product_id = ? order by m.movement_date, m.id", (rs, n) -> {
+                    ids.add(rs.getLong("id"));
+                    return movement(rs);
+                }, matchDays(), productId);
+        List<CostStep> steps = new ArrayList<>(ids.size());
+        new CostLedger(movements, s -> steps.add(new CostStep(ids.get(steps.size()), s.unitCost(), s.quantity(), s.average())));
+        return steps;
     }
 
     public ProductCostDto ofProduct(Long productId) {
@@ -180,6 +196,37 @@ public class CostService {
         if (from.isAfter(to)) {
             throw ValidationFailedException.of("from", "Başlangıç tarihi bitişten sonra olamaz");
         }
+        Map<String, Totals> groups = new LinkedHashMap<>();
+        for (SaleRow r : sales(from, to, groupBy)) {
+            Totals t = groups.computeIfAbsent(r.key() + "|" + r.label(), k -> new Totals(r.groupId(), r.key(), r.label()));
+            if (r.unitCost() == null) {
+                t.unknown = t.unknown.add(r.net());
+            } else {
+                t.net = t.net.add(r.net());
+                t.cost = t.cost.add(r.cost());
+            }
+        }
+        return groups.values().stream().map(Totals::toRow)
+                .sorted(Comparator.comparing(MarginRow::profit)).toList();
+    }
+
+    /**
+     * Kâr raporuna giren satış satırı. Tutarlar satır satır kuruşa yuvarlanır; böylece rapor toplamı, "Neden bu rakam?"
+     * izindeki satırların toplamına kuruşu kuruşuna eşittir (IZ-01). İadede miktar ve tutarlar eksidir.
+     *
+     * @param unitCost bilinmiyorsa null; bu satır kâra katılmaz
+     */
+    public record SaleRow(Long groupId, String key, String label, Long invoiceId, Long lineId, LocalDate date,
+                          String description, boolean isReturn, BigDecimal quantity, BigDecimal net, BigDecimal unitCost,
+                          BigDecimal cost) {
+
+        public BigDecimal profit() {
+            return unitCost == null ? BigDecimal.ZERO : net.subtract(cost);
+        }
+    }
+
+    /** Dönemin satış ve iade satırları, yeniden eskiye. */
+    public List<SaleRow> sales(LocalDate from, LocalDate to, String groupBy) {
         String columns = switch (groupBy) {
             case "invoice" -> "i.id as gid, i.invoice_no as k, coalesce(pa.title, concat(pa.first_name, ' ', pa.last_name)) as label";
             case "product" -> "p.id as gid, coalesce(p.code, '-') as k, coalesce(p.name, l.description) as label";
@@ -187,33 +234,25 @@ public class CostService {
             default -> throw ValidationFailedException.of("groupBy", "invoice, product veya party olmalıdır");
         };
         CostLedger ledger = ledger();
-        Map<String, Totals> groups = new LinkedHashMap<>();
-        jdbc.query("select " + columns + ", i.invoice_type, l.id as line_id, l.despatch_line_id, l.original_line_id, "
+        return jdbc.query("select " + columns + ", i.id as invoice_id, i.issue_date, i.invoice_type, l.id as line_id, "
+                + "l.description, l.despatch_line_id, l.original_line_id, "
                 + "ol.despatch_line_id as original_despatch_line_id, l.quantity, l.line_amount * i.exchange_rate as net "
                 + "from invoice_line l join invoice i on i.id = l.invoice_id join party pa on pa.id = i.party_id "
                 + "left join product p on p.id = l.product_id left join invoice_line ol on ol.id = l.original_line_id "
                 + "where i.direction = 'SALES' and i.status in " + POSTED + " and i.issue_date between ? and ? "
-                + "order by i.issue_date desc, i.id desc, l.line_no", rs -> {
+                + "order by i.issue_date desc, i.id desc, l.line_no", (rs, n) -> {
             boolean isReturn = "IADE".equals(rs.getString("invoice_type"));
             Long original = rs.getObject("original_line_id", Long.class);
             BigDecimal unitCost = ledger.saleCost(isReturn && original != null
                     ? new SaleLine(original, rs.getObject("original_despatch_line_id", Long.class))
                     : new SaleLine(rs.getLong("line_id"), rs.getObject("despatch_line_id", Long.class)));
-            Long gid = rs.getObject("gid", Long.class);
-            String key = rs.getString("k");
-            String label = rs.getString("label");
-            Totals t = groups.computeIfAbsent(key + "|" + label, k -> new Totals(gid, key, label));
+            BigDecimal quantity = isReturn ? rs.getBigDecimal("quantity").negate() : rs.getBigDecimal("quantity");
             BigDecimal net = isReturn ? rs.getBigDecimal("net").negate() : rs.getBigDecimal("net");
-            if (unitCost == null) {
-                t.unknown = t.unknown.add(net);
-            } else {
-                BigDecimal cost = unitCost.multiply(rs.getBigDecimal("quantity"));
-                t.net = t.net.add(net);
-                t.cost = t.cost.add(isReturn ? cost.negate() : cost);
-            }
+            return new SaleRow(rs.getObject("gid", Long.class), rs.getString("k"), rs.getString("label"),
+                    rs.getLong("invoice_id"), rs.getLong("line_id"), rs.getObject("issue_date", LocalDate.class),
+                    rs.getString("description"), isReturn, quantity, money(net), unitCost,
+                    unitCost == null ? null : money(unitCost.multiply(quantity)));
         }, from, to);
-        return groups.values().stream().map(Totals::toRow)
-                .sorted(Comparator.comparing(MarginRow::profit)).toList();
     }
 
     private static final class Totals {

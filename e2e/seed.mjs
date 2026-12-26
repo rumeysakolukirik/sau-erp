@@ -152,6 +152,22 @@ export async function seed() {
       direction: 'COLLECTION', method: 'CASH', partyId: m4.id, accountId: kasa.id, paymentDate: daysAgo(3), amount: 1500,
     });
   }
+  // Dövizli fatura 42,10 kurdan kesilir, 43,05 kurdan tahsil edilir: 1.140 TL kur farkı (BR-27)
+  const usd = await call('Dolar kasası', 'POST', '/treasury-accounts', { code: 'KASA-USD', name: 'Dolar Kasası', accountType: 'CASH', currencyCode: 'USD' });
+  as = 'satis';
+  const foreign = await call('Dövizli fatura taslağı', 'POST', '/invoices', {
+    partyId: m2?.id, issueDate: daysAgo(0), dueDate: daysAgo(-30), currencyCode: 'USD', exchangeRate: 42.1,
+    lines: [{ description: 'Yazılım lisansı', quantity: 1, unitId: adet, unitPrice: 1000, vatRate: 20 }],
+  });
+  as = 'muhasebe';
+  let foreignPayment;
+  if (usd && foreign) {
+    await call('Dövizli fatura onayı', 'POST', `/invoices/${foreign.id}/approve`);
+    foreignPayment = await call('Dövizli tahsilat', 'POST', '/payments', {
+      direction: 'COLLECTION', method: 'CASH', partyId: m2.id, accountId: usd.id, paymentDate: daysAgo(0), amount: 1200,
+      currencyCode: 'USD', exchangeRate: 43.05, allocations: [{ invoiceId: foreign.id, amount: 1200 }],
+    });
+  }
   await call('Radar taraması', 'POST', '/radar/scan');
-  return { invoices, m1, cheap };
+  return { invoices, m1, cheap, foreignPayment };
 }

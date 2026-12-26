@@ -10,6 +10,7 @@ import com.sau.erp.invoice.dto.InvoiceRequest;
 import com.sau.erp.invoice.dto.InvoiceSummaryDto;
 import com.sau.erp.invoice.dto.ReceiverResponseRequest;
 import com.sau.erp.invoice.dto.ReturnRequest;
+import com.sau.erp.invoice.service.InvoiceDeliveryService;
 import com.sau.erp.invoice.service.InvoiceLifecycleService;
 import com.sau.erp.invoice.service.InvoiceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,10 +46,12 @@ public class InvoiceController {
 
     private final InvoiceService service;
     private final InvoiceLifecycleService lifecycle;
+    private final InvoiceDeliveryService delivery;
 
-    public InvoiceController(InvoiceService service, InvoiceLifecycleService lifecycle) {
+    public InvoiceController(InvoiceService service, InvoiceLifecycleService lifecycle, InvoiceDeliveryService delivery) {
         this.service = service;
         this.lifecycle = lifecycle;
+        this.delivery = delivery;
     }
 
     @GetMapping
@@ -127,14 +130,14 @@ public class InvoiceController {
     @PreAuthorize(APPROVERS)
     @Operation(summary = "Entegratöre gönder / yeniden gönder")
     public ApiResponse<InvoiceDetailDto> send(@PathVariable Long id) {
-        return ApiResponse.ok(lifecycle.send(id));
+        return ApiResponse.ok(delivery.send(id));
     }
 
     @PostMapping("/{id}/refresh-status")
     @PreAuthorize(READERS)
     @Operation(summary = "Entegratörden teslim durumunu sorgula")
     public ApiResponse<InvoiceDetailDto> refreshStatus(@PathVariable Long id) {
-        return ApiResponse.ok(lifecycle.refreshStatus(id));
+        return ApiResponse.ok(delivery.refreshStatus(id));
     }
 
     @PostMapping("/{id}/receiver-response")

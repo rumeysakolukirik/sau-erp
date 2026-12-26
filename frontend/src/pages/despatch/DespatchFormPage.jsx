@@ -8,6 +8,7 @@ import SearchSelect from '../../components/SearchSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { DESPATCH_PURPOSES, fieldErrors } from '../../utils/format.js';
+import { toast } from '../../utils/toast.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -64,6 +65,7 @@ export default function DespatchFormPage() {
     };
     try {
       const saved = editing ? await api.put(`/despatches/${id}`, body) : await api.post('/despatches', body);
+      toast('İrsaliye taslağı kaydedildi');
       navigate(`/irsaliyeler/${saved.id}`);
     } catch (err) {
       setMessage(err.message);
@@ -101,7 +103,7 @@ export default function DespatchFormPage() {
           <SearchSelect
             value={form.party}
             onChange={(party) => setForm({ ...form, party })}
-            search={(q) => searchParties(q, outgoing ? 'CUSTOMER' : 'SUPPLIER')}
+            search={(q, signal) => searchParties(q, outgoing ? 'CUSTOMER' : 'SUPPLIER', signal)}
             label={partyLabel}
           />
         </Field>
@@ -140,7 +142,7 @@ export default function DespatchFormPage() {
         {lines.map((l, i) => (
           <div key={i} className="form-grid sub">
             <Field label={`Ürün ${i + 1}`} wide error={errors[`lines[${i}].productId`]}>
-              <SearchSelect value={l.product} onChange={(product) => setLine(i, { product })} search={(q) => searchProducts(q)} label={productLabel} />
+              <SearchSelect value={l.product} onChange={(product) => setLine(i, { product })} search={(q, signal) => searchProducts(q, {}, signal)} label={productLabel} />
             </Field>
             <Field label="Miktar" error={errors[`lines[${i}].quantity`]}>
               <input type="number" min="0" step="0.0001" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />

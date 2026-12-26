@@ -9,7 +9,7 @@ import { formatMoney } from '../../utils/format.js';
 export default function AgingPage() {
   const [direction, setDirection] = useState('COLLECTION');
   const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10));
-  const rows = useApi(() => api.get('/finance/aging', { direction, asOf }), [direction, asOf]);
+  const rows = useApi((signal) => api.get('/finance/aging', { direction, asOf }, { signal }), [direction, asOf]);
   const cols = [['notDue', 'Vadesi gelmemiş'], ['days0to30', '1–30'], ['days31to60', '31–60'], ['days61to90', '61–90'], ['over90', '90+']];
   const sum = (k) => (rows.data ?? []).reduce((s, r) => s + Number(r[k]), 0);
 

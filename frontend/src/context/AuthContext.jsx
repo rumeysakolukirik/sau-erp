@@ -45,7 +45,8 @@ export function AuthProvider({ children }) {
         <div className="alert">
           Oturum başlatılamadı: {state.error?.message ?? 'bilinmeyen hata'}
         </div>
-        <button type="button" onClick={load}>
+        {/* Keycloak nesnesi yalnızca bir kez başlatılabilir; yeniden denemek için sayfa baştan yüklenir */}
+        <button type="button" onClick={() => window.location.reload()}>
           Tekrar dene
         </button>
       </div>

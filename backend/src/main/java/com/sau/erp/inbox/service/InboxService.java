@@ -223,9 +223,16 @@ public class InboxService {
         if (req.source() == InboxSource.E_INVOICE) {
             throw ValidationFailedException.of("source", "Kaynak e-Fatura yapılamaz");
         }
+        String previousTaxId = d.getSenderTaxId();
         d.replaceLines(List.of());
         repository.saveAndFlush(d);
         applyManual(d, req);
+        // Gönderen VKN/TCKN düzeltildiyse eski cari eşleşmesi geçersizdir: yeni numarayla yeniden eşleştir.
+        if (!Objects.equals(previousTaxId, d.getSenderTaxId())) {
+            d.setPartyId(partyService.findByTaxId(d.getSenderTaxId()).map(Party::getId).orElse(null));
+        }
+        // Satırlar yeniden oluşturuldu; ürün eşleşmeleri belge alınırken olduğu gibi kodla yeniden kurulur.
+        matchProducts(d);
         recheck(d);
         return toDetail(repository.saveAndFlush(d));
     }
@@ -237,8 +244,7 @@ public class InboxService {
                     parameters.getInt(ParameterService.COMMERCIAL_RESPONSE_DAYS, 8)));
         }
         partyService.findByTaxId(d.getSenderTaxId()).ifPresent(p -> d.setPartyId(p.getId()));
-        d.getLines().forEach(l -> productService.findActiveByCodeOrBarcode(l.getSellerItemCode())
-                .ifPresent(p -> l.matchProduct(p.getId())));
+        matchProducts(d);
     }
 
     private InboxDetailDto receive(InboxDocument d) {
@@ -255,6 +261,12 @@ public class InboxService {
     }
 
     // ------------------------------------------------------------------ eşleştirme ve atama
+
+    /** Satırları satıcı ürün koduyla (ürün kodu veya barkod) aktif ürün kartlarına eşleştirir. */
+    private void matchProducts(InboxDocument d) {
+        d.getLines().forEach(l -> productService.findActiveByCodeOrBarcode(l.getSellerItemCode())
+                .ifPresent(p -> l.matchProduct(p.getId())));
+    }
 
     @Transactional
     public InboxDetailDto matchParty(Long id, Long partyId) {
@@ -295,6 +307,8 @@ public class InboxService {
     @Transactional
     public InboxDetailDto recheck(Long id) {
         InboxDocument d = find(id);
+        // Karar verilmiş belgenin kontrolleri, kararın dayandığı kayıttır; sonradan yeniden yazılmaz.
+        requireOpen(d);
         recheck(d);
         return toDetail(d);
     }
