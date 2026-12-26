@@ -12,6 +12,7 @@ import com.sau.erp.party.service.PartyService;
 import com.sau.erp.stock.domain.Despatch;
 import com.sau.erp.stock.domain.DespatchDirection;
 import com.sau.erp.stock.domain.DespatchLine;
+import com.sau.erp.stock.domain.DespatchPurpose;
 import com.sau.erp.stock.domain.DespatchStatus;
 import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
@@ -58,6 +59,8 @@ public class DespatchService {
     private final DespatchLineRepository lineRepository;
     private final StockMovementRepository movementRepository;
     private final StockService stockService;
+    private final LotService lots;
+    private final BranchScope scope;
     private final ProductService productService;
     private final WarehouseService warehouseService;
     private final PartyService partyService;
@@ -66,13 +69,15 @@ public class DespatchService {
 
     public DespatchService(DespatchRepository repository, DespatchLineRepository lineRepository,
                            StockMovementRepository movementRepository,
-                           StockService stockService, ProductService productService,
+                           StockService stockService, LotService lots, BranchScope scope, ProductService productService,
                            WarehouseService warehouseService, PartyService partyService,
                            CurrentUserService currentUser, AuditService audit) {
         this.repository = repository;
         this.lineRepository = lineRepository;
         this.movementRepository = movementRepository;
         this.stockService = stockService;
+        this.lots = lots;
+        this.scope = scope;
         this.productService = productService;
         this.warehouseService = warehouseService;
         this.partyService = partyService;
@@ -88,7 +93,9 @@ public class DespatchService {
         var statuses = status == null ? EnumSet.allOf(DespatchStatus.class) : EnumSet.of(status);
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Order.desc("despatchDate"), Sort.Order.desc("id")));
-        var result = repository.search(directions, statuses, partyId == null ? 0L : partyId, pageable);
+        Set<Long> visible = scope.visibleWarehouses();
+        var result = repository.search(directions, statuses, partyId == null ? 0L : partyId, visible == null,
+                visible == null ? Set.of() : visible, pageable);
 
         Map<Long, Party> parties = partyService.findByIds(result.getContent().stream().map(Despatch::getPartyId).toList());
         Map<Long, String> warehouses = warehouseService.list().stream()
@@ -177,9 +184,16 @@ public class DespatchService {
         int moved = 0;
         for (DespatchLine line : d.getLines()) {
             if (products.get(line.getProductId()).movesStock()) {
-                movementRepository.save(StockMovement.fromDespatch(line.getProductId(), warehouse.getId(),
-                        d.getDespatchDate(), outgoing, line.getQuantity(), line.getId(), desc, userId));
-                moved++;
+                Product p = products.get(line.getProductId());
+                List<LotService.Share> shares = outgoing
+                        ? lots.allocate(p, warehouse.getId(), line.getQuantity(), LotService.today(), line.getLotId(), line.getLotReason())
+                        : List.of(lots.receive(p, line.getQuantity(), line.getLotNo(), line.getExpiryDate(), d.getDespatchDate()));
+                for (LotService.Share s : shares) {
+                    movementRepository.save(StockMovement.fromDespatch(line.getProductId(), warehouse.getId(),
+                            d.getDespatchDate(), outgoing, s.quantity(), line.getId(), desc, userId)
+                            .withLot(s.lotId(), s.reason()));
+                    moved++;
+                }
             }
         }
         d.changeStatus(DespatchStatus.APPROVED, userId);
@@ -214,6 +228,7 @@ public class DespatchService {
                     Map<Long, BigDecimal> out = new LinkedHashMap<>();
                     originals.forEach(m -> out.merge(m.getProductId(), m.getQuantity(), BigDecimal::add));
                     stockService.ensureAvailable(out, d.getWarehouseId());
+                    lots.ensureReversible(originals);
                 }
                 String desc = "İptal: irsaliye " + d.getDespatchNo();
                 LocalDate today = LocalDate.now();
@@ -295,7 +310,9 @@ public class DespatchService {
     // ------------------------------------------------------------------ yardımcılar
 
     private Despatch find(Long id) {
-        return repository.findById(id).orElseThrow(() -> new NotFoundException("İrsaliye", id));
+        Despatch d = repository.findById(id).orElseThrow(() -> new NotFoundException("İrsaliye", id));
+        scope.require(d.getWarehouseId());
+        return d;
     }
 
     /** SATIS yalnızca satış (OUT) irsaliyesi hazırlayabilir. */
@@ -332,9 +349,14 @@ public class DespatchService {
         }
         List<DespatchLine> lines = req.lines().stream().map(l -> {
             Product p = productService.requireActive(l.productId());
-            return new DespatchLine(p.getId(), l.quantity(), p.getUnit().getId());
+            DespatchLine line = new DespatchLine(p.getId(), l.quantity(), p.getUnit().getId());
+            if (!p.tracksExpiry()) {
+                return line;
+            }
+            return outgoing ? line.withChosenLot(l.lotId(), l.lotReason()) : line.withIncomingLot(l.lotNo(), l.expiryDate());
         }).toList();
         d.applyHeader(party.getId(), req.warehouseId(), req.despatchDate(), req.shippingAddressId(),
+                req.purpose() == null || !outgoing ? DespatchPurpose.SALE : req.purpose(),
                 req.description() == null || req.description().isBlank() ? null : req.description().trim());
         d.replaceLines(lines);
     }
@@ -344,12 +366,15 @@ public class DespatchService {
         Warehouse w = warehouseService.find(d.getWarehouseId());
         List<DespatchDetailDto.Line> lines = d.getLines().stream().map(l -> {
             Product p = productService.find(l.getProductId());
+            var chosen = l.getLotId() == null ? null : lots.find(l.getLotId());
             return new DespatchDetailDto.Line(l.getId(), l.getLineNo(), p.getId(), p.getCode(), p.getName(),
-                    p.getUnit().getCode(), l.getQuantity(), l.getInvoicedQuantity(), p.movesStock());
+                    p.getUnit().getCode(), l.getQuantity(), l.getInvoicedQuantity(), p.movesStock(), p.getExpiryKind(),
+                    chosen == null ? l.getLotNo() : chosen.getLotNo(),
+                    chosen == null ? l.getExpiryDate() : chosen.getExpiryDate(), l.getLotId(), l.getLotReason());
         }).toList();
         return new DespatchDetailDto(d.getId(), d.getDespatchNo(), d.getDirection(), d.getStatus(), d.getDespatchDate(),
                 d.getPartyId(), party == null ? null : party.getCode(), party == null ? null : party.displayName(),
-                w.getId(), w.getCode(), w.getName(), d.getShippingAddressId(), d.getDescription(), d.getVersion(),
+                w.getId(), w.getCode(), w.getName(), d.getShippingAddressId(), d.getPurpose(), d.getDescription(), d.getVersion(),
                 lines, d.getCreatedAt());
     }
 }

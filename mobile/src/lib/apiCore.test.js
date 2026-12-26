@@ -29,6 +29,15 @@ describe('mobil API çekirdeği', () => {
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 
+  it('kaydetme anahtarı verilirse başlıkta gider, verilmezse başlık eklenmez', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ status: 201, json: async () => ({ success: true, data: {} }) });
+    const api = createClient({ baseUrl: 'http://h', fetchImpl });
+    await api.post('/payments', { amount: 5 }, { idempotencyKey: 'anahtar-1' });
+    await api.post('/payments', { amount: 5 });
+    expect(fetchImpl.mock.calls[0][1].headers['Idempotency-Key']).toBe('anahtar-1');
+    expect(fetchImpl.mock.calls[1][1].headers).not.toHaveProperty('Idempotency-Key');
+  });
+
   it('ağ hatasında anlaşılır NETWORK hatası', async () => {
     const api = createClient({ baseUrl: 'http://h', fetchImpl: vi.fn().mockRejectedValue(new Error('offline')) });
     await expect(api.get('/me')).rejects.toMatchObject({ code: 'NETWORK', status: 0 });

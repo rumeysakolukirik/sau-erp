@@ -39,6 +39,20 @@ public class DespatchLine {
     @Column(name = "invoiced_quantity", nullable = false, precision = 18, scale = 4)
     private BigDecimal invoicedQuantity = BigDecimal.ZERO;
 
+    /** Alış satırında gelen malın parti numarası ve tarihi. */
+    @Column(name = "lot_no", length = 50)
+    private String lotNo;
+
+    @Column(name = "expiry_date")
+    private java.time.LocalDate expiryDate;
+
+    /** Satış satırında seçilen parti; boşsa en yakın tarihli parti çıkar. */
+    @Column(name = "lot_id")
+    private Long lotId;
+
+    @Column(name = "lot_reason", length = 300)
+    private String lotReason;
+
     protected DespatchLine() {
     }
 
@@ -46,6 +60,18 @@ public class DespatchLine {
         this.productId = productId;
         this.quantity = quantity;
         this.unitId = unitId;
+    }
+
+    public DespatchLine withIncomingLot(String lotNo, java.time.LocalDate expiryDate) {
+        this.lotNo = lotNo;
+        this.expiryDate = expiryDate;
+        return this;
+    }
+
+    public DespatchLine withChosenLot(Long lotId, String reason) {
+        this.lotId = lotId;
+        this.lotReason = reason;
+        return this;
     }
 
     void attachTo(Despatch despatch, short lineNo) {
@@ -72,5 +98,9 @@ public class DespatchLine {
     public Long getProductId() { return productId; }
     public BigDecimal getQuantity() { return quantity; }
     public Long getUnitId() { return unitId; }
+    public String getLotNo() { return lotNo; }
+    public java.time.LocalDate getExpiryDate() { return expiryDate; }
+    public Long getLotId() { return lotId; }
+    public String getLotReason() { return lotReason; }
     public BigDecimal getInvoicedQuantity() { return invoicedQuantity; }
 }

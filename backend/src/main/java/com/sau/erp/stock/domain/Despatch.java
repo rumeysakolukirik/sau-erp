@@ -50,6 +50,10 @@ public class Despatch {
     @Column(nullable = false, length = 10)
     private DespatchStatus status = DespatchStatus.DRAFT;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private DespatchPurpose purpose = DespatchPurpose.SALE;
+
     @Column(length = 500)
     private String description;
 
@@ -85,11 +89,13 @@ public class Despatch {
         this.updatedBy = createdBy;
     }
 
-    public void applyHeader(Long partyId, Long warehouseId, LocalDate date, Long shippingAddressId, String description) {
+    public void applyHeader(Long partyId, Long warehouseId, LocalDate date, Long shippingAddressId,
+                            DespatchPurpose purpose, String description) {
         this.partyId = partyId;
         this.warehouseId = warehouseId;
         this.despatchDate = date;
         this.shippingAddressId = shippingAddressId;
+        this.purpose = purpose;
         this.description = description;
     }
 
@@ -137,6 +143,7 @@ public class Despatch {
     public LocalDate getDespatchDate() { return despatchDate; }
     public Long getShippingAddressId() { return shippingAddressId; }
     public DespatchStatus getStatus() { return status; }
+    public DespatchPurpose getPurpose() { return purpose; }
     public String getDescription() { return description; }
     public Instant getCreatedAt() { return createdAt; }
     public Integer getVersion() { return version; }

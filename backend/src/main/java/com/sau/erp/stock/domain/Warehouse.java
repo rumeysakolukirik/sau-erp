@@ -2,6 +2,8 @@ package com.sau.erp.stock.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,6 +27,13 @@ public class Warehouse {
     @Column(length = 500)
     private String address;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private WarehouseKind kind = WarehouseKind.CENTRAL;
+
+    @Column(name = "region_id")
+    private Long regionId;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
@@ -43,6 +52,12 @@ public class Warehouse {
         this.address = address;
     }
 
+    /** Şube bir bölgeye bağlıdır; merkez deposunun bölgesi olmaz (SUB-01). */
+    public void place(WarehouseKind kind, Long regionId) {
+        this.kind = kind;
+        this.regionId = kind == WarehouseKind.BRANCH ? regionId : null;
+    }
+
     public void setActive(boolean active) {
         this.active = active;
     }
@@ -51,5 +66,8 @@ public class Warehouse {
     public String getCode() { return code; }
     public String getName() { return name; }
     public String getAddress() { return address; }
+    public WarehouseKind getKind() { return kind; }
+    public Long getRegionId() { return regionId; }
+    public boolean isBranch() { return kind == WarehouseKind.BRANCH; }
     public boolean isActive() { return active; }
 }

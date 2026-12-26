@@ -35,7 +35,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Ürün ara / listele (sayfalı)")
     public ApiResponse<PageResponse<ProductSummaryDto>> search(
             @RequestParam(required = false) String q,
@@ -47,7 +47,7 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize(Roles.ANY_APP_ROLE)
+    @PreAuthorize(Roles.STOCK_READERS)
     @Operation(summary = "Ürün detayı ve depo bazında stok")
     public ApiResponse<ProductDetailDto> get(@PathVariable Long id) {
         return ApiResponse.ok(service.get(id));

@@ -1,9 +1,14 @@
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../hooks/useTheme.js';
+import CommandPalette from './CommandPalette.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import Icon from './Icon.jsx';
+import Skeleton from './Skeleton.jsx';
+import Toasts from './Toasts.jsx';
 import { breadcrumb, visibleMenu } from './menu.js';
-
-const ROLE_LABELS = { YONETICI: 'Yönetici', MUHASEBE: 'Muhasebe', SATIS: 'Satış', DEPO: 'Depo' };
+import { ROLE_LABELS } from '../utils/format.js';
 
 function initials(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toLocaleUpperCase('tr-TR')).join('');
@@ -12,8 +17,21 @@ function initials(name = '') {
 export default function Layout() {
   const { user, hasRole, logout } = useAuth();
   const { pathname } = useLocation();
-  const groups = visibleMenu(hasRole);
+  const groups = useMemo(() => visibleMenu(hasRole, Boolean(user.warehouseId)), [hasRole, user.warehouseId]);
   const crumbs = breadcrumb(pathname);
+  const { theme, toggle } = useTheme();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+      e.preventDefault(); // tarayıcının adres çubuğu araması açılmasın
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="shell">
@@ -51,7 +69,16 @@ export default function Layout() {
               </span>
             ))}
           </nav>
+          <button type="button" className="palette-open" onClick={() => setPaletteOpen(true)}>
+            <Icon name="search" size={16} />
+            <span>Ara</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <div className="user">
+            <button type="button" className="ghost" onClick={toggle} title={theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
+              aria-label={theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
+            </button>
             <span className="avatar" aria-hidden="true">{initials(user.fullName)}</span>
             <span className="user-name">
               {user.fullName}
@@ -64,9 +91,15 @@ export default function Layout() {
           </div>
         </header>
         <main className="content">
-          <Outlet />
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<Skeleton title rows={6} />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
+      {paletteOpen && <CommandPalette groups={groups} onClose={closePalette} />}
+      <Toasts />
     </div>
   );
 }
