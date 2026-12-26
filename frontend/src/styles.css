@@ -348,3 +348,17 @@ a.kpi:hover { border-color: var(--accent); transform: translateY(-1px); transiti
 /* "Neden bu rakam?" izi */
 .why { font-size: .75rem; font-weight: 400; white-space: nowrap; }
 .trace-figure { font-size: 2rem; font-weight: 700; margin: .25rem 0; }
+
+/* Çıkış onayı (UnsavedGuard) */
+dialog.confirm {
+  max-width: 440px;
+  margin: auto;
+  color: inherit;
+}
+dialog.confirm::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+dialog.confirm .actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
