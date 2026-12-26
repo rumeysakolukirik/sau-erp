@@ -29,6 +29,7 @@ public class WorkItemService {
 
     private static final int CHEQUE_DAYS = 7;
     private static final int PER_TYPE = 20;
+    private static final int NO_RESPONSE_WARN_MINUTES = 15;
     private static final String PARTY_NAME = "coalesce(p.title, concat(p.first_name, ' ', p.last_name))";
 
     static final Comparator<WorkItem> ORDER = Comparator
@@ -68,6 +69,7 @@ public class WorkItemService {
         if (accounting) {
             items.addAll(mailFiles(today));
             items.addAll(sendErrors(today));
+            items.addAll(slowDeliveries(today));
             items.addAll(reminderDrafts(today));
         }
         boolean finance = manager || accounting || sales;
@@ -181,8 +183,26 @@ public class WorkItemService {
         return jdbc.query("select i.id, concat(" + PARTY_NAME + ", ' · ', i.invoice_no) as name, "
                         + "i.payable_amount * i.exchange_rate as amount, i.issue_date as since "
                         + "from invoice i join party p on p.id = i.party_id "
-                        + "where i.direction = 'SALES' and i.status = 'ERROR' order by amount desc limit " + PER_TYPE,
+                        + "where i.direction = 'SALES' and i.status = 'ERROR' "
+                        + "and not exists (select 1 from einvoice_submission s where s.invoice_id = i.id and s.status = 'PENDING') "
+                        + "order by amount desc limit " + PER_TYPE,
                 item("SEND_ERROR", "Fatura gönderilemedi, yeniden deneyin", "/faturalar/", today));
+    }
+
+    /** Program kendiliğinden sorgulamayı sürdürür; süre uzayınca muhasebenin haberi olur (ENT-01, ENT-02). */
+    private List<WorkItem> slowDeliveries(LocalDate today) {
+        String select = "select i.id, concat(" + PARTY_NAME + ", ' · ', i.invoice_no) as name, "
+                + "i.payable_amount * i.exchange_rate as amount, (s.sent_at at time zone 'Europe/Istanbul')::date as since "
+                + "from invoice i join party p on p.id = i.party_id join einvoice_submission s on s.invoice_id = i.id "
+                + "where i.direction = 'SALES' and s.sent_at < now() - make_interval(mins => ?) and ";
+        List<WorkItem> items = new ArrayList<>(jdbc.query(
+                select + "s.status = 'PENDING' order by amount desc limit " + PER_TYPE,
+                item("SEND_UNKNOWN", "Entegratörden yanıt alınamıyor", "/faturalar/", today), NO_RESPONSE_WARN_MINUTES));
+        items.addAll(jdbc.query(
+                select + "s.status = 'SUCCESS' and i.status = 'SENT' order by amount desc limit " + PER_TYPE,
+                item("SEND_SLOW", "Fatura alıcıya henüz ulaşmadı", "/faturalar/", today),
+                parameters.getInt(ParameterService.DELIVERY_WARN_HOURS, 24) * 60));
+        return items;
     }
 
     private List<WorkItem> cheques(LocalDate today) {

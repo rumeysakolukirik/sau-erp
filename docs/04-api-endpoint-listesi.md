@@ -233,7 +233,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate` | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/returns` | gövde: `issueDate`, `warehouseId`, `lines[{originalLineId, quantity}]` | Bu faturaya bağlı iade taslağı; iade miktarı satılanı aşamaz → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı | MUHASEBE, YONETICI |
-| POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`) | MUHASEBE, YONETICI |
+| POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`). Yanıt gelmezse son gönderim `PENDING` kalır, fatura durumu değişmez; sonuç belli olana kadar yeniden gönderim ve iptal `422` döner (ENT-02) | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/refresh-status` | — | Teslim durumunu sorgula (`SENT` → `DELIVERED`) | MUHASEBE, SATIS, YONETICI |
 | POST | `/api/v1/invoices/{id}/receiver-response` | gövde: `accepted`, `reason` (retde zorunlu) | Ticari faturaya alıcı yanıtı; ret → stok ve cari ters kaydı | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/cancel` | `reason` (query, isteğe bağlı) | İptal + ters kayıt. Alıcıya iletilmiş e-Fatura iptal edilemez (iade düzenlenir) | MUHASEBE, YONETICI |

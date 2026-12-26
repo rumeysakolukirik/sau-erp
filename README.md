@@ -33,7 +33,7 @@ Ekranlardaki firmalar ve tutarlar örnektir.
 
 ## Neler çalışıyor?
 
-- **Fatura kesme:** e-Fatura ve e-Arşiv, PDF, müşteriye e-posta. Gönderim, gerçek entegratör yerine deneme entegratörüyle yapılır.
+- **Fatura kesme:** e-Fatura ve e-Arşiv, PDF, müşteriye e-posta. Durumu kendiliğinden izlenir; yanıt gelmezse fatura iki kez gitmesin diye önce sorgulanır. Gerçek entegratör yerine deneme entegratörü kullanılır.
 - **Fatura kabul:** elle, dosyayla veya e-postayla gelen fatura; otomatik kontroller ve jBPM ile adım adım onay.
 - **Cari ve finans:** ekstre, risk limiti, tahsilat, ödeme, kasa, banka, çek ve senet, yaşlandırma.
 - **Stok:** irsaliye, ağırlıklı ortalama maliyet, parti ve son kullanma tarihi, şubeler arası transfer.

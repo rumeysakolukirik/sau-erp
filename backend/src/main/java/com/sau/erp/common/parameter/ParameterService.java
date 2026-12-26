@@ -20,6 +20,7 @@ public class ParameterService {
     public static final String DUE_SOON_DAYS = "inbox.dueSoonDays";
     public static final String E_ARCHIVE_CANCEL_DAYS = "invoice.eArchiveCancelDays";
     public static final String SELF_APPROVAL_LIMIT = "invoice.selfApprovalLimitTry";
+    public static final String DELIVERY_WARN_HOURS = "invoice.deliveryWarnHours";
     public static final String MAX_DAYS_AFTER_DESPATCH = "invoice.maxDaysAfterDespatch";
     public static final String UNINVOICED_DESPATCH_DAYS = "desk.uninvoicedDespatchDays";
     public static final String REMINDER_DUE_DAYS = "reminder.dueDays";

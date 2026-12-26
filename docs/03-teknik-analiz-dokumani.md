@@ -432,6 +432,42 @@ cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 cd frontend && npm install && npm run dev
 ```
 
+## Entegratöre gönderim ve durum izleme (S23)
+
+Uygulama entegratörü yalnızca `IntegratorClient` arayüzüyle tanır (adaptör yapısı). Gerçek bir entegratöre geçmek için bu arayüzün yeni bir uygulaması yazılır; fatura kodu değişmez. Projede `MockIntegratorClient` çalışır.
+
+**Gönderim neden üç adım?** Entegratör ayrı bir sistemdir; veritabanındaki işlemi geri almak, ona ulaşmış faturayı geri almaz. Bu yüzden `InvoiceDeliveryService`:
+
+1. "Gönderiyorum" kaydını (`einvoice_submission`, `PENDING`) yazar ve kalıcı yapar.
+2. Entegratörü veritabanı işleminin dışında çağırır. Yavaş yanıt, veritabanı bağlantısını ve kilidini tutmaz.
+3. Sonucu yazar: başarılıysa fatura `SENT`, geri çevrildiyse `ERROR`.
+
+**Yanıt gelmezse (ENT-02):** belgenin ulaşıp ulaşmadığı bilinmez, kayıt `PENDING` kalır. Körlemesine yeniden göndermek alıcıya iki fatura gitmesine yol açabilir. Bu yüzden önce ETTN ile sorulur:
+
+| Entegratörün cevabı | Yapılan |
+|---|---|
+| Belge bende | Gönderim başarılı yazılır, yeniden gönderilmez |
+| Belge bende yok | Deneme `YANIT_YOK` ile kapanır, belge yeniden gönderilir. Üst üste 3 kayıpta fatura `ERROR` olur |
+| Yine yanıt yok | Hiçbir şey değişmez, sonraki turda yeniden sorulur |
+
+Sonuç belirsizken yeniden gönderim ve iptal kapalıdır. Program 2. adımda kapansa da kayıt durduğu için açılınca aynı yoldan tamamlanır.
+
+**Durumun kendiliğinden ilerlemesi (ENT-01):** `InvoiceDeliveryScheduler` 30 saniyede bir yoldaki faturaları sorgular; ulaşanlar `DELIVERED` olur. Açık fatura sayfası 10 saniyede bir bakar ve değişince yenilenir. 15 dakikadır yanıtı gelmeyen ve `invoice.deliveryWarnHours` (varsayılan 24) saattir ulaşmayan fatura Bugün Masası'na düşer.
+
+**Aynı anda iki işlem:** fatura satırı `SELECT ... FOR UPDATE` ile kilitlenir. Ayrıca kısmi benzersiz indeks (`ux_submission_pending`), bir faturanın sonucu belirsiz ikinci gönderimini veritabanında da engeller.
+
+**Simülatörün senaryoları** (`erp.integrator.mock`, alıcının VKN'sine göre; belgeler `mock_integrator_document` tablosunda):
+
+| Alıcı (örnek veri) | Ne olur? |
+|---|---|
+| VKN 1357924685 | Gönderim geri çevrilir |
+| M-005 Hendek Gıda | Alıcıya 5 dakika sonra ulaşır |
+| M-003 Sapanca Otelcilik | Belge ulaşır ama yanıtı kaybolur; yaklaşık 1,5 dakika içinde kendiliğinden düzelir |
+| T-003 Sakarya Bilişim | İlk gönderim yolda kaybolur; sorgulanınca yeniden gönderilir |
+| Diğerleri | Hemen ulaşır |
+
+Testler: `InvoiceDeliveryIntegrationTest`.
+
 ## Raporlar ve veri geçişi (S9)
 
 - **Raporlar** (`report` paketi): toplamalar SQL'de (`JdbcTemplate`) yapılır; JPA ile satır satır toplama yapılmaz (performans hedefi < 2 sn). Muhasebe etkisi olan durumlar tek bir sabitte (`POSTED`) tanımlıdır; iade faturaları eksi yönlü, tutarlar belge kuru ile TL'dir.
