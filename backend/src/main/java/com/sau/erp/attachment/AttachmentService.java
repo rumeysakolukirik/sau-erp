@@ -65,8 +65,19 @@ public class AttachmentService {
         } catch (IOException e) {
             throw new IllegalStateException("Dosya okunamadı", e);
         }
-        String name = file.getOriginalFilename() == null ? "dosya" : Path.of(file.getOriginalFilename()).getFileName().toString();
-        return store(name, type, content);
+        return store(baseName(file.getOriginalFilename()), type, content);
+    }
+
+    /**
+     * Adın klasör kısmını atar. {@code Path.of} kullanılmaz: sunucunun dil ayarı UTF-8 değilse Türkçe harfli adda
+     * hata verir ve yükleme 500 dönerdi.
+     */
+    static String baseName(String original) {
+        if (original == null) {
+            return "dosya";
+        }
+        String name = original.substring(Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1).trim();
+        return name.isEmpty() ? "dosya" : name;
     }
 
     /** Başka bir kanaldan (ör. e-posta eki) gelen dosyayı saklar; içerik türüyle uyuşmalıdır. */

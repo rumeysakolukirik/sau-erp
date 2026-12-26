@@ -31,3 +31,5 @@ yüklenen belgelere güvenebilir, "beklenmeyen hata" ile karşılaşmadan sorunu
 bakıp gerçekten PDF mi, PNG mi kontrol ediyoruz; XML'i de düz metin olarak sunup içine gömülü bir betiğin
 çalışmasını engelliyoruz. Bunların hepsini otomatik testlerle kanıtladık; testleri yazarken iki hatalı yüklemenin
 500 döndüğünü fark edip anlaşılır 400 mesajına çevirdik."
+
+**Güncelleme (2026-12-26):** Sunucunun dil ayarı UTF-8 değilken Türkçe harfli dosya adı 500 dönüyordu. Ad artık metin olarak ayrılıyor (`AttachmentService.baseName`).
