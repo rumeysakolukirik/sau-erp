@@ -57,7 +57,7 @@ Token yoksa/geçersizse `401 UNAUTHORIZED`, rol yetmiyorsa `403 FORBIDDEN` döne
 | POST | `/api/v1/parties/{id}/deactivate` · `/activate` | — | Pasife alır / aktifleştirir (CAR-10) | YONETICI, MUHASEBE |
 | POST | `/api/v1/parties/{id}/e-invoice-check` | — | e-Fatura mükellefiyet sorgusu (mock GİB listesi). Servise ulaşılamazsa `422`, karttaki önceki sonuç değişmez (ENT-04) | YONETICI, MUHASEBE, SATIS |
 | GET | `/api/v1/parties/{id}/statement` | `from`, `to` (ISO tarih; varsayılan yıl başı → bugün) | Ekstre: devreden bakiye, hareketler, yürüyen bakiye (TL) | YONETICI, MUHASEBE, SATIS (yalnızca müşteri) |
-| POST | `/api/v1/parties/{id}/transactions` | gövde: `TransactionRequest` | Elle hareket: yalnızca `OPENING` / `ADJUSTMENT` → `201` | YONETICI, MUHASEBE |
+| POST | `/api/v1/parties/{id}/transactions` | gövde: `TransactionRequest`; başlık: `Idempotency-Key` (isteğe bağlı) | Elle hareket: yalnızca `OPENING` / `ADJUSTMENT` → `201` | YONETICI, MUHASEBE |
 
 **İş kuralları:** VKN/TCKN algoritmik kontrol (400, alan `taxId`), aynı VKN/TCKN veya kod ile ikinci kart (409 `CONFLICT`, nihai tüketici `11111111111` hariç), risk limitini yalnızca YONETICI belirler/değiştirir (403), pasif cariye hareket girilemez (422). Oluşturma, güncelleme, risk limiti değişikliği, aktif/pasif ve elle hareket `audit_log` tablosuna yazılır.
 
@@ -125,7 +125,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/treasury-accounts/{id}/deactivate` · `/activate` | — | Bakiyesi sıfır olmayan hesap pasife alınamaz |
 | GET | `/api/v1/treasury-accounts/{id}/statement` | `from`, `to` | Ekstre: devreden, hareketler, yürüyen bakiye (FIN-09) |
 | POST | `/api/v1/treasury-accounts/{id}/movements` | gövde: `movementType` (`EXPENSE`\|`INCOME`\|`OPENING`), `movementDate`, `amount`, `description` | Masraf / gelir / açılış. Kasa eksiye düşemez → `422` |
-| POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount` | Virman (aynı para birimi) |
+| POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount`; başlık: `Idempotency-Key` (isteğe bağlı) | Virman (aynı para birimi) |
 | GET | `/api/v1/payments` | `direction`, `status`, `partyId`, `page`, `size` | Tahsilat ve ödeme fişleri |
 | GET | `/api/v1/payments/{id}` | — | Fiş, kapamalar, kapanmamış tutar |
 | POST | `/api/v1/payments` | gövde: `PaymentRequest`; başlık: `Idempotency-Key` (isteğe bağlı) | Fiş (`THS…` / `ODM…`): cari + kasa/banka hareketi veya çek/senet; isteğe bağlı kapama (`allocations` veya `autoAllocate`) |
@@ -141,7 +141,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 
 **Kurallar:** Bir faturaya kapanan toplam ödenecek tutarı, fişten kapanan toplam fiş tutarını aşamaz; önce fiş, sonra faturalar kilitlenerek kontrol edilir (BR-10) · kapaması olan fatura iptal edilemez · tahsilat yalnızca satış faturalarına, ödeme alış ve iade faturalarına kapatılır · nakit → kasa, havale/kart → banka hesabı · ciro edilen çekin tutarı ödeme tutarına eşit olmalı · cari risk = bakiye + vadesi gelmemiş müşteri çekleri (BR-16); cari detayında vadesi geçmiş tutar da gösterilir.
 
-**`Idempotency-Key`:** İstemcinin form açılınca ürettiği UUID (16-100 karakter). Aynı anahtar ve aynı gövde yeniden gelirse yeni fiş oluşmaz, `201` ile ilk fiş döner. Gövde veya kullanıcı farklıysa `409 CONFLICT`, anahtarın biçimi bozuksa `400`. Başlık yoksa istek korumasız işlenir.
+**`Idempotency-Key`:** İstemcinin form açılınca ürettiği UUID (16-100 karakter). Kabul eden uçlar: `/payments`, `/treasury-accounts/transfers`, `/parties/{id}/transactions`, `/stock/movements`. Aynı anahtar ve aynı gövde yeniden gelirse yeni kayıt oluşmaz, `201` ile ilk kayıt döner. Gövde, uç, cari veya kullanıcı farklıysa `409 CONFLICT`, anahtarın biçimi bozuksa `400`. Başlık yoksa istek korumasız işlenir.
 
 **Örnek istek:** `POST /api/v1/payments` (çekle tahsilat, en eski vadeden otomatik kapama)
 
@@ -289,7 +289,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/stock/balances` | `warehouseId`, `productId` (isteğe bağlı) | Ürün + depo bazında anlık stok | Tüm roller |
 | GET | `/api/v1/stock/below-minimum` | — | Minimum stok altındaki ürünler (tüm depolar toplamı) | Tüm roller |
 | GET | `/api/v1/stock/movements` | `productId` veya `warehouseId`, `page`, `size` | Hareket geçmişi (belge izi: `despatchLineId`, `transferGroup`) | Tüm roller |
-| POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description` | Elle hareket → `201` | DEPO |
+| POST | `/api/v1/stock/movements` | gövde: `productId`, `warehouseId`, `movementType` (`OPENING`\|`COUNT_ADJ`), `movementDate`, `quantity` (sayımda ±), `unitCost`, `description`; başlık: `Idempotency-Key` (isteğe bağlı) | Elle hareket → `201` | DEPO |
 | POST | `/api/v1/stock/transfers` | gövde: `fromWarehouseId`, `toWarehouseId`, `movementDate`, `lines[{productId, quantity}]` | Merkez depoları arası transfer (çıkış + giriş, aynı `transferGroup`) → `201`. Şubeye veya şubeden `422`: `/transfers` kullanılır | DEPO |
 | GET | `/api/v1/stock/lots` | `productId`, `warehouseId`, `status` (`OK,NEAR,SEPARATED,ALLOWED,EXPIRED`) | Stoktaki partiler, tarihi en yakın olan önce (SKT-01) | Tüm roller, BOLGE_MUDURU |
 | POST | `/api/v1/stock/lots/waste` | gövde: `lotId`, `warehouseId`, `quantity`, `description` | İmha: fire hareketi (SKT-04) | DEPO |

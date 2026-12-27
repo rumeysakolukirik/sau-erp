@@ -1,6 +1,7 @@
 package com.sau.erp.finance.web;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -95,8 +97,11 @@ public class TreasuryController {
     @PostMapping("/transfers")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(FinanceRoles.WRITE)
-    @Operation(summary = "Virman (aynı para birimli hesaplar arası)")
-    public ApiResponse<Map<String, UUID>> transfer(@Valid @RequestBody TransferRequest request) {
-        return ApiResponse.ok(Map.of("transferGroup", service.transfer(request)));
+    @Operation(summary = "Virman (aynı para birimli hesaplar arası)",
+            description = "Idempotency-Key aynıysa yeni virman yazılmaz, ilk virman döner; istek farklıysa 409")
+    public ApiResponse<Map<String, UUID>> transfer(
+            @RequestHeader(name = IdempotencyService.HEADER, required = false) String idempotencyKey,
+            @Valid @RequestBody TransferRequest request) {
+        return ApiResponse.ok(Map.of("transferGroup", service.transfer(idempotencyKey, request)));
     }
 }

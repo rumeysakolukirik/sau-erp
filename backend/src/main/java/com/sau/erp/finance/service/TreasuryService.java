@@ -5,6 +5,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import com.sau.erp.definition.repository.CurrencyRepository;
 import com.sau.erp.finance.IbanValidator;
 import com.sau.erp.finance.domain.AccountType;
@@ -37,20 +38,25 @@ import java.util.UUID;
 public class TreasuryService {
 
     private static final Logger log = LogManager.getLogger(TreasuryService.class);
+    private static final IdempotencyService.Operation TRANSFER =
+            new IdempotencyService.Operation("POST /api/v1/treasury-accounts/transfers", 201);
 
     private final TreasuryAccountRepository accounts;
     private final TreasuryMovementRepository movements;
     private final CurrencyRepository currencies;
     private final CurrentUserService currentUser;
     private final AuditService audit;
+    private final IdempotencyService idempotency;
 
     public TreasuryService(TreasuryAccountRepository accounts, TreasuryMovementRepository movements,
-                           CurrencyRepository currencies, CurrentUserService currentUser, AuditService audit) {
+                           CurrencyRepository currencies, CurrentUserService currentUser, AuditService audit,
+                           IdempotencyService idempotency) {
         this.accounts = accounts;
         this.movements = movements;
         this.currencies = currencies;
         this.currentUser = currentUser;
         this.audit = audit;
+        this.idempotency = idempotency;
     }
 
     public List<AccountDto> list() {
@@ -139,8 +145,19 @@ public class TreasuryService {
                 m.getAmountIn(), m.getAmountOut(), movements.balance(accountId), null, null);
     }
 
+    /**
+     * Virmanı yazar ve iki hareketi bağlayan grup numarasını döner. Aynı anahtarla gelen ikinci istek yeni hareket
+     * yazmaz; ilk virmanın grubu, kimliği saklanan çıkış hareketinden okunur.
+     */
     @Transactional
-    public UUID transfer(TransferRequest req) {
+    public UUID transfer(String idempotencyKey, TransferRequest req) {
+        return idempotency.execute(idempotencyKey, TRANSFER, req, () -> transfer(req), TreasuryMovement::getId,
+                id -> movements.findById(id).orElseThrow(() -> new NotFoundException("Kasa/banka hareketi", id)))
+                .getTransferGroup();
+    }
+
+    /** @return çıkış hareketi */
+    private TreasuryMovement transfer(TransferRequest req) {
         if (req.fromAccountId().equals(req.toAccountId())) {
             throw ValidationFailedException.of("toAccountId", "Kaynak ve hedef hesap aynı olamaz");
         }
@@ -148,10 +165,11 @@ public class TreasuryService {
         TreasuryAccount to = requireUsable(req.toAccountId(), from.getCurrencyCode());
         UUID group = UUID.randomUUID();
         String desc = req.description() != null ? req.description() : "Virman " + from.getCode() + " → " + to.getCode();
-        post(from, req.movementDate(), TreasuryMovementType.TRANSFER_OUT, req.amount().negate(), desc, null, null, group);
+        TreasuryMovement out = post(from, req.movementDate(), TreasuryMovementType.TRANSFER_OUT, req.amount().negate(), desc,
+                null, null, group);
         post(to, req.movementDate(), TreasuryMovementType.TRANSFER_IN, req.amount(), desc, null, null, group);
         log.info("Virman {}: {} → {} {}", group, from.getCode(), to.getCode(), req.amount());
-        return group;
+        return out;
     }
 
     /**

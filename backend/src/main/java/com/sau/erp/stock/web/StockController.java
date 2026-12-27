@@ -2,6 +2,7 @@ package com.sau.erp.stock.web;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.dto.BelowMinDto;
 import com.sau.erp.stock.dto.ManualMovementRequest;
@@ -18,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -65,9 +67,12 @@ public class StockController {
     @PostMapping("/movements")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('DEPO')")
-    @Operation(summary = "Elle stok hareketi: açılış veya sayım farkı")
-    public ApiResponse<StockMovementDto> addManual(@Valid @RequestBody ManualMovementRequest request) {
-        return ApiResponse.ok(service.addManual(request));
+    @Operation(summary = "Elle stok hareketi: açılış veya sayım farkı",
+            description = "Idempotency-Key aynıysa yeni hareket yazılmaz, ilk hareket döner; istek farklıysa 409")
+    public ApiResponse<StockMovementDto> addManual(
+            @RequestHeader(name = IdempotencyService.HEADER, required = false) String idempotencyKey,
+            @Valid @RequestBody ManualMovementRequest request) {
+        return ApiResponse.ok(service.addManual(idempotencyKey, request));
     }
 
     @PostMapping("/transfers")

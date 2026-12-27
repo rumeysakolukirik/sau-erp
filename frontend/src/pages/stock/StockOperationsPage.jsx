@@ -6,6 +6,7 @@ import Field from '../../components/Field.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { LotFields, LotSelect } from '../../components/LotFields.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useIdempotentSubmit } from '../../hooks/useIdempotentSubmit.js';
 import { fieldErrors, formatQty } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
 
@@ -15,6 +16,7 @@ function ManualMovement({ warehouses }) {
   const [form, setForm] = useState({ product: null, warehouseId: '', movementType: 'OPENING', movementDate: localIsoDate(), quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
+  const { submit: send, saving } = useIdempotentSubmit();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const tracked = Boolean(form.product?.expiryKind);
@@ -24,7 +26,7 @@ function ManualMovement({ warehouses }) {
     e.preventDefault();
     setMessage(null);
     try {
-      const m = await api.post('/stock/movements', {
+      const m = await send((options) => api.post('/stock/movements', {
         productId: form.product?.id,
         warehouseId: Number(form.warehouseId) || null,
         movementType: form.movementType,
@@ -33,7 +35,7 @@ function ManualMovement({ warehouses }) {
         unitCost: form.unitCost === '' ? null : Number(form.unitCost),
         description: form.description,
         ...(tracked && (incoming ? { lotNo: form.lotNo, expiryDate: form.expiryDate || null } : { lotId: Number(form.lotId) || null })),
-      });
+      }, options));
       setMessage({ ok: true, text: `Kaydedildi: ${m.productCode} ${formatQty(m.quantity)} (${m.warehouseCode})` });
       setForm({ ...form, quantity: '', unitCost: '', description: '', lotNo: '', expiryDate: '', lotId: '' });
       setErrors({});
@@ -87,8 +89,8 @@ function ManualMovement({ warehouses }) {
           <input value={form.description} onChange={set('description')} maxLength={500} />
         </Field>
         <div className="wide">
-          <button type="submit" className="primary">
-            Hareketi kaydet
+          <button type="submit" className="primary" disabled={saving}>
+            {saving ? 'Kaydediliyor…' : 'Hareketi kaydet'}
           </button>
         </div>
       </form>

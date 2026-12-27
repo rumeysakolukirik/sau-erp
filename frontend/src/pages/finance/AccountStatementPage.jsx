@@ -5,6 +5,7 @@ import DataState from '../../components/DataState.jsx';
 import Field from '../../components/Field.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useIdempotentSubmit } from '../../hooks/useIdempotentSubmit.js';
 import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { formatAmount, fieldErrors, formatDate, formatMoney, TREASURY_TYPES } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
@@ -25,11 +26,12 @@ export default function AccountStatementPage() {
   const [tr, setTr] = useState({ toAccountId: '', amount: '', description: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
+  const transfer = useIdempotentSubmit();
 
-  const submit = async (path, body, reset) => {
+  const submit = async (send, reset) => {
     setMessage(null);
     try {
-      await api.post(path, body);
+      await send();
       reset();
       setErrors({});
       setReload((r) => r + 1);
@@ -60,7 +62,7 @@ export default function AccountStatementPage() {
             <h2>Masraf / gelir / açılış</h2>
             <form className="form-grid" onSubmit={(e) => {
               e.preventDefault();
-              submit(`/treasury-accounts/${id}/movements`, { ...mv, amount: Number(mv.amount) },
+              submit(() => api.post(`/treasury-accounts/${id}/movements`, { ...mv, amount: Number(mv.amount) }),
                 () => setMv({ ...mv, amount: '', description: '' }));
             }}>
               <Field label="Tür">
@@ -88,10 +90,10 @@ export default function AccountStatementPage() {
             <h2>Virman</h2>
             <form className="form-grid" onSubmit={(e) => {
               e.preventDefault();
-              submit('/treasury-accounts/transfers', {
+              submit(() => transfer.submit((options) => api.post('/treasury-accounts/transfers', {
                 fromAccountId: Number(id), toAccountId: Number(tr.toAccountId) || null, movementDate: localIsoDate(),
                 amount: Number(tr.amount), description: tr.description || null,
-              }, () => setTr({ toAccountId: '', amount: '', description: '' }));
+              }, options)), () => setTr({ toAccountId: '', amount: '', description: '' }));
             }}>
               <Field label="Hedef hesap" error={errors.toAccountId}>
                 <select value={tr.toAccountId} onChange={(e) => setTr({ ...tr, toAccountId: e.target.value })}>
@@ -110,7 +112,7 @@ export default function AccountStatementPage() {
                 <input value={tr.description} onChange={(e) => setTr({ ...tr, description: e.target.value })} />
               </Field>
               <div className="wide">
-                <button type="submit" className="primary">Aktar</button>
+                <button type="submit" className="primary" disabled={transfer.saving}>{transfer.saving ? 'Aktarılıyor…' : 'Aktar'}</button>
               </div>
             </form>
           </section>

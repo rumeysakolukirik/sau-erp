@@ -466,7 +466,18 @@ Anahtar her tıklamada değil form başına üretilir. Bağlantı koptuğunda il
 
 **Kapama:** `PaymentAllocationService` önce fişi, sonra faturaları id sırasıyla kilitler ve kalan tutarları kilitlerden sonra okur. Sıra her yerde aynı olduğu için iki işlem birbirini kilitleyemez. Kapama kaldırma ve fiş iptali de aynı fiş kilidini alır.
 
-**Yeni bir uca eklemek:** Servis metodunda `idempotency.execute(anahtar, işlem, istek, kaydet, kimlik, oku)` çağrılır. Virman, elle cari hareket ve stok girişi henüz korunmuyor.
+**Yeni bir uca eklemek:** Servis metodunda `idempotency.execute(anahtar, işlem, istek, kaydet, kimlik, oku)` çağrılır. Anahtarı kabul eden uçlar (S34 ile dört oldu):
+
+| Uç | Saklanan kimlik | Not |
+|---|---|---|
+| Tahsilat / ödeme | Fiş | |
+| Virman | Çıkış hareketi | Virman iki hareket yazar; yanıttaki `transferGroup` bu hareketten okunur |
+| Elle cari hareket | Cari hareket | Cari numarası adrestedir, istek özetine ayrıca katılır. Katılmasaydı aynı anahtar başka caride ilk carinin kaydını döndürürdü |
+| Elle stok hareketi | Stok hareketi | |
+
+Kasa masraf/gelir hareketi ve merkez depoları arası transfer henüz korunmuyor.
+
+**Açık kalan formlar:** Son üç form kayıttan sonra ekranda kalır. `useIdempotentSubmit` anahtarı hata ve kopmada korur, başarılı kayıtta yeniler; yenilemeseydi art arda girilen ikinci gerçek kayıt `409` alırdı. İstek sürerken düğmeyi de kapatır. Cari hareket formu cari değişince sıfırlanır.
 
 **Karşılıksız çek:** `ChequeService.bounce` önce çekin tahsilat fişini kilitler, sonra bütün kapamaları ve kur farklarını kaldırır. Fatura yeniden açılır, müşteri çekin tahsilattaki kurla TL karşılığı kadar borçlanır.
 
