@@ -21,6 +21,11 @@ export function formatDate(iso) {
   return `${d}.${m}.${y}`;
 }
 
+/** Telefonun saat dilimindeki gün (YYYY-AA-GG). toISOString UTC verdiği için gece dünün tarihini yazardı. */
+export function localIsoDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export const INVOICE_STATUSES = {
   DRAFT: 'Taslak', APPROVED: 'Onaylandı', SENT: 'Gönderildi', DELIVERED: 'Alıcıya ulaştı',
   ACCEPTED: 'Kabul edildi', REJECTED: 'Reddedildi', CANCELLED: 'İptal', ERROR: 'Gönderim hatası', REGISTERED: 'Kayıtlı',

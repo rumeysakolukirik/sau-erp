@@ -10,7 +10,7 @@ Web ile aynı REST API'yi ve aynı Keycloak kimliğini kullanır (spec §3.3).
 | Cari | Arama → detay (bakiye, vadesi geçmiş, çek riski, kullanılabilir risk, açık faturalar) → **tahsilat** | Hepsi; tahsilat MUHASEBE |
 | Stok | Ürün arama, **barkod okutma** (kamera), ürün detayı ve depo bazında stok, minimum altı | Hepsi |
 | Faturalar | Satış faturası listesi (durum filtresi) → detay, tutarlar, kalemler, durum tarihçesi | MUHASEBE, SATIS, YONETICI |
-| Onaylar | Açık gelen faturalar → kontroller → **kabul / ret / yönetici onayı** | MUHASEBE, YONETICI (DEPO görüntüler) |
+| Onaylar | Açık gelen faturalar → kontroller → **kabul / ret / yönetici onayı** | MUHASEBE, YONETICI (merkez DEPO görüntüler, şube deposu görmez) |
 
 ## Giriş
 
@@ -43,7 +43,7 @@ Refresh token güvenli depoda (iOS Keychain / Android Keystore) tutulur; uygulam
 ## Test
 
 ```bash
-npm test                                   # saf mantık: API istemcisi, biçimlendirme
+npm test                                   # saf mantık: API istemcisi, oturum, tutar okuma, veri çekme, yetki
 npx expo export --platform android         # tüm ekranların derlenmesi (CI'da da çalışır)
 ```
 

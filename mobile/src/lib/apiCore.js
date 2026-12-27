@@ -46,14 +46,18 @@ export function createClient({ baseUrl, getToken, onUnauthorized, fetchImpl = fe
     } catch {
       return unwrap(0, null);
     }
-    if (res.status === 401 && onUnauthorized) onUnauthorized();
     let json = null;
     try {
       json = await res.json();
     } catch {
       // JSON değil
     }
-    return unwrap(res.status, json);
+    try {
+      return unwrap(res.status, json);
+    } catch (error) {
+      if (res.status === 401 && onUnauthorized) onUnauthorized(error);
+      throw error;
+    }
   }
   return {
     get: (path, params) => request('GET', path, { params }),

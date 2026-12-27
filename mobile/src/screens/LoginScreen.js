@@ -5,7 +5,7 @@ import { config } from '../config';
 import { colors } from '../theme';
 
 export default function LoginScreen() {
-  const { signIn, ready, error, discoveryError } = useAuth();
+  const { signIn, connect, ready, error, discoveryError } = useAuth();
   return (
     <View style={s.wrap}>
       <Text style={s.brand}>SAÜ ERP</Text>
@@ -15,7 +15,9 @@ export default function LoginScreen() {
         <Text style={s.hint}>Kimlik sunucusuna ulaşılamıyor: {config.keycloakUrl}{'\n'}Telefon ve bilgisayar aynı ağda mı, adres doğru mu?</Text>
       )}
       <View style={{ width: '100%' }}>
-        <Button title={ready ? 'Giriş yap' : 'Bağlanıyor…'} onPress={signIn} disabled={!ready} />
+        {discoveryError
+          ? <Button title="Yeniden dene" onPress={connect} />
+          : <Button title={ready ? 'Giriş yap' : 'Bağlanıyor…'} onPress={signIn} disabled={!ready} />}
       </View>
       <Text style={s.hint}>Giriş ve iki adımlı doğrulama güvenli tarayıcıda yapılır; şifreniz uygulamaya girmez.</Text>
     </View>

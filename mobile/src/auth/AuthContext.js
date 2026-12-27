@@ -3,12 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { config, issuer } from '../config';
-import { createClient } from '../lib/apiCore';
-import { createTokenGetter, sessionEnded } from '../lib/session';
+import { ApiError, createClient } from '../lib/apiCore';
+import { createTokenGetter, sessionEnded, withTimeout } from '../lib/session';
 
 WebBrowser.maybeCompleteAuthSession();
 
 const REFRESH_KEY = 'erp.refreshToken';
+const DISCOVERY_TIMEOUT_MS = 10000;
 const AuthContext = createContext(null);
 
 /**
@@ -17,7 +18,8 @@ const AuthContext = createContext(null);
  * bellekte kalır ve süresi dolmadan yenilenir.
  */
 export function AuthProvider({ children }) {
-  const discovery = AuthSession.useAutoDiscovery(issuer);
+  const [discovery, setDiscovery] = useState(null);
+  const [discoveryError, setDiscoveryError] = useState(false);
   const redirectUri = AuthSession.makeRedirectUri({ scheme: 'erp', path: 'auth' });
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     { clientId: config.clientId, redirectUri, scopes: ['openid', 'profile', 'email'], usePKCE: true },
@@ -26,11 +28,26 @@ export function AuthProvider({ children }) {
   const tokens = useRef(null);
   const [state, setState] = useState({ status: 'loading', user: null, error: null });
 
-  const signOut = useCallback(async () => {
+  // Kütüphanenin useAutoDiscovery kancası bir kez dener; sunucu o an kapalıysa uygulama "Bağlanıyor…"da kalırdı
+  const connect = useCallback(async () => {
+    setDiscoveryError(false);
+    try {
+      setDiscovery(await withTimeout(AuthSession.fetchDiscoveryAsync(issuer), DISCOVERY_TIMEOUT_MS));
+    } catch {
+      setDiscoveryError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    connect();
+  }, [connect]);
+
+  /** error verilirse giriş ekranında neden çıkış yapıldığı görünür. */
+  const endSession = useCallback(async (error = null) => {
     const refreshToken = tokens.current?.refreshToken;
     tokens.current = null;
     await SecureStore.deleteItemAsync(REFRESH_KEY);
-    setState({ status: 'signedOut', user: null, error: null });
+    setState({ status: 'signedOut', user: null, error });
     if (refreshToken && discovery?.endSessionEndpoint) {
       // Keycloak oturumunu da kapat (hata olursa önemli değil; yerel oturum zaten silindi)
       fetch(discovery.endSessionEndpoint, {
@@ -40,6 +57,7 @@ export function AuthProvider({ children }) {
       }).catch(() => {});
     }
   }, [discovery]);
+  const signOut = useCallback(() => endSession(), [endSession]);
 
   const getToken = useMemo(() => createTokenGetter({
     current: () => tokens.current,
@@ -47,12 +65,14 @@ export function AuthProvider({ children }) {
       tokens.current = await t.refreshAsync({ clientId: config.clientId }, discovery);
       if (tokens.current.refreshToken) await SecureStore.setItemAsync(REFRESH_KEY, tokens.current.refreshToken);
     },
-    onSessionEnded: signOut,
-  }), [discovery, signOut]);
+    onSessionEnded: () => endSession(new ApiError({
+      code: 'UNAUTHORIZED', status: 401, message: 'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.',
+    })),
+  }), [discovery, endSession]);
 
   const api = useMemo(
-    () => createClient({ baseUrl: config.apiUrl, getToken, onUnauthorized: () => signOut() }),
-    [getToken, signOut],
+    () => createClient({ baseUrl: config.apiUrl, getToken, onUnauthorized: endSession }),
+    [getToken, endSession],
   );
 
   const loadUser = useCallback(async () => {
@@ -111,8 +131,9 @@ export function AuthProvider({ children }) {
     ready: Boolean(request && discovery),
     signIn: () => promptAsync(),
     signOut,
-    discoveryError: !discovery,
-  }), [state, api, request, discovery, promptAsync, signOut]);
+    connect,
+    discoveryError,
+  }), [state, api, request, discovery, promptAsync, signOut, connect, discoveryError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

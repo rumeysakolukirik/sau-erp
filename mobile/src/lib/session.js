@@ -9,6 +9,15 @@ export function sessionEnded(error) {
   return ENDED.includes(error?.code);
 }
 
+/** Yanıt vermeyen sunucuda (yanlış IP, kapalı bilgisayar) dakikalarca beklemek yerine hata verir. */
+export function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new ApiError({ code: 'NETWORK', status: 0, message: 'Sunucu yanıt vermedi' })), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** Erişim token'ı 30 sn içinde dolacaksa yenilenir. */
 export function needsRefresh(token, nowSeconds = Date.now() / 1000) {
   return Boolean(token.expiresIn) && nowSeconds >= token.issuedAt + token.expiresIn - MARGIN_SECONDS;

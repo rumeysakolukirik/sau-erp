@@ -1,23 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useRef, useState } from 'react';
+import { createQueryRunner, INITIAL } from '../lib/queryRunner';
 
-/** Basit veri çekme kancası: yükleniyor / hata / yenile (aşağı çekerek yenileme için). */
+/**
+ * Veri çekme kancası: yükleniyor / hata / yenile (aşağı çekerek yenileme için). Ekrana geri dönülünce veri sessizce
+ * yenilenir; yoksa tahsilattan sonra cari kartta eski bakiye kalırdı.
+ */
 export function useQuery(fetcher, deps = []) {
-  const [state, setState] = useState({ data: null, error: null, loading: true, refreshing: false });
+  const [state, setState] = useState(INITIAL);
+  const [runner] = useState(() => createQueryRunner(setState));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useCallback((mode) => runner.run(fetcher, mode), deps);
+  const loaded = useRef(null);
 
-  const run = useCallback(async (refreshing = false) => {
-    setState((s) => ({ ...s, loading: !refreshing && !s.data, refreshing, error: null }));
-    try {
-      const data = await fetcher();
-      setState({ data, error: null, loading: false, refreshing: false });
-    } catch (error) {
-      setState((s) => ({ ...s, error, loading: false, refreshing: false }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  useFocusEffect(useCallback(() => {
+    run(loaded.current === run ? 'silent' : 'load');
+    loaded.current = run;
+  }, [run]));
 
-  useEffect(() => {
-    run(false);
-  }, [run]);
-
-  return { ...state, refresh: () => run(true) };
+  return { ...state, refresh: () => run('refresh') };
 }

@@ -3,11 +3,12 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Button, ErrorBox } from '../components/ui';
+import { exactProduct } from '../lib/barcode';
 import { colors } from '../theme';
 
 /**
- * Barkod okutma: EAN-13/8, Code-128 ve QR. Okunan kod ürün kodu veya barkodla aranır; tek sonuç varsa
- * doğrudan ürün detayı, birden fazlaysa arama listesi açılır.
+ * Barkod okutma: EAN-13/8, Code-128 ve QR. Okunan kod, kodu veya barkodu birebir aynı olan ürünün
+ * detayını açar; yoksa benzer kayıtlar arama listesinde gösterilir.
  */
 export default function ScannerScreen({ navigation }) {
   const { api } = useAuth();
@@ -29,9 +30,10 @@ export default function ScannerScreen({ navigation }) {
     if (busy.current) return;
     busy.current = true;
     try {
-      const r = await api.get('/products', { q: data, active: true, size: 5 });
-      if (r.items.length === 1) {
-        navigation.replace('ProductDetail', { id: r.items[0].id, title: r.items[0].code });
+      const r = await api.get('/products', { q: data, active: true, size: 50 });
+      const product = exactProduct(r.items, data);
+      if (product) {
+        navigation.replace('ProductDetail', { id: product.id, title: product.code });
       } else {
         navigation.replace('ProductList', { q: data });
       }

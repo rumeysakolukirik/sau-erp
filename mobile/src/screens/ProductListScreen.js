@@ -14,7 +14,9 @@ export default function ProductListScreen({ navigation, route }) {
 
   return (
     <Screen refreshing={list.refreshing} onRefresh={list.refresh}>
-      {!belowMin && (
+      {belowMin ? (
+        <Button title="Tüm ürünleri göster" kind="secondary" onPress={() => navigation.setParams({ belowMin: undefined })} />
+      ) : (
         <>
           <SearchBar value={text} onChangeText={setText} onSubmit={() => setQ(text)} placeholder="Kod, ad veya barkod ara" />
           <Button title="Barkod okut" kind="secondary" onPress={() => navigation.navigate('Scanner')} />
