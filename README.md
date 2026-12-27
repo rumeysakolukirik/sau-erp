@@ -97,6 +97,7 @@ flowchart LR
 | [API Listesi](docs/04-api-endpoint-listesi.md) | Uç noktalar ve örnek yanıtlar |
 | [DevOps](docs/05-devops-ci-cd.md) | CI, Kubernetes, yük testi |
 | [Kurulum ve Ayarlar](docs/06-kurulum.md) | Kullanıcılar, e-posta, log izleme |
+| [İş Kuralı İzlenebilirliği](docs/07-is-kurali-izlenebilirligi.md) | Her kuralın kodu ve testi |
 
 ## Klasörler
 

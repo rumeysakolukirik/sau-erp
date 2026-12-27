@@ -404,7 +404,7 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d -
 | Uçtan uca | Playwright | Ekran turu; sayfa hatası, Ctrl+K, istek iptali ve tema denetimi | `e2e/gezinme.spec.mjs` |
 | Performans (S11) | k6 veya JMeter | Liste/detay < 2 sn hedefi | — |
 
-Kural: her yeni iş kuralı (BR-xx) en az bir unit testle, her yeni modül en az bir entegrasyon testiyle gelir.
+Kural: her yeni iş kuralı (BR-xx) en az bir unit testle, her yeni modül en az bir entegrasyon testiyle gelir. Kuralların kod ve test karşılıkları [izlenebilirlik tablosundadır](07-is-kurali-izlenebilirligi.md); `BusinessRuleDocsTest` tabloyu her derlemede denetler.
 
 ## 10. CI/CD
 

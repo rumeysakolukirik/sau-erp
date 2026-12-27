@@ -368,6 +368,20 @@ stateDiagram-v2
 | BR-14 | Stok çıkışı, parametre "negatif stoğa izin verme" açıksa depodaki miktardan fazla olamaz. |
 | BR-15 | Pasif cari veya pasif ürünle yeni belge düzenlenemez. |
 | BR-16 | Risk kontrolü: (güncel bakiye + portföydeki vadesi gelmemiş müşteri çekleri + yeni fatura tutarı) > risk limiti ise uyarı/engel. |
+| BR-17 | e-Arşiv fatura, alıcıya iletildikten sonra en çok 8 gün (parametre) içinde iptal edilebilir; süre dolunca iade faturası düzenlenir. |
+| BR-23 | Parametre değeri geçerlilik tarihiyle saklanır; geçmiş tarihli değişiklik girilemez, eski belgelerin dayandığı değer sonradan da bulunabilir. |
+| BR-24 | İtirazlı işaretlenen faturaya vade hatırlatması gönderilmez. |
+| BR-25 | Temel e-Fatura sistemden reddedilemez; ret, dışarıda yapılan itirazın yolu (KEP, noter, taahhütlü mektup), numarası ve tarihiyle kaydedilir. |
+| BR-26 | 50.000 TL (parametre) üstündeki satış faturasını, taslağı hazırlayan veya son düzenleyen kişi onaylayamaz. |
+| BR-27 | Dövizli fatura farklı kurdan kapanırsa kur farkı hesaplanıp ayrı satırda gösterilir; fatura gerekip gerekmediğine muhasebe karar verir. |
+| BR-28 | Depo rolü carinin bakiye ve risk bilgisini görmez; iş listesinde tutar gösterilmez. |
+| BR-29 | Son tüketim tarihi (STT) geçen parti satılamaz. Tavsiye edilen tarihi (TETT) geçen parti yalnızca yöneticinin gerekçeli kararıyla satılır. |
+| BR-30 | Partiyle izlenen ürünün girişinde parti numarası ve tarih zorunludur; stokta miktar varken tarih takibi değiştirilemez. |
+| BR-31 | Şubeler arası transferde stoğa yalnızca sayılan miktar girer; eksik kalan miktar açıklanana kadar açık durur. |
+| BR-33 | Kendi şubesine gönderilen mal için fatura değil sevk irsaliyesi düzenlenir. |
+
+> BR-17 ve sonrası geliştirme sırasında eklendi. BR-18–BR-22 ve BR-32 numaraları kullanılmadı.
+> Her kuralın kodu ve testi: [İş Kuralı İzlenebilirliği](07-is-kurali-izlenebilirligi.md).
 
 ---
 
