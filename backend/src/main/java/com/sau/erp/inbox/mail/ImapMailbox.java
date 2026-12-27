@@ -1,6 +1,8 @@
 package com.sau.erp.inbox.mail;
 
 import com.sau.erp.mail.EmailDispatcher;
+import jakarta.mail.AuthenticationFailedException;
+import jakarta.mail.FolderNotFoundException;
 import jakarta.mail.Address;
 import jakarta.mail.FetchProfile;
 import jakarta.mail.Folder;
@@ -45,6 +47,8 @@ class ImapMailbox {
 
     private static final Logger log = LogManager.getLogger(ImapMailbox.class);
     private static final String TIMEOUT_MS = "15000";
+    /** Sağlık adresi yavaş posta sunucusunu beklemesin. */
+    private static final String CHECK_TIMEOUT_MS = "3000";
     private static final int MAX_FILES = 20;
     private static final int MAX_DEPTH = 10;
 
@@ -68,16 +72,8 @@ class ImapMailbox {
      * @return okunamayan veya işlenemeyen e-posta sayısı
      */
     int read(Instant since, Predicate<String> known, Handler handler) throws MessagingException {
-        String protocol = properties.ssl() ? "imaps" : "imap";
-        Properties p = new Properties();
-        p.setProperty("mail." + protocol + ".connectiontimeout", TIMEOUT_MS);
-        p.setProperty("mail." + protocol + ".timeout", TIMEOUT_MS);
-        p.setProperty("mail." + protocol + ".writetimeout", TIMEOUT_MS);
-        p.setProperty("mail." + protocol + ".ssl.checkserveridentity", "true");
-        p.setProperty("mail." + protocol + ".peek", "true");
         int failed = 0;
-        try (Store store = Session.getInstance(p).getStore(protocol)) {
-            store.connect(properties.host(), properties.port(), properties.username(), properties.password());
+        try (Store store = connect(TIMEOUT_MS)) {
             try (Folder folder = store.getFolder(properties.folder())) {
                 folder.open(Folder.READ_ONLY);
                 Message[] messages = folder.search(new ReceivedDateTerm(ComparisonTerm.GE, Date.from(since)));
@@ -107,6 +103,39 @@ class ImapMailbox {
             }
         }
         return failed;
+    }
+
+    /** Sunucuya giriş yapar ve klasörün varlığına bakar; e-posta okumaz. */
+    void checkConnection() throws MessagingException {
+        try (Store store = connect(CHECK_TIMEOUT_MS)) {
+            if (!store.getFolder(properties.folder()).exists()) {
+                throw new FolderNotFoundException();
+            }
+        }
+    }
+
+    /** Kullanıcıya gösterilecek neden. */
+    String reason(MessagingException e) {
+        if (e instanceof AuthenticationFailedException) {
+            return "Posta sunucusu kullanıcı adını veya şifreyi kabul etmedi (MAIL_INBOX_USERNAME / MAIL_INBOX_PASSWORD)";
+        }
+        if (e instanceof FolderNotFoundException) {
+            return "Posta kutusunda \"" + properties.folder() + "\" klasörü yok (MAIL_INBOX_FOLDER)";
+        }
+        return "Posta sunucusuna bağlanılamadı (" + properties.host() + ":" + properties.port() + ")";
+    }
+
+    private Store connect(String timeoutMs) throws MessagingException {
+        String protocol = properties.ssl() ? "imaps" : "imap";
+        Properties p = new Properties();
+        p.setProperty("mail." + protocol + ".connectiontimeout", timeoutMs);
+        p.setProperty("mail." + protocol + ".timeout", timeoutMs);
+        p.setProperty("mail." + protocol + ".writetimeout", timeoutMs);
+        p.setProperty("mail." + protocol + ".ssl.checkserveridentity", "true");
+        p.setProperty("mail." + protocol + ".peek", "true");
+        Store store = Session.getInstance(p).getStore(protocol);
+        store.connect(properties.host(), properties.port(), properties.username(), properties.password());
+        return store;
     }
 
     private IncomingMail toMail(String key, Message m) throws MessagingException, IOException {

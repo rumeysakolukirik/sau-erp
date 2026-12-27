@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -148,6 +149,8 @@ class InboxProcessIntegrationTest extends IntegrationTestBase {
 
     @Test
     void suresi_yaklasan_belge_bekleten_kisiye_bir_kez_hatirlatilir() throws Exception {
+        // Görev kilidi (ShedLock) aşılır: art arda çalışsa da ikinci e-postayı işin kendisi önlemelidir
+        InboxScheduler scheduler = AopTestUtils.getTargetObject(this.scheduler);
         long doc = receive("60000");
         scheduler.remindDeadlines();
         assertThat(reminders(doc)).isEmpty();                       // son güne 8 gün var

@@ -12,6 +12,7 @@ public enum ErrorCode {
     CONFLICT(HttpStatus.CONFLICT),
     CONCURRENT_UPDATE(HttpStatus.CONFLICT),
     BUSINESS_RULE_VIOLATION(HttpStatus.UNPROCESSABLE_ENTITY),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final HttpStatus status;

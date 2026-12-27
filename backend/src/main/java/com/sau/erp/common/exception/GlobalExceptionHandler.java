@@ -2,10 +2,12 @@ package com.sau.erp.common.exception;
 
 import com.sau.erp.common.api.ApiError;
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.ratelimit.TooManyRequestsException;
 import jakarta.validation.ConstraintViolationException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -34,6 +36,14 @@ public class GlobalExceptionHandler {
         log.info("İş kuralı hatası: code={} message={}", ex.code(), ex.getMessage());
         List<ApiError.FieldViolation> details = ex instanceof ValidationFailedException v ? v.violations() : List.of();
         return build(ex.code(), ex.getMessage(), details);
+    }
+
+    /** Sınırı aşan istekler log'u da doldurmasın diye ayrıca loglanmaz; istek satırı (429) yeterlidir. */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(ex.code().status())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+                .body(ApiResponse.fail(new ApiError(ex.code().name(), ex.getMessage())));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

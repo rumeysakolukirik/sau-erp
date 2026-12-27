@@ -22,6 +22,12 @@ public interface IntegratorClient {
     String name();
 
     /**
+     * Bağlantıyı ve giriş bilgilerini dener, belge göndermez (sağlık göstergesi kullanır). Sorun varsa diğer çağrılarla
+     * aynı geçici veya kalıcı hatayı fırlatır.
+     */
+    void checkConnection();
+
+    /**
      * UBL-TR belgesini gönderir. success=false, entegratörün belgeyi geri çevirdiği anlamına gelir.
      * Aynı ETTN ikinci kez gelirse entegratör yeni belge açmamalıdır.
      */

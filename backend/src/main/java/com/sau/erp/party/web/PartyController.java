@@ -2,6 +2,8 @@ package com.sau.erp.party.web;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.party.domain.PartyRole;
 import com.sau.erp.party.einvoice.TaxpayerStatusService;
@@ -49,6 +51,7 @@ public class PartyController {
     }
 
     @GetMapping
+    @RateLimited(RateLimitGroup.SEARCH)
     @PreAuthorize(Roles.ANY_APP_ROLE)
     @Operation(summary = "Cari ara / listele (sayfalı)")
     public ApiResponse<PageResponse<PartySummaryDto>> search(

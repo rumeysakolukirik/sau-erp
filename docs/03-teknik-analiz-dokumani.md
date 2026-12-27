@@ -182,6 +182,7 @@ Hatalı:
 | `CONFLICT` | 409 | Benzersizlik / yabancı anahtar ihlali |
 | `CONCURRENT_UPDATE` | 409 | Optimistik kilit çakışması |
 | `BUSINESS_RULE_VIOLATION` | 422 | İş kuralı ihlali (ör. risk limiti aşımı, onaylı faturayı düzenleme) |
+| `TOO_MANY_REQUESTS` | 429 | Kullanıcı istek sınırını aştı; `Retry-After` başlığı kaç saniye bekleneceğini yazar (S33) |
 | `INTERNAL_ERROR` | 500 | Beklenmeyen hata (detay yalnızca logda, istemciye stack trace gönderilmez) |
 
 ## 4. Frontend Mimarisi
@@ -590,6 +591,32 @@ Satır kilidi iki işi görür. Aynı anda gelen kabul ve retten ikincisi "zaten
 Gerçek entegratör için `IntegratorClient` ve `EInvoiceRegistryClient` uygulamaları yazılır; adres, kimlik ve süre sınırları `IntegratorProperties`'ten alınır. Devre kesici (Resilience4j) bilerek eklenmedi: koruyacağı gerçek HTTP çağrısı henüz yok.
 
 Testler: `InboxResponseIntegrationTest`, `TaxpayerStatusIntegrationTest`, `IntegratorSetupTest`, `InvoiceDeliveryIntegrationTest`.
+
+## İşletim paketi (S33)
+
+**Zamanlanmış görevler (ShedLock).** Kubernetes'te 2–5 kopya çalışır ve her kopyada aynı zamanlayıcılar vardır. ShedLock, görevi başlatan kopyaya `shedlock` tablosunda kilit verir; diğerleri o turu atlar.
+
+- Bu bir üst katmandır. Çift kaydı yine işin kendi korumaları önler: `SKIP LOCKED`, `pg_advisory_xact_lock`, `@Version`, tekil anahtar. ShedLock yalnızca boşa yapılan çift işi kaldırır.
+- `lockAtLeastFor`: iş kısa sürse de kilit bu kadar tutulur. Kopyaların zamanlayıcıları birkaç saniye arayla uyandığı için gerekir. Aralıklı görevde aralıktan biraz kısadır (15 saniyelik e-posta görevinde 10 saniye), saatli görevde 5 dakikadır.
+- `lockAtMostFor`: kopya işi bitiremeden çökerse kilit bu süre sonunda açılır.
+- `radar-after-documents` görevinde en az süre yoktur. "Tarama gerekli" işareti her kopyanın belleğindedir; kilit tutulsaydı işi olmayan kopya, işi olanı bekletirdi. Bu yüzden iki kopya açılışta birer kez tarayabilir.
+- Yeni `@Scheduled` metoda `@SchedulerLock` yazılmazsa `SchedulerLockIntegrationTest` hata verir.
+- ShedLock 7.x Spring Boot 4 ister; Spring Boot 3.5 ile 6.12 kullanılır.
+
+**İstek sınırı (Bucket4j).** `@RateLimited` yazan uç noktada her kullanıcının bir kovası vardır. Kova dolu başlar, her istek bir hak düşer, haklar dakikaya yayılarak geri gelir. Hak kalmayınca 429 döner.
+
+| Grup | Dakikada | Uç noktalar |
+|---|---|---|
+| `CLIENT_ERROR` | 10 | Arayüz hata bildirimi (log'un şişirilmesini önler) |
+| `EXPORT` | 20 | CSV, ZIP ve PDF |
+| `REPORT` | 60 | Raporlar, pano, yaşlandırma, "Neden bu rakam?" |
+| `SEARCH` | 120 | Cari, ürün ve fatura arama |
+
+Sayaçlar bellektedir: istek başına veritabanına gidilmez, ama sınır kopya başınadır. 5 kopyada bir kullanıcı toplam en çok 5 kat istek yapabilir. Amaç kesin kota değil, tek kullanıcının sistemi yormasını önlemektir. CI'daki k6 testi tek kullanıcıyla saniyede 30 istek attığı için arama ve rapor sınırı yalnızca o testte yükseltilir.
+
+**Sağlık göstergeleri.** SMTP, IMAP ve entegratör `/actuator/health/external` grubundadır ve yalnızca `YONETICI` görür. Arıza `DOWN` yerine `UNREACHABLE` olarak bildirilir; Spring Boot bu durumu yalnızca external grubunda tanır. Böylece posta sunucusu kapanınca `/actuator/health`, liveness ve readiness `UP` kalır, Kubernetes uygulamayı yeniden başlatmaz. Sonuç 30 saniye saklanır. Posta kutusu tanımlı değilse durum `NOT_CONFIGURED` olur, arıza sayılmaz.
+
+Testler: `SchedulerLockIntegrationTest`, `RateLimitIntegrationTest`, `RateLimitPropertiesTest`, `ExternalHealthIntegrationTest`, `ExternalHealthIndicatorTest`, `ImapHealthIndicatorTest`.
 
 ## Raporlar ve veri geçişi (S9)
 

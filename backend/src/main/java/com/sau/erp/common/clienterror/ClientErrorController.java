@@ -2,6 +2,8 @@ package com.sau.erp.common.clienterror;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.logging.RequestContext;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +37,7 @@ public class ClientErrorController {
     }
 
     @PostMapping
+    @RateLimited(RateLimitGroup.CLIENT_ERROR)
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Çöken sayfayı bildir; iz numarası döner")
     public ApiResponse<ClientErrorReceipt> report(@Valid @RequestBody ClientErrorRequest request) {

@@ -1,6 +1,8 @@
 package com.sau.erp.transfer.web;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.pdf.PdfService;
 import com.sau.erp.stock.service.LotService;
@@ -129,6 +131,7 @@ public class TransferController {
     }
 
     @GetMapping("/transfers/{id}/pdf")
+    @RateLimited(RateLimitGroup.EXPORT)
     @PreAuthorize(READERS)
     @Operation(summary = "Sevk irsaliyesi PDF'i")
     public ResponseEntity<byte[]> pdf(@PathVariable Long id) {

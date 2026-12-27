@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.finance.domain.Payment;
 import com.sau.erp.finance.domain.PaymentDirection;
 import com.sau.erp.finance.dto.AgingRowDto;
@@ -119,6 +121,7 @@ public class PaymentController {
     }
 
     @GetMapping("/finance/aging")
+    @RateLimited(RateLimitGroup.REPORT)
     @PreAuthorize(FinanceRoles.READ)
     @Operation(summary = "Alacak / borç yaşlandırma (RAP-03)")
     public ApiResponse<List<AgingRowDto>> aging(

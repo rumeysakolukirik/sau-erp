@@ -2,8 +2,6 @@ package com.sau.erp.inbox.mail;
 
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.inbox.mail.MailInboxDtos.FetchResult;
-import jakarta.mail.AuthenticationFailedException;
-import jakarta.mail.FolderNotFoundException;
 import jakarta.mail.MessagingException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -72,7 +70,7 @@ public class MailInboxReader {
                 }
             });
         } catch (MessagingException e) {
-            String reason = reason(e);
+            String reason = mailbox.reason(e);
             log.warn("Fatura posta kutusu okunamadı: {}", reason, e);
             jdbc.update("update inbox_mail_state set last_attempt_at = ?, last_error = ?", Timestamp.from(started), reason);
             throw new BusinessException(reason);
@@ -93,15 +91,5 @@ public class MailInboxReader {
         Timestamp last = jdbc.queryForObject("select last_success_at from inbox_mail_state", Timestamp.class);
         Instant resume = last == null ? window : last.toInstant().minus(Duration.ofDays(1));
         return resume.isBefore(window) ? resume : window;
-    }
-
-    private String reason(MessagingException e) {
-        if (e instanceof AuthenticationFailedException) {
-            return "Posta sunucusu kullanıcı adını veya şifreyi kabul etmedi (MAIL_INBOX_USERNAME / MAIL_INBOX_PASSWORD)";
-        }
-        if (e instanceof FolderNotFoundException) {
-            return "Posta kutusunda \"" + properties.folder() + "\" klasörü yok (MAIL_INBOX_FOLDER)";
-        }
-        return "Posta sunucusuna bağlanılamadı (" + properties.host() + ":" + properties.port() + ")";
     }
 }

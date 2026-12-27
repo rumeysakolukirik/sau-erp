@@ -1,6 +1,8 @@
 package com.sau.erp.cost;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.cost.CostDtos.CostCheckDto;
 import com.sau.erp.cost.CostDtos.MarginRow;
@@ -50,6 +52,7 @@ public class CostController {
     }
 
     @GetMapping("/reports/margins")
+    @RateLimited(RateLimitGroup.REPORT)
     @PreAuthorize(FINANCE)
     @Operation(summary = "Kâr marjı: groupBy = invoice | product | party (MAL-02)")
     public ApiResponse<List<MarginRow>> margins(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

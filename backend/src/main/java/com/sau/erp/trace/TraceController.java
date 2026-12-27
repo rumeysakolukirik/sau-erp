@@ -1,6 +1,8 @@
 package com.sau.erp.trace;
 
 import com.sau.erp.common.api.ApiResponse;
+import com.sau.erp.common.ratelimit.RateLimitGroup;
+import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 /** "Neden bu rakam?": her uç nokta, rakamın göründüğü ekranla aynı rollere açıktır. */
+@RateLimited(RateLimitGroup.REPORT)
 @RestController
 @RequestMapping("/api/v1/trace")
 @Tag(name = "Neden bu rakam?")
