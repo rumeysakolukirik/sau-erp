@@ -8,6 +8,7 @@ import SendEmailForm from '../../components/SendEmailForm.jsx';
 import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useIdempotentSubmit } from '../../hooks/useIdempotentSubmit.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
 import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { formatDate, formatMoney, LEGAL_TYPES, PARTY_ROLES, TXN_SOURCES } from '../../utils/format.js';
@@ -111,13 +112,15 @@ function ManualTransactionForm({ partyId, onSaved }) {
   const [form, setForm] = useState({ sourceType: 'OPENING', side: 'DEBIT', txnDate: localIsoDate(), dueDate: '', amount: '', description: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
+  const { submit: send, saving } = useIdempotentSubmit();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
     setMessage(null);
     try {
-      await api.post(`/parties/${partyId}/transactions`, { ...form, dueDate: form.dueDate || null, amount: Number(form.amount) });
+      await send((options) => api.post(`/parties/${partyId}/transactions`,
+        { ...form, dueDate: form.dueDate || null, amount: Number(form.amount) }, options));
       setForm({ ...form, amount: '', description: '' });
       setErrors({});
       onSaved();
@@ -157,8 +160,8 @@ function ManualTransactionForm({ partyId, onSaved }) {
           <input value={form.description} onChange={set('description')} maxLength={500} />
         </Field>
         <div className="wide">
-          <button type="submit">
-            Hareketi kaydet
+          <button type="submit" disabled={saving}>
+            {saving ? 'Kaydediliyor…' : 'Hareketi kaydet'}
           </button>
         </div>
       </form>
@@ -295,7 +298,7 @@ export default function PartyDetailPage() {
           {(finance || hasRole('SATIS')) && <PartyFinancePanel party={p} onChange={reload} />}
           {editor && (finance || p.partyRole !== 'SUPPLIER') && <Statement partyId={id} email={p.email} reloadKey={reloadKey} onSent={() => setMailKey((k) => k + 1)} />}
           {editor && <EmailHistory path={`/parties/${id}/emails`} reloadKey={mailKey} />}
-          {finance && p.active && <ManualTransactionForm partyId={id} onSaved={reload} />}
+          {finance && p.active && <ManualTransactionForm key={id} partyId={id} onSaved={reload} />}
         </>
       )}
     </DataState>

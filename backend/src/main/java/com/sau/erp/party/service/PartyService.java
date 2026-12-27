@@ -7,6 +7,7 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ErrorCode;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.definition.repository.CurrencyRepository;
 import com.sau.erp.party.domain.AddressType;
@@ -54,6 +55,12 @@ public class PartyService {
 
     private static final Logger log = LogManager.getLogger(PartyService.class);
     private static final String AUDIT_ENTITY = "PARTY";
+    private static final IdempotencyService.Operation MANUAL_TXN =
+            new IdempotencyService.Operation("POST /api/v1/parties/{id}/transactions", 201);
+
+    /** Cari adresten gelir, gövdede yoktur; özete katılmazsa aynı anahtar başka caride ilk carinin kaydını döndürürdü. */
+    private record ManualTransaction(Long partyId, TransactionRequest request) {
+    }
 
     private final PartyRepository partyRepository;
     private final PartyTransactionRepository transactionRepository;
@@ -61,17 +68,19 @@ public class PartyService {
     private final CurrentUserService currentUser;
     private final AuditService audit;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final IdempotencyService idempotency;
 
     public PartyService(PartyRepository partyRepository, PartyTransactionRepository transactionRepository,
                         CurrencyRepository currencyRepository,
                         CurrentUserService currentUser, AuditService audit,
-                        org.springframework.jdbc.core.JdbcTemplate jdbc) {
+                        org.springframework.jdbc.core.JdbcTemplate jdbc, IdempotencyService idempotency) {
         this.partyRepository = partyRepository;
         this.transactionRepository = transactionRepository;
         this.currencyRepository = currencyRepository;
         this.currentUser = currentUser;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.idempotency = idempotency;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -342,8 +351,16 @@ public class PartyService {
         return PartyDetailDto.from(party, balanceOf(party));
     }
 
+    /** Aynı anahtarla gelen ikinci istek yeni hareket yazmaz, ilk hareketi döner. */
     @Transactional
-    public TransactionDto addManualTransaction(Long id, TransactionRequest req) {
+    public TransactionDto addManualTransaction(String idempotencyKey, Long id, TransactionRequest req) {
+        return idempotency.execute(idempotencyKey, MANUAL_TXN, new ManualTransaction(id, req),
+                () -> addManualTransaction(id, req), TransactionDto::id,
+                txnId -> transactionRepository.findById(txnId).map(TransactionDto::from)
+                        .orElseThrow(() -> new NotFoundException("Cari hareket", txnId)));
+    }
+
+    private TransactionDto addManualTransaction(Long id, TransactionRequest req) {
         if (!req.sourceType().isManual()) {
             throw ValidationFailedException.of("sourceType",
                     "Elle yalnızca açılış (OPENING) veya düzeltme (ADJUSTMENT) hareketi girilebilir");

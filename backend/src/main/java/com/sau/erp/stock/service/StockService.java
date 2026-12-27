@@ -5,6 +5,7 @@ import com.sau.erp.common.api.PageResponse;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.stock.domain.MovementType;
@@ -40,6 +41,8 @@ import java.util.UUID;
 public class StockService {
 
     private static final Logger log = LogManager.getLogger(StockService.class);
+    private static final IdempotencyService.Operation MANUAL_MOVEMENT =
+            new IdempotencyService.Operation("POST /api/v1/stock/movements", 201);
 
     private final StockMovementRepository movementRepository;
     private final ProductRepository productRepository;
@@ -51,11 +54,13 @@ public class StockService {
     private final com.sau.erp.common.metrics.BusinessMetrics metrics;
     private final LotService lots;
     private final BranchScope scope;
+    private final IdempotencyService idempotency;
 
     public StockService(StockMovementRepository movementRepository, ProductRepository productRepository,
                         ProductService productService, WarehouseService warehouseService,
                         ParameterService parameters, CurrentUserService currentUser, AuditService audit,
-            com.sau.erp.common.metrics.BusinessMetrics metrics, LotService lots, BranchScope scope) {
+            com.sau.erp.common.metrics.BusinessMetrics metrics, LotService lots, BranchScope scope,
+                        IdempotencyService idempotency) {
         this.movementRepository = movementRepository;
         this.productRepository = productRepository;
         this.productService = productService;
@@ -66,6 +71,7 @@ public class StockService {
         this.metrics = metrics;
         this.lots = lots;
         this.scope = scope;
+        this.idempotency = idempotency;
     }
 
     // ------------------------------------------------------------------ sorgular
@@ -110,8 +116,19 @@ public class StockService {
 
     // ------------------------------------------------------------------ komutlar
 
+    /** Aynı anahtarla gelen ikinci istek yeni hareket yazmaz, ilk hareketi döner. */
     @Transactional
-    public StockMovementDto addManual(ManualMovementRequest req) {
+    public StockMovementDto addManual(String idempotencyKey, ManualMovementRequest req) {
+        return idempotency.execute(idempotencyKey, MANUAL_MOVEMENT, req, () -> addManual(req), StockMovementDto::id,
+                this::movement);
+    }
+
+    private StockMovementDto movement(long id) {
+        StockMovement m = movementRepository.findById(id).orElseThrow(() -> new NotFoundException("Stok hareketi", id));
+        return toDto(m, productService.find(m.getProductId()), warehouseService.find(m.getWarehouseId()).getCode());
+    }
+
+    private StockMovementDto addManual(ManualMovementRequest req) {
         if (!req.movementType().isManual()) {
             throw ValidationFailedException.of("movementType",
                     "Elle yalnızca açılış (OPENING) veya sayım farkı (COUNT_ADJ) girilebilir");

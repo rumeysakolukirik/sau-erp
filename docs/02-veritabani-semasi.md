@@ -504,6 +504,8 @@ Kuralların bir kısmı veritabanında da durur: irsaliye numarası olmadan `SHI
 
 Satır, oluşan kayıtla aynı transaction'da yazılır. Kayıt geri alınırsa anahtar da serbest kalır.
 
+`resource_id`, `operation` sütununa göre farklı tabloyu gösterir: tahsilat/ödemede `payment`, virmanda çıkış hareketi (`treasury_movement`), elle cari harekette `party_transaction`, stok girişinde `stock_movement`. Bu yüzden yabancı anahtar değildir.
+
 ## Çek serisinin tekilliği (V17)
 
 Alınan çekte tür, banka ve seri numarası birlikte tekildir. İade edilmiş ya da fişi iptal edilmiş çek (`RETURNED`) bu kuralın dışındadır; böylece yanlış girilen çek düzeltilip yeniden girilebilir.

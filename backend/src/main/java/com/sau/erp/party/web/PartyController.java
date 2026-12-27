@@ -2,6 +2,7 @@ package com.sau.erp.party.web;
 
 import com.sau.erp.common.api.ApiResponse;
 import com.sau.erp.common.api.PageResponse;
+import com.sau.erp.common.idempotency.IdempotencyService;
 import com.sau.erp.common.ratelimit.RateLimitGroup;
 import com.sau.erp.common.ratelimit.RateLimited;
 import com.sau.erp.common.security.Roles;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -120,9 +122,12 @@ public class PartyController {
     @PostMapping("/{id}/transactions")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(FINANCE)
-    @Operation(summary = "Elle cari hareket: açılış veya düzeltme (CAR-05)")
-    public ApiResponse<TransactionDto> addTransaction(@PathVariable Long id,
-                                                      @Valid @RequestBody TransactionRequest request) {
-        return ApiResponse.ok(service.addManualTransaction(id, request));
+    @Operation(summary = "Elle cari hareket: açılış veya düzeltme (CAR-05)",
+            description = "Idempotency-Key aynıysa yeni hareket yazılmaz, ilk hareket döner; istek veya cari farklıysa 409")
+    public ApiResponse<TransactionDto> addTransaction(
+            @PathVariable Long id,
+            @RequestHeader(name = IdempotencyService.HEADER, required = false) String idempotencyKey,
+            @Valid @RequestBody TransactionRequest request) {
+        return ApiResponse.ok(service.addManualTransaction(idempotencyKey, id, request));
     }
 }
