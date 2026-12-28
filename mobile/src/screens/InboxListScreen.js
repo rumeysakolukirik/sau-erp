@@ -1,5 +1,5 @@
 import { useAuth } from '../auth/AuthContext';
-import { Badge, Card, Empty, ErrorBox, ListItem, Loading, Screen } from '../components/ui';
+import { Badge, Button, Card, Empty, ErrorBox, ListItem, Loading, Screen } from '../components/ui';
 import { useQuery } from '../components/useQuery';
 import { formatMoney, INBOX_STATUSES } from '../lib/format';
 
@@ -10,6 +10,9 @@ export default function InboxListScreen({ navigation, route }) {
   const list = useQuery(() => api.get('/inbox', { openOnly: true, status, size: 50 }), [status]);
   return (
     <Screen refreshing={list.refreshing} onRefresh={list.refresh}>
+      {status && (
+        <Button title="Tüm açık faturaları göster" kind="secondary" onPress={() => navigation.setParams({ status: undefined })} />
+      )}
       <ErrorBox error={list.error} />
       {list.loading ? <Loading /> : (
         <Card title={status === 'PENDING_APPROVAL' ? 'Yönetici onayı bekleyenler' : 'Açık gelen faturalar'}>

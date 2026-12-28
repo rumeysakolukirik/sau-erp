@@ -3,16 +3,11 @@ import { Alert, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Badge, Button, Card, ErrorBox, Loading, Row, Screen, inputStyle } from '../components/ui';
 import { useQuery } from '../components/useQuery';
-import { CHECK_NAMES, formatDate, formatMoney, INBOX_STATUSES } from '../lib/format';
+import { CHECK_NAMES, formatDate, formatMoney, INBOX_STATUSES, localIsoDate } from '../lib/format';
 import { can } from '../lib/roles';
 import { colors } from '../theme';
 
 const OBJECTION_METHODS = { KEP: 'KEP', NOTER: 'Noter', TAAHHUTLU_MEKTUP: 'Taahhütlü mektup' };
-
-function localToday() {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-}
 
 const ICON = { PASS: '✓', WARN: '!', FAIL: '✗' };
 const ICON_COLOR = { PASS: colors.success, WARN: colors.warn, FAIL: colors.danger };
@@ -25,10 +20,12 @@ export default function InboxDetailScreen({ route }) {
   const [objection, setObjection] = useState({ method: null, reference: '' });
   const [rejecting, setRejecting] = useState(false);
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
   const d = doc.data;
 
   const act = async (path, body, successText) => {
     setError(null);
+    setBusy(true);
     try {
       await api.post(`/inbox/${route.params.id}/${path}`, body);
       setRejecting(false);
@@ -36,6 +33,8 @@ export default function InboxDetailScreen({ route }) {
       Alert.alert(successText);
     } catch (e) {
       setError(e);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -88,8 +87,8 @@ export default function InboxDetailScreen({ route }) {
             <Card title="Karar">
               {!rejecting ? (
                 <>
-                  <Button title={d.status === 'PENDING_APPROVAL' ? 'Yönetici olarak onayla' : 'Kabul et'} onPress={confirmAccept} />
-                  <Button title="Reddet" kind="secondary" onPress={() => setRejecting(true)} />
+                  <Button title={d.status === 'PENDING_APPROVAL' ? 'Yönetici olarak onayla' : 'Kabul et'} onPress={confirmAccept} disabled={busy} />
+                  <Button title="Reddet" kind="secondary" onPress={() => setRejecting(true)} disabled={busy} />
                 </>
               ) : (
                 <>
@@ -108,9 +107,9 @@ export default function InboxDetailScreen({ route }) {
                     </>
                   )}
                   <Button title="Reddi gönder" kind="danger"
-                    disabled={!reason.trim() || (basic && (!objection.method || !objection.reference.trim()))}
+                    disabled={busy || !reason.trim() || (basic && (!objection.method || !objection.reference.trim()))}
                     onPress={() => act('reject', basic
-                      ? { reason, objectionMethod: objection.method, objectionReference: objection.reference, objectionDate: localToday() }
+                      ? { reason, objectionMethod: objection.method, objectionReference: objection.reference, objectionDate: localIsoDate() }
                       : { reason }, 'Fatura reddedildi')} />
                   <Button title="Vazgeç" kind="secondary" onPress={() => setRejecting(false)} />
                 </>

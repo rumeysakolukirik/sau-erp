@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTokenGetter, needsRefresh, sessionEnded } from './session.js';
+import { createTokenGetter, needsRefresh, sessionEnded, withTimeout } from './session.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const fresh = () => ({ accessToken: 'yeni', refreshToken: 'r', issuedAt: now(), expiresIn: 300 });
@@ -43,5 +43,11 @@ describe('mobil oturum', () => {
     await expect(s.getToken()).resolves.toBeNull();
     expect(s.onSessionEnded).toHaveBeenCalledOnce();
     expect(sessionEnded(new TypeError('Network request failed'))).toBe(false);
+  });
+
+  it('yanıt vermeyen sunucu sonsuza kadar beklenmez', async () => {
+    await expect(withTimeout(new Promise(() => {}), 10)).rejects.toMatchObject({ code: 'NETWORK' });
+    await expect(withTimeout(Promise.resolve(5), 1000)).resolves.toBe(5);
+    await expect(withTimeout(Promise.reject(new Error('dns')), 1000)).rejects.toThrow('dns');
   });
 });

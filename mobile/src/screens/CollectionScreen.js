@@ -4,10 +4,9 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Card, ErrorBox, Field, Screen, inputStyle } from '../components/ui';
 import { useQuery } from '../components/useQuery';
-import { formatMoney } from '../lib/format';
+import { formatMoney, localIsoDate } from '../lib/format';
+import { parseMoney } from '../lib/money';
 import { colors } from '../theme';
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Sahada tahsilat: nakit veya havale; en eski vadeli faturalara otomatik kapanır (FIN-04). */
 export default function CollectionScreen({ route, navigation }) {
@@ -26,13 +25,15 @@ export default function CollectionScreen({ route, navigation }) {
   const choices = (accounts.data ?? []).filter((a) => a.active && a.currencyCode === 'TRY'
     && (method === 'CASH' ? a.accountType === 'CASH' : a.accountType === 'BANK'));
 
+  const value = parseMoney(amount);
+
   const save = async () => {
     setError(null);
     setSaving(true);
     try {
       const p = await api.post('/payments', {
-        direction: 'COLLECTION', method, partyId, accountId, paymentDate: today(),
-        amount: Number(String(amount).replace(',', '.')), currencyCode: 'TRY',
+        direction: 'COLLECTION', method, partyId, accountId, paymentDate: localIsoDate(),
+        amount: value, currencyCode: 'TRY',
         description: description || null, autoAllocate: true,
       }, { idempotencyKey });
       Alert.alert('Tahsilat kaydedildi', `${p.paymentNo}\nKapanan: ${formatMoney(p.allocatedAmount)} TL`);
@@ -69,15 +70,15 @@ export default function CollectionScreen({ route, navigation }) {
           ))}
           {choices.length === 0 && <Text style={{ color: colors.muted }}>Uygun hesap yok</Text>}
         </Field>
-        <Field label="Tutar (TL)">
+        <Field label="Tutar (TL)" error={amount && value === null ? 'Tutarı 1.250,50 biçiminde yazın' : null}>
           <TextInput style={inputStyle()} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} placeholder="0,00" />
         </Field>
         <Field label="Açıklama">
           <TextInput style={inputStyle()} value={description} onChangeText={setDescription} />
         </Field>
         <Text style={{ color: colors.muted, fontSize: 12 }}>Tutar en eski vadeli açık faturalara otomatik kapatılır.</Text>
-        <Button title={saving ? 'Kaydediliyor…' : 'Tahsilatı kaydet'} onPress={save}
-          disabled={saving || !accountId || !Number(String(amount).replace(',', '.'))} />
+        <Button title={saving ? 'Kaydediliyor…' : value === null ? 'Tahsilatı kaydet' : `${formatMoney(value)} TL tahsilatı kaydet`} onPress={save}
+          disabled={saving || !accountId || value === null} />
       </Card>
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Badge, Card, Empty, ErrorBox, ListItem, Loading, Screen } from '../components/ui';
@@ -12,6 +12,10 @@ const tone = (s) => ({ DRAFT: 'warn', ERROR: 'danger', REJECTED: 'danger', CANCE
 export default function InvoiceListScreen({ navigation, route }) {
   const { api } = useAuth();
   const [status, setStatus] = useState(route.params?.status ?? '');
+  // Sekme daha önce açıldıysa ekran yeniden kurulmaz; ana sayfadan gelen filtre burada uygulanır
+  useEffect(() => {
+    if (route.params?.status !== undefined) setStatus(route.params.status);
+  }, [route.params]);
   const list = useQuery(() => api.get('/invoices', { status, size: 50 }), [status]);
   return (
     <Screen refreshing={list.refreshing} onRefresh={list.refresh}>

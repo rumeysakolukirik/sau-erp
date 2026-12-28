@@ -27,6 +27,8 @@ describe('mobil API çekirdeği', () => {
     await expect(api.get('/me')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe('Bearer tkn');
     expect(onUnauthorized).toHaveBeenCalledOnce();
+    // Giriş ekranı nedenini gösterebilsin diye sunucunun hatası da iletilir
+    expect(onUnauthorized.mock.calls[0][0]).toMatchObject({ code: 'UNAUTHORIZED', message: 'x' });
   });
 
   it('kaydetme anahtarı verilirse başlıkta gider, verilmezse başlık eklenmez', async () => {
