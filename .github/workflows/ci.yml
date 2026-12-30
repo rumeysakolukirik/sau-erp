@@ -153,6 +153,22 @@ jobs:
       - name: Tüm sistemi gözlemlenebilirlik katmanıyla başlat
         run: docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build backend opensearch-dashboards
       - run: infra/ci/verify-observability.sh
+      - name: GECICI pano goruntusu
+        if: always()
+        run: |
+          T=$(curl -s -X POST http://localhost:8180/realms/erp/protocol/openid-connect/token -d grant_type=password -d client_id=erp-ci -d client_secret=erp-ci-secret -d username=yonetici --data-urlencode 'password=Sifre123!' | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+          for i in $(seq 1 15); do for u in me 'parties?size=5' products invoices reports/dashboard 'parties/999999' definitions/currencies warehouses; do curl -s -o /dev/null -H "Authorization: Bearer $T" "http://localhost:8080/api/v1/$u"; done; done
+          sleep 45
+          docker compose -f docker-compose.yml -f docker-compose.observability.yml logs opensearch-init | tail -5
+          curl -s 'http://localhost:9200/otel-v1-apm-span-*/_search?size=3' -H 'Content-Type: application/json' -d '{"query":{"term":{"kind":"SPAN_KIND_CLIENT"}}}' | cut -c1-6000
+          echo; curl -s 'http://localhost:9200/otel-v1-apm-span-*/_search?size=1' -H 'Content-Type: application/json' -d '{"query":{"term":{"kind":"SPAN_KIND_SERVER"}}}' | cut -c1-4000
+          echo; curl -s 'http://localhost:9200/otel-v1-apm-span-*/_search?size=0' -H 'Content-Type: application/json' -d '{"aggs":{"k":{"terms":{"field":"kind"},"aggs":{"n":{"terms":{"field":"name","size":15}}}}}}'
+          echo; curl -s 'http://localhost:9200/otel-v1-apm-span-*/_mapping' | cut -c1-6000
+          cd e2e && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium > /dev/null
+          npx playwright screenshot --viewport-size=1600,1500 --wait-for-timeout=30000 'http://localhost:5601/app/dashboards#/view/erp-isletim' ../pano.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pano, path: pano.png }
       - name: Hata olursa disk, OpenSearch ve container durumunu göster
         if: failure()
         run: |
