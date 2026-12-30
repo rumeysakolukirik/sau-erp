@@ -5,7 +5,7 @@
 
 ## Kabul kriterleri
 1. Gözlemlenebilirlik katmanı ilk kez açıldığında pano elle bir şey yapılmadan hazırdır.
-2. Panoda istek sayısı, seviyeye göre log satırları, en yavaş uç noktalar (p95), en çok süre alan SQL sorguları, uyarı ve
+2. Panoda HTTP durum koduna göre istek sayısı, seviyeye göre log satırları, en yavaş uç noktalar (p95), en çok süre alan SQL sorguları, uyarı ve
    hata satırları vardır.
 3. Hata satırında `trace.id` görünür; aynı numara arayüzdeki "İz no"dur.
 4. Pano yüklenemezse log ve trace akışı durmaz, yalnızca uyarı yazılır.
@@ -16,6 +16,7 @@
   servisi yükler. Dosya her açılışta yeniden yüklenir: panoda yapılan değişiklik kalıcı olsun isteniyorsa kopyası alınır veya
   Dashboards → Saved objects → Export çıktısı bu dosyaya konur.
 - Süreler trace'lerden (span) okunur; uygulama koduna dokunulmadı.
+- SQL sorguları tablosu uygulama açılışındaki Flyway sorgularını da sayar; açılıştan hemen sonra listenin başında onlar görünür.
 - Denetim: `infra/ci/verify-observability.sh`.
 
 ## Sunumda nasıl anlatılır
