@@ -116,3 +116,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S32 — Gerçek entegratöre hazırlık: kabul/ret yanıtı kuyruğu (V18), mükellef sorgusunda "ulaşılamadı", bağlantı ayarları ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
 | S33 — İşletim: tek kopyada çalışan zamanlanmış görevler (ShedLock, V19), kullanıcı başına istek sınırı, posta ve entegratör sağlık göstergeleri ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |
 | S34 — Virman, elle cari hareket ve stok girişinin iki kez yazılmaması (`Idempotency-Key`) | ✅ |
+| S35 — `InvoiceLifecycleService`'in onay ve iptal servislerine ayrılması (davranış aynı) | ✅ |

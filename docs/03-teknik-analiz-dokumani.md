@@ -590,6 +590,16 @@ Satır kilidi iki işi görür. Aynı anda gelen kabul ve retten ikincisi "zaten
 
 **Mükellef sorgusu (ENT-04).** `EInvoiceRegistryClient` boş sonucu yalnızca "servis yanıt verdi, mükellef değil" anlamında döner; ulaşılamazsa istisna fırlatır. `InvoiceApprovalService` sorguyu onay işleminden önce yapar. Yanıt gelmezse fatura taslak kalır, numara almaz ve e-Arşiv'e dönmez. Sorgu ile onay arasında alıcı veya vergi numarası değişirse onay durur.
 
+**Fatura servisleri (S35).** Eski `InvoiceLifecycleService` üçe ayrıldı; davranış aynıdır.
+
+| Sınıf | İşi |
+|---|---|
+| `InvoiceApprovalService` | Mükellef sorgusu, onay denetimleri, numara, stok ve cari kaydı |
+| `InvoiceCancellationService` | İptal, e-Arşiv iptal süresi, ters kayıt (alıcı reddi de bunu kullanır) |
+| `InvoiceLifecycleService` | Alıcı yanıtı, süresi dolan yanıt, itiraz, UBL belgesi |
+
+`InvoiceApprovalService`'te `@Transactional` yoktur: sınıfa yazılsaydı mükellef sorgusu da işlemin içine girerdi, özel metoda yazılsaydı aynı sınıfın içinden çağrıldığı için çalışmazdı. Onay işlemini `TransactionTemplate` başlatır.
+
 **Hata ayrımı**
 
 | Hata | Örnek | Davranış |

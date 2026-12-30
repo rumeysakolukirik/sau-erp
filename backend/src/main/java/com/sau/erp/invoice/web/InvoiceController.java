@@ -14,6 +14,7 @@ import com.sau.erp.invoice.dto.ReceiverResponseRequest;
 import com.sau.erp.invoice.dto.ReturnRequest;
 import com.sau.erp.invoice.service.InvoiceDeliveryService;
 import com.sau.erp.invoice.service.InvoiceApprovalService;
+import com.sau.erp.invoice.service.InvoiceCancellationService;
 import com.sau.erp.invoice.service.InvoiceLifecycleService;
 import com.sau.erp.invoice.service.InvoiceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -52,13 +53,16 @@ public class InvoiceController {
 
     private final InvoiceService service;
     private final InvoiceApprovalService approval;
+    private final InvoiceCancellationService cancellation;
     private final InvoiceLifecycleService lifecycle;
     private final InvoiceDeliveryService delivery;
 
     public InvoiceController(InvoiceService service, InvoiceApprovalService approval,
+                             InvoiceCancellationService cancellation,
                              InvoiceLifecycleService lifecycle, InvoiceDeliveryService delivery) {
         this.service = service;
         this.approval = approval;
+        this.cancellation = cancellation;
         this.lifecycle = lifecycle;
         this.delivery = delivery;
     }
@@ -179,6 +183,6 @@ public class InvoiceController {
     @Operation(summary = "İptal (gönderilmiş e-Fatura hariç); stok ve cari ters kaydı")
     public ApiResponse<InvoiceDetailDto> cancel(@PathVariable Long id,
                                                 @RequestParam(required = false) String reason) {
-        return ApiResponse.ok(lifecycle.cancel(id, reason));
+        return ApiResponse.ok(cancellation.cancel(id, reason));
     }
 }
