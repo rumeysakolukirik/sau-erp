@@ -43,6 +43,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1001
         fsGroup: 1001
+      terminationGracePeriodSeconds: 45      # 5 sn preStop + süren isteklerin bitmesi (Spring Boot en fazla 30 sn bekler)
       initContainers:
         # Flyway migration'ları uygulama açılışında çalışır; veritabanı hazır olana kadar bekle.
         - name: wait-postgres
@@ -72,6 +73,11 @@ spec:
           livenessProbe:
             httpGet: { path: /actuator/health/liveness, port: http }
             periodSeconds: 20
+          # Kapanan kopya Service listesinden aynı anda çıkmaz; hemen kapansaydı o arada gelen istekler 502 alırdı
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 1Gi }

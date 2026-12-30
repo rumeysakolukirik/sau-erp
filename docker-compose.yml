@@ -10,6 +10,9 @@
 #   S8  kafka, opensearch, opensearch-dashboards,
 #       otel-collector                             (profil: observability)
 
+# Portlar: "5432:5432" yazımı portu aynı ağdaki herkese açar. Ağdan yalnızca web, API ve Keycloak'a girilir (telefonla
+# deneme için); diğerleri 127.0.0.1'e bağlıdır. CI denetler: infra/ci/verify-compose-ports.sh
+
 name: erp
 
 services:
@@ -21,7 +24,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-erp}
       TZ: Europe/Istanbul
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

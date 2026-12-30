@@ -23,9 +23,9 @@ flowchart LR
 | Mobil | Birim testleri; `expo export` ile tüm ekranların Android için derlenmesi |
 | Kimlik | Realm içe aktarımı, LDAP kullanıcılarıyla giriş, grup → rol eşlemesi, 2FA akışı, token `iss` |
 | Gözlemlenebilirlik | Bilinen bir trace id ile istek → aynı id'nin hem log (Kafka yolu) hem span (OTel yolu) olarak OpenSearch'te bulunması |
-| **Kubernetes** | Manifestlerin şema doğrulaması (kubeconform); kind kümesine kurulum; tüm rollout'ların hazır olması; ingress üzerinden web, Keycloak ve API'nin yanıt vermesi |
+| **Kubernetes** | Manifestlerin şema doğrulaması (kubeconform); kind kümesine kurulum; tüm rollout'ların hazır olması; ingress üzerinden web, Keycloak ve API'nin yanıt vermesi; 9 MB fatura dosyasının yüklenmesi; güncelleme sırasında hiçbir isteğin düşmemesi (`verify-k8s-rollout.sh`) |
 | **Performans** | 2.000 carilik toplu aktarım < 10 sn; ardından 60 sn × 30 istek/sn karışık yük; eşikler aşılırsa iş kırmızı |
-| Docker imajları | Backend ve frontend imajlarının derlenmesi |
+| Docker imajları | Backend ve frontend imajlarının derlenmesi; ağa yalnızca web, API ve Keycloak portlarının açılması (`verify-compose-ports.sh`) |
 
 ## 2. CD tasarımı (önerilen)
 
@@ -43,7 +43,7 @@ Proje teslim kapsamında otomatik dağıtım yapılmaz; hat aşağıdaki gibi ge
 |---|---|
 | `postgres` StatefulSet + headless Service | Kalıcı disk (PVC), `pg_isready` probları |
 | `openldap`, `keycloak` Deployment | Realm ve LDIF dosyaları Compose ile ortak (`infra/`), ConfigMap olarak bağlanır; Keycloak `startup/readiness/liveness` probları yönetim portundan |
-| `backend` Deployment (2 kopya) | `RollingUpdate maxUnavailable: 0`; Spring Boot `liveness`/`readiness` probları; veritabanını bekleyen initContainer; root olmayan kullanıcı; kaynak istek/limitleri |
+| `backend` Deployment (2 kopya) | `RollingUpdate maxUnavailable: 0` ve 5 sn `preStop` beklemesi (kapanan kopyaya istek gitmesin); Spring Boot `liveness`/`readiness` probları; veritabanını bekleyen initContainer; root olmayan kullanıcı; kaynak istek/limitleri |
 | `backend` HPA | CPU %70 → 2–5 kopya |
 | `backend` PodDisruptionBudget | Bakımda en az 1 kopya ayakta |
 | `frontend` Deployment (2 kopya) | nginx: statik dosyalar + `/api` → `backend` servisi |
