@@ -12,7 +12,7 @@
 #   backend ──Log4j2 Kafka appender (ECS JSON)──▶ kafka:erp-logs ──▶ Data Prepper ──▶ OpenSearch erp-logs-*
 #   backend ──OTLP (trace + metrik)──▶ OTel Collector ──OTLP──▶ Data Prepper ──▶ OpenSearch otel-v1-apm-* / erp-metrics-*
 #
-# Not: Geliştirme ortamıdır; OpenSearch güvenlik eklentisi kapalıdır, dışarıya açmayın.
+# Not: Geliştirme ortamıdır; OpenSearch güvenlik eklentisi kapalıdır; bu yüzden bütün portlar yalnızca bu bilgisayardan (127.0.0.1) açılır.
 
 services:
   backend:
@@ -46,7 +46,7 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_LOG_RETENTION_HOURS: 72        # loglar OpenSearch'e aktarılır; Kafka yalnızca tampon
     ports:
-      - "29092:29092"
+      - "127.0.0.1:29092:29092"
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
@@ -65,7 +65,7 @@ services:
       # (cluster create-index blocked). Tek düğümlü yerel ortamda bu koruma kapatılır.
       cluster.routing.allocation.disk.threshold_enabled: "false"
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - opensearchdata:/usr/share/opensearch/data
     healthcheck:
@@ -80,7 +80,7 @@ services:
       OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
       DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
     ports:
-      - "5601:5601"
+      - "127.0.0.1:5601:5601"
     depends_on:
       opensearch:
         condition: service_healthy
@@ -104,8 +104,8 @@ services:
     volumes:
       - ./infra/observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
     ports:
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     depends_on:
       - data-prepper
 

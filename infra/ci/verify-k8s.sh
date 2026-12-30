@@ -2,7 +2,7 @@
 # Kubernetes kurulumunu doğrular (CI'da kind kümesinde; yerelde de çalışır):
 #   - manifestler kustomize ile üretilir ve kubeconform ile şemaya göre doğrulanır
 #   - imajlar kümeye yüklenir, her şey uygulanır, tüm rollout'lar hazır olmalı
-#   - ingress üzerinden: web sayfası, Keycloak OIDC keşfi, backend sağlık ve yetkisiz API (401)
+#   - ingress üzerinden: web sayfası, Keycloak OIDC keşfi, backend sağlık, yetkisiz API (401) ve büyük dosya yükleme
 # Kullanım: KIND_CLUSTER=erp infra/ci/verify-k8s.sh   (kind + ingress-nginx kurulu küme)
 set -euo pipefail
 CLUSTER=${KIND_CLUSTER:-erp}
@@ -53,6 +53,25 @@ for path in / /cari/1; do
   fi
 done
 echo "OK  web arayüzü güvenlik başlıkları"
-kubectl -n $NS exec deploy/backend -- bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf "GET /actuator/health/readiness HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" >&3 && cat <&3' | grep -q '"UP"' \
-  && echo "OK  backend hazır (readiness UP, Flyway migration'ları uygulandı)"
+# Yanıt önce değişkene alınır: "kubectl ... | grep -q" yazılınca grep erken kapanıp kubectl'i hataya düşürebiliyor; "&&" ile
+# biten satırda da set -e çalışmadığı için kontrol başarısız olsa bile betik yeşil bitiyordu.
+readiness=$(kubectl -n $NS exec deploy/backend -c backend -- bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf "GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && cat <&3')
+case "$readiness" in
+  *'"UP"'*) echo "OK  backend hazır (readiness UP, Flyway migration'ları uygulandı)" ;;
+  *) echo "HATA: backend hazır değil"; echo "$readiness"; exit 1 ;;
+esac
+
+# Büyük dosya, tarayıcıyla aynı yoldan yüklenir: ingress → nginx → backend. Her katmanın kendi boyut sınırı vardır.
+token=$(curl -s -H "Host: keycloak.erp.localtest.me" http://localhost/realms/erp/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=erp-ci -d client_secret=erp-ci-secret -d username=muhasebe \
+  --data-urlencode 'password=Sifre123!' | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+upload() {   # upload <MB> <beklenen-http-kodu>
+  { printf '%%PDF-1.4\n'; head -c $(($1 * 1024 * 1024)) /dev/zero; } > /tmp/fatura.pdf
+  code=$(curl -s -o /tmp/body -w '%{http_code}' -H "Host: erp.localtest.me" -H "Authorization: Bearer $token" \
+    -F 'file=@/tmp/fatura.pdf;type=application/pdf' http://localhost/api/v1/attachments || true)
+  [ "$code" = "$2" ] || { echo "HATA: $1 MB dosya yüklenince $code döndü ($2 bekleniyordu)"; head -c 400 /tmp/body; echo; exit 1; }
+  echo "OK  $1 MB fatura dosyası ($code)"
+}
+upload 9 201
+upload 15 413
 echo "Kubernetes kurulumu doğrulandı."

@@ -20,7 +20,10 @@ export function unwrap(status, body) {
   }
   const error = body?.error ?? {
     code: `HTTP_${status}`,
-    message: 'Sunucuya ulaşılamadı veya beklenmeyen bir yanıt alındı',
+    // 413'ü backend değil nginx döner (frontend/nginx.conf); gövdesi JSON değildir
+    message: status === 413
+      ? 'Dosya çok büyük: en fazla 10 MB yüklenebilir'
+      : 'Sunucuya ulaşılamadı veya beklenmeyen bir yanıt alındı',
   };
   throw new ApiError({ ...error, status, requestId: body?.requestId, traceId: body?.traceId });
 }

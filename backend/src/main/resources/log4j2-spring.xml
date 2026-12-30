@@ -34,8 +34,9 @@
                 <Property name="linger.ms">50</Property>
                 <Property name="client.id">erp-backend-logs</Property>
             </Kafka>
-            <!-- Kafka'ya yazım uygulama iş parçacığını bekletmesin -->
-            <Async name="KafkaAsync" bufferSize="8192">
+            <!-- Kafka'ya yazım uygulama iş parçacığını bekletmesin. blocking="false": Kafka kapalıyken kuyruk dolarsa fazla
+                 satırlar Kafka'ya gitmez (konsolda yine durur); varsayılan değer kuyruk boşalana kadar isteği bekletir. -->
+            <Async name="KafkaAsync" bufferSize="8192" blocking="false" shutdownTimeout="2000">
                 <AppenderRef ref="Kafka"/>
             </Async>
         </SpringProfile>
