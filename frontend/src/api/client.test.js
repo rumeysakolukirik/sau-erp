@@ -30,6 +30,12 @@ describe('unwrap', () => {
   });
 });
 
+describe('nginx yanıtı', () => {
+  it('dosya sınırı aşılınca (413, JSON olmayan gövde) nedeni söyler', () => {
+    expect(() => unwrap(413, null)).toThrowError('Dosya çok büyük: en fazla 10 MB yüklenebilir');
+  });
+});
+
 describe('api istemcisi ve kimlik', () => {
   afterEach(() => {
     configureAuth();
