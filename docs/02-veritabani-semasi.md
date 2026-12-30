@@ -526,6 +526,19 @@ Satır, kararla aynı transaction'da yazılır. `mock_integrator_response` sahte
 
 `shedlock` tablosunda her zamanlanmış görev için bir satır vardır: `name` (görev), `lock_until` (kilidin bitişi), `locked_at` ve `locked_by` (son çalıştıran kopya). Zamanlar UTC'dir ve veritabanının saatiyle yazılır. Satırlar silinmez, her çalışmada güncellenir. Tablo iş verisi tutmaz.
 
+## Tanımlar (V20)
+
+**Şirket bilgisi sürümlüdür (TAN-01).** `company` satırı güncellenmez; her değişiklik yeni satırdır ve geçerli bilgi en son satırdır. `replaces_id` hangi satırın yerine geçtiğini tutar ve tekildir (`uq_company_replaces`): aynı anda yapılan iki değişiklikten yalnızca biri yazılır.
+
+| Kolon | Ne zaman dolar | Kısıt |
+|---|---|---|
+| `invoice.company_id` | Satış faturası onaylanınca | `ck_invoice_company`: ETTN'si olan satış faturasında boş olamaz |
+| `branch_transfer.company_id` | Transfer sevk edilince | `ck_transfer_company`: numarası olan transferde boş olamaz |
+
+V20 çalışırken var olan belgeler o günkü şirket satırına bağlanır. Alış faturasında kolon boştur, çünkü belgeyi tedarikçi düzenler.
+
+**Birim ve KDV oranı (TAN-02, TAN-03).** `unit.is_active` ve iki tabloya `version` eklendi. Kullanılmış tanım silinmez. `invoice_line.vat_rate` oranı değer olarak taşır ve `vat_rate` tablosuna bağlı değildir; bu yüzden bir oranın kullanılıp kullanılmadığına satırdaki değerle de bakılır.
+
 ## Döviz kuru (S31)
 
 `exchange_rate` tablosu V1'den beri vardı, S31 ile kullanılmaya başlandı; yeni migration gerekmedi. `UNIQUE (currency_code, rate_date)` sayesinde aynı günün kuru bir kez durur: kayıt `ON CONFLICT DO NOTHING` ile yapılır, uygulamanın iki kopyası aynı anda çalışsa da ikinci satır oluşmaz. `rate_date`, TCMB'nin kuru açıkladığı gündür. Belgeler bu tabloya bağlı değildir; her belge kendi `exchange_rate` değerini saklar, böylece eski belgenin kuru sonradan değişmez.

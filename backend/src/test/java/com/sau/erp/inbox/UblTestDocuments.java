@@ -28,7 +28,7 @@ public final class UblTestDocuments {
         inv.replaceLines(java.util.List.of(new InvoiceLine(null, "Tedarik kalemi " + sellerItemCode, new BigDecimal(quantity),
                 1L, new BigDecimal(unitPrice), null, new BigDecimal("20"), null, null, null, null, null)));
         InvoiceCalculator.calculate(inv);
-        inv.approve(DocumentKind.E_INVOICE, profile, 1L, invoiceNo, UUID.randomUUID(), LocalTime.NOON, 1L);
+        inv.approve(DocumentKind.E_INVOICE, profile, 1L, invoiceNo, UUID.randomUUID(), LocalTime.NOON, 1L, 1L);
         return UblInvoiceBuilder.build(inv,
                 new UblInvoiceBuilder.Supplier(supplierTitle, supplierVkn, "Sakarya", "Sanayi Sitesi", null, "Sakarya", null),
                 new UblInvoiceBuilder.Customer("SAÜ ERP Demo Ticaret A.Ş.", null, null, false, "1111111114", "Sakarya",

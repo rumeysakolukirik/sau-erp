@@ -7,6 +7,7 @@ import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.metrics.BusinessMetrics;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
+import com.sau.erp.definition.service.CompanyService;
 import com.sau.erp.invoice.domain.DocumentKind;
 import com.sau.erp.invoice.domain.Invoice;
 import com.sau.erp.invoice.domain.InvoiceLine;
@@ -76,6 +77,7 @@ public class InvoiceApprovalService {
     private final WarehouseService warehouseService;
     private final StockService stockService;
     private final DespatchService despatchService;
+    private final CompanyService companies;
     private final ParameterService parameters;
     private final CurrentUserService currentUser;
     private final AuditService audit;
@@ -87,7 +89,8 @@ public class InvoiceApprovalService {
                                   InvoiceStatusHistoryRepository historyRepository, TaxpayerStatusService taxpayers,
                                   PartyService partyService, ProductService productService,
                                   WarehouseService warehouseService, StockService stockService,
-                                  DespatchService despatchService, ParameterService parameters,
+                                  DespatchService despatchService, CompanyService companies,
+                                  ParameterService parameters,
                                   CurrentUserService currentUser, AuditService audit, BusinessMetrics metrics,
                                   PlatformTransactionManager transactions) {
         this.repository = repository;
@@ -101,6 +104,7 @@ public class InvoiceApprovalService {
         this.warehouseService = warehouseService;
         this.stockService = stockService;
         this.despatchService = despatchService;
+        this.companies = companies;
         this.parameters = parameters;
         this.currentUser = currentUser;
         this.audit = audit;
@@ -145,7 +149,7 @@ public class InvoiceApprovalService {
         String number = series.next(inv.getIssueDate());
         Long userId = currentUser.currentUserId();
         inv.approve(kind, profile, series.getId(), number, UUID.randomUUID(),
-                LocalTime.now(TR).truncatedTo(ChronoUnit.SECONDS), userId);
+                LocalTime.now(TR).truncatedTo(ChronoUnit.SECONDS), companies.current().getId(), userId);
         repository.flush();
 
         String desc = (isReturn ? "Satış iadesi " : "Satış faturası ") + number + " · " + party.getCode();

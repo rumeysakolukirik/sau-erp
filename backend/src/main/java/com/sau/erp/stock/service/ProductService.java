@@ -110,7 +110,7 @@ public class ProductService {
     @Transactional
     public ProductDetailDto create(ProductRequest req) {
         scope.requireCentral();
-        Refs refs = validate(req, null);
+        Refs refs = validate(req, null, null);
         Long userId = currentUser.currentUserId();
         Product p = new Product(req.code().trim(), userId);
         apply(p, req, refs);
@@ -131,7 +131,7 @@ public class ProductService {
             throw new BusinessException(ErrorCode.CONCURRENT_UPDATE,
                     "Kayıt siz düzenlerken başka biri tarafından değiştirildi. Lütfen sayfayı yenileyin.");
         }
-        Refs refs = validate(req, id);
+        Refs refs = validate(req, id, p.getUnit().getId());
         var stock = movementRepository.balancesByProduct(id);
         boolean hasMovements = !stock.isEmpty();
         if (hasMovements && !p.getUnit().getId().equals(req.unitId())) {
@@ -170,10 +170,14 @@ public class ProductService {
     private record Refs(UnitOfMeasure unit, VatRate vatRate) {
     }
 
-    private Refs validate(ProductRequest req, Long selfId) {
+    /** Pasif birim yeni seçilemez; ürünün kendi birimi sonradan pasife alındıysa ürün o birimle kalabilir. */
+    private Refs validate(ProductRequest req, Long selfId, Long currentUnitId) {
         List<FieldViolation> errors = new ArrayList<>();
         UnitOfMeasure unit = unitRepository.findById(req.unitId()).orElse(null);
         if (unit == null) errors.add(new FieldViolation("unitId", "Tanımlı olmayan birim"));
+        else if (!unit.isActive() && !unit.getId().equals(currentUnitId)) {
+            errors.add(new FieldViolation("unitId", "Pasif birim seçilemez"));
+        }
         VatRate vat = vatRateRepository.findById(req.vatRateId()).orElse(null);
         if (vat == null) errors.add(new FieldViolation("vatRateId", "Tanımlı olmayan KDV oranı"));
         else if (!vat.isActive()) errors.add(new FieldViolation("vatRateId", "Pasif KDV oranı seçilemez"));

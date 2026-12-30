@@ -80,6 +80,10 @@ public class BranchTransfer {
     @Column(name = "vehicle_plate", length = 20)
     private String vehiclePlate;
 
+    /** Sevk irsaliyesini düzenleyen şirketin sevk anındaki bilgi sürümü (TAN-01). */
+    @Column(name = "company_id")
+    private Long companyId;
+
     @Column(name = "shipped_at")
     private Instant shippedAt;
 
@@ -159,7 +163,8 @@ public class BranchTransfer {
         this.decidedBy = userId;
     }
 
-    public void ship(String transferNo, String vehiclePlate, Long userId) {
+    public void ship(String transferNo, String vehiclePlate, Long companyId, Long userId) {
+        this.companyId = companyId;
         this.transferNo = transferNo;
         this.vehiclePlate = vehiclePlate;
         this.status = TransferStatus.SHIPPED;
@@ -193,6 +198,7 @@ public class BranchTransfer {
     public Instant getEscalatedAt() { return escalatedAt; }
     public String getRejectReason() { return rejectReason; }
     public String getVehiclePlate() { return vehiclePlate; }
+    public Long getCompanyId() { return companyId; }
     public Instant getShippedAt() { return shippedAt; }
     public Long getShippedBy() { return shippedBy; }
     public Instant getReceivedAt() { return receivedAt; }

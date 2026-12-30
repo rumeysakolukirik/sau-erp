@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Field from '../../components/Field.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { passiveSuffix, selectable } from '../../utils/definitions.js';
 import { EXPIRY_KINDS, fieldErrors } from '../../utils/format.js';
 import { toast } from '../../utils/toast.js';
 
@@ -17,7 +18,7 @@ export default function ProductFormPage() {
   const editing = Boolean(id);
   const navigate = useNavigate();
   const units = useApi(() => api.get('/definitions/units'));
-  const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
+  const vats = useApi(() => api.get('/definitions/vat-rates'));
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -32,8 +33,8 @@ export default function ProductFormPage() {
 
   useEffect(() => {
     if (!editing && units.data && vats.data && !form.unitId) {
-      const adet = units.data.find((u) => u.code === 'ADET');
-      const kdv20 = vats.data.find((v) => Number(v.rate) === 20);
+      const adet = units.data.find((u) => u.code === 'ADET' && u.active);
+      const kdv20 = vats.data.find((v) => Number(v.rate) === 20 && v.active);
       setForm((f) => ({ ...f, unitId: adet?.id ?? '', vatRateId: kdv20?.id ?? '' }));
     }
   }, [editing, units.data, vats.data, form.unitId]);
@@ -97,9 +98,9 @@ export default function ProductFormPage() {
         <Field label="Birim" required error={errors.unitId}>
           <select value={form.unitId} onChange={set('unitId')}>
             <option value="">Seçiniz</option>
-            {units.data?.map((u) => (
+            {selectable(units.data, (u) => u.id === Number(form.unitId)).map((u) => (
               <option key={u.id} value={u.id}>
-                {u.name} ({u.code})
+                {u.name} ({u.code}){passiveSuffix(u)}
               </option>
             ))}
           </select>
@@ -107,9 +108,9 @@ export default function ProductFormPage() {
         <Field label="KDV" required error={errors.vatRateId}>
           <select value={form.vatRateId} onChange={set('vatRateId')}>
             <option value="">Seçiniz</option>
-            {vats.data?.map((v) => (
+            {selectable(vats.data, (v) => v.id === Number(form.vatRateId)).map((v) => (
               <option key={v.id} value={v.id}>
-                %{Number(v.rate)}
+                %{Number(v.rate)}{passiveSuffix(v)}
               </option>
             ))}
           </select>

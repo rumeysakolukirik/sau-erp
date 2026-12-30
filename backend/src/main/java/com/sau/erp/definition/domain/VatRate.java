@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 
@@ -27,16 +28,29 @@ public class VatRate {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version;
+
     protected VatRate() {
     }
 
     public VatRate(BigDecimal rate, String name) {
+        update(rate, name);
+    }
+
+    public final void update(BigDecimal rate, String name) {
         this.rate = rate;
         this.name = name;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public Long getId() { return id; }
     public BigDecimal getRate() { return rate; }
     public String getName() { return name; }
     public boolean isActive() { return active; }
+    public Integer getVersion() { return version; }
 }

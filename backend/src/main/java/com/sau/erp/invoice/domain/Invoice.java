@@ -65,6 +65,10 @@ public class Invoice {
     @Column(name = "invoice_type", nullable = false, length = 20)
     private InvoiceType invoiceType = InvoiceType.SATIS;
 
+    /** Satış faturasını düzenleyen şirketin onay anındaki bilgi sürümü (TAN-01). */
+    @Column(name = "company_id")
+    private Long companyId;
+
     @Column(name = "party_id", nullable = false)
     private Long partyId;
 
@@ -228,15 +232,16 @@ public class Invoice {
         this.payableAmount = payable;
     }
 
-    /** Onay: belge türü, senaryo, numara ve ETTN kesinleşir. */
+    /** Onay: belge türü, senaryo, numara, ETTN ve düzenleyen şirketin bilgisi kesinleşir. */
     public void approve(DocumentKind kind, InvoiceProfile profile, Long seriesId, String invoiceNo, UUID ettn,
-                        LocalTime issueTime, Long userId) {
+                        LocalTime issueTime, Long companyId, Long userId) {
         this.documentKind = kind;
         this.profile = profile;
         this.seriesId = seriesId;
         this.invoiceNo = invoiceNo;
         this.ettn = ettn;
         this.issueTime = issueTime;
+        this.companyId = companyId;
         this.approvedAt = Instant.now();
         this.approvedBy = userId;
         changeStatus(InvoiceStatus.APPROVED, userId);
@@ -268,6 +273,7 @@ public class Invoice {
     public DocumentKind getDocumentKind() { return documentKind; }
     public InvoiceProfile getProfile() { return profile; }
     public InvoiceType getInvoiceType() { return invoiceType; }
+    public Long getCompanyId() { return companyId; }
     public Long getPartyId() { return partyId; }
     public Long getBillingAddressId() { return billingAddressId; }
     public Long getWarehouseId() { return warehouseId; }

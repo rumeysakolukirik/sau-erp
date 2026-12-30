@@ -12,6 +12,7 @@ import { localIsoDate } from '../../utils/returnDraft.js';
 import { visibleTaxFields } from '../../utils/invoiceLine.js';
 import { invoiceReducer, isDirty, newInvoice } from '../../utils/invoiceForm.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
+import { passiveSuffix, selectable } from '../../utils/definitions.js';
 import { afterLineEnter, withoutBlankTail } from '../../utils/keyboard.js';
 import { toast } from '../../utils/toast.js';
 
@@ -23,7 +24,7 @@ export default function InvoiceFormPage() {
   const editing = Boolean(id);
   const navigate = useNavigate();
   const units = useApi(() => api.get('/definitions/units'));
-  const vats = useApi((signal) => api.get('/definitions/vat-rates', { activeOnly: true }, { signal }));
+  const vats = useApi(() => api.get('/definitions/vat-rates'));
   const warehouses = useApi(() => api.get('/warehouses'));
   const [state, dispatch] = useReducer(invoiceReducer, undefined, () => newInvoice(localIsoDate()));
   const { form, lines } = state;
@@ -227,9 +228,9 @@ export default function InvoiceFormPage() {
                   <Field label="Birim" error={e('unitId')}>
                     <select value={l.unitId} onChange={(ev) => setLine(i, { unitId: ev.target.value })}>
                       <option value="">Seçiniz</option>
-                      {units.data?.map((u) => (
+                      {selectable(units.data, (u) => u.id === Number(l.unitId)).map((u) => (
                         <option key={u.id} value={u.id}>
-                          {u.code}
+                          {u.code}{passiveSuffix(u)}
                         </option>
                       ))}
                     </select>
@@ -243,9 +244,9 @@ export default function InvoiceFormPage() {
                 </Field>
                 <Field label="KDV %" error={e('vatRate')}>
                   <select value={l.vatRate} onChange={(ev) => setLine(i, { vatRate: Number(ev.target.value) })}>
-                    {vats.data?.map((v) => (
+                    {selectable(vats.data, (v) => Number(v.rate) === Number(l.vatRate)).map((v) => (
                       <option key={v.id} value={Number(v.rate)}>
-                        %{Number(v.rate)}
+                        %{Number(v.rate)}{passiveSuffix(v)}
                       </option>
                     ))}
                   </select>

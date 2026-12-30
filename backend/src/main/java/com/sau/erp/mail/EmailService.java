@@ -6,10 +6,9 @@ import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.common.text.TrFormat;
-import com.sau.erp.invoice.domain.Company;
+import com.sau.erp.definition.service.CompanyService;
 import com.sau.erp.invoice.domain.InvoiceStatus;
 import com.sau.erp.invoice.dto.InvoiceDetailDto;
-import com.sau.erp.invoice.repository.CompanyRepository;
 import com.sau.erp.invoice.service.InvoiceService;
 import com.sau.erp.mail.EmailDtos.DraftRequest;
 import com.sau.erp.mail.EmailDtos.EmailDetailDto;
@@ -37,13 +36,13 @@ public class EmailService {
     private final InvoiceService invoices;
     private final PartyService parties;
     private final PdfService pdf;
-    private final CompanyRepository companies;
+    private final CompanyService companies;
     private final ReminderService reminders;
     private final CurrentUserService currentUser;
     private final AuditService audit;
 
     public EmailService(EmailOutbox outbox, InvoiceService invoices, PartyService parties, PdfService pdf,
-                        CompanyRepository companies, ReminderService reminders, CurrentUserService currentUser,
+                        CompanyService companies, ReminderService reminders, CurrentUserService currentUser,
                         AuditService audit) {
         this.outbox = outbox;
         this.invoices = invoices;
@@ -196,7 +195,6 @@ public class EmailService {
     }
 
     private String companyTitle() {
-        return companies.findFirstByOrderByIdAsc().map(Company::getTitle)
-                .orElseThrow(() -> new BusinessException("Şirket bilgileri tanımlı değil (company)"));
+        return companies.current().getTitle();
     }
 }

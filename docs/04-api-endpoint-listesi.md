@@ -364,6 +364,18 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | GET | `/api/v1/definitions/units` | — | Birimleri koda göre sıralı listeler | YONETICI, MUHASEBE, SATIS, DEPO |
 | GET | `/api/v1/definitions/units/{id}` | `id` (path, sayı) | Birim detayı; yoksa `404 NOT_FOUND` | YONETICI, MUHASEBE, SATIS, DEPO |
 | GET | `/api/v1/definitions/vat-rates` | `activeOnly` (query, boolean, varsayılan `false`) | KDV oranlarını orana göre sıralı listeler | YONETICI, MUHASEBE, SATIS, DEPO |
+| GET | `/api/v1/definitions/company` | — | Geçerli şirket bilgisi. `id`, bilginin sürümüdür | YONETICI, MUHASEBE, SATIS, DEPO |
+| PUT | `/api/v1/definitions/company` | Gövde: `id`, `title`, `taxId`, `taxOffice`, `address`, `city` zorunlu; `district`, `phone`, `email`, `webSite`, `eInvoiceAlias`, `tradeRegistryNo`, `mersisNo` | Yeni sürüm ekler, kesilmiş belgeler etkilenmez. `id` geçerli sürüm değilse `409 CONCURRENT_UPDATE` | YONETICI |
+| POST | `/api/v1/definitions/units` | Gövde: `code`, `name`, `ublCode` | Birim ekler; kod varsa `409 CONFLICT` | YONETICI |
+| PUT | `/api/v1/definitions/units/{id}` | Gövde: `code`, `name`, `ublCode`, `version` | Kullanılmış birimin kodu ve UBL kodu değişmez (`400`) | YONETICI |
+| POST | `/api/v1/definitions/units/{id}/deactivate`, `/activate` | — | Birimi pasife alır veya aktifleştirir | YONETICI |
+| DELETE | `/api/v1/definitions/units/{id}` | — | Yalnızca hiç kullanılmamış birim silinir, yoksa `422` | YONETICI |
+| GET | `/api/v1/definitions/units/{id}/usage` | — | `used`, `activeProductCount`, `draftInvoiceCount` | YONETICI |
+| POST | `/api/v1/definitions/vat-rates` | Gövde: `rate` (0-100, 2 ondalık), `name` | Oran ekler; oran varsa `409 CONFLICT` | YONETICI |
+| PUT | `/api/v1/definitions/vat-rates/{id}` | Gövde: `rate`, `name`, `version` | Kullanılmış oranın yüzdesi değişmez (`400`) | YONETICI |
+| POST | `/api/v1/definitions/vat-rates/{id}/deactivate`, `/activate` | — | Oranı pasife alır veya aktifleştirir | YONETICI |
+| DELETE | `/api/v1/definitions/vat-rates/{id}` | — | Yalnızca hiç kullanılmamış oran silinir, yoksa `422` | YONETICI |
+| GET | `/api/v1/definitions/vat-rates/{id}/usage` | — | `used`, `activeProductCount`, `draftInvoiceCount` | YONETICI |
 | GET | `/api/v1/definitions/currencies` | — | Para birimlerini listeler | YONETICI, MUHASEBE, SATIS, DEPO |
 | GET | `/api/v1/definitions/exchange-rates/suggestion` | `currency` (query), `date` (query, belge tarihi) | Belge tarihinden önce açıklanan son TCMB döviz alış kurunu önerir (`currencyCode`, `rateDate`, `rate`). 10 günden eski kur önerilmez; uygun kur yoksa `200` döner ve `data` alanı gelmez | YONETICI, MUHASEBE, SATIS, DEPO |
 
@@ -372,7 +384,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 ```json
 {
   "success": true,
-  "data": { "id": 1, "code": "ADET", "name": "Adet", "ublCode": "C62" },
+  "data": { "id": 1, "code": "ADET", "name": "Adet", "ublCode": "C62", "active": true, "version": 0 },
   "requestId": "3f1c9a2e-7b1d-4c55-9a0e-1f2b3c4d5e6f",
   "timestamp": "2027-01-15T09:30:12.345Z"
 }
@@ -395,10 +407,10 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 {
   "success": true,
   "data": [
-    { "id": 1, "rate": 0.00,  "name": "KDV %0",  "active": true },
-    { "id": 2, "rate": 1.00,  "name": "KDV %1",  "active": true },
-    { "id": 3, "rate": 10.00, "name": "KDV %10", "active": true },
-    { "id": 4, "rate": 20.00, "name": "KDV %20", "active": true }
+    { "id": 1, "rate": 0.00,  "name": "KDV %0",  "active": true, "version": 0 },
+    { "id": 2, "rate": 1.00,  "name": "KDV %1",  "active": true, "version": 0 },
+    { "id": 3, "rate": 10.00, "name": "KDV %10", "active": true, "version": 0 },
+    { "id": 4, "rate": 20.00, "name": "KDV %20", "active": true, "version": 0 }
   ],
   "requestId": "…",
   "timestamp": "…"

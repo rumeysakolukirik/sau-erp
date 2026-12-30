@@ -4,8 +4,9 @@ import com.sau.erp.audit.AuditService;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.common.parameter.ParameterService;
+import com.sau.erp.definition.domain.Company;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
-import com.sau.erp.invoice.domain.Company;
+import com.sau.erp.definition.service.CompanyService;
 import com.sau.erp.invoice.domain.Invoice;
 import com.sau.erp.invoice.domain.InvoiceLine;
 import com.sau.erp.invoice.domain.InvoiceProfile;
@@ -13,7 +14,6 @@ import com.sau.erp.invoice.domain.InvoiceStatus;
 import com.sau.erp.invoice.domain.InvoiceStatusHistory;
 import com.sau.erp.invoice.dto.InvoiceDetailDto;
 import com.sau.erp.invoice.dto.ReceiverResponseRequest;
-import com.sau.erp.invoice.repository.CompanyRepository;
 import com.sau.erp.invoice.repository.InvoiceRepository;
 import com.sau.erp.invoice.repository.InvoiceStatusHistoryRepository;
 import com.sau.erp.invoice.ubl.UblInvoiceBuilder;
@@ -54,7 +54,7 @@ public class InvoiceLifecycleService {
     private final InvoiceService invoiceService;
     private final InvoiceCancellationService cancellation;
     private final InvoiceStatusHistoryRepository historyRepository;
-    private final CompanyRepository companyRepository;
+    private final CompanyService companies;
     private final UnitOfMeasureRepository unitRepository;
     private final PartyService partyService;
     private final ProductService productService;
@@ -66,7 +66,7 @@ public class InvoiceLifecycleService {
     public InvoiceLifecycleService(InvoiceRepository repository, InvoiceService invoiceService,
                                    InvoiceCancellationService cancellation,
                                    InvoiceStatusHistoryRepository historyRepository,
-                                   CompanyRepository companyRepository, UnitOfMeasureRepository unitRepository,
+                                   CompanyService companies, UnitOfMeasureRepository unitRepository,
                                    PartyService partyService, ProductService productService,
                                    ParameterService parameters, CurrentUserService currentUser, AuditService audit,
                                    JdbcTemplate jdbc) {
@@ -74,7 +74,7 @@ public class InvoiceLifecycleService {
         this.invoiceService = invoiceService;
         this.cancellation = cancellation;
         this.historyRepository = historyRepository;
-        this.companyRepository = companyRepository;
+        this.companies = companies;
         this.unitRepository = unitRepository;
         this.partyService = partyService;
         this.productService = productService;
@@ -172,8 +172,7 @@ public class InvoiceLifecycleService {
     }
 
     private String ubl(Invoice inv) {
-        Company company = companyRepository.findFirstByOrderByIdAsc()
-                .orElseThrow(() -> new BusinessException("Şirket bilgileri tanımlı değil (company)"));
+        Company company = companies.ofDocument(inv.getCompanyId());
         Party p = partyService.findByIds(List.of(inv.getPartyId())).get(inv.getPartyId());
         PartyAddress address = p.getAddresses().stream()
                 .filter(a -> inv.getBillingAddressId() == null ? a.isDefaultAddress() : a.getId().equals(inv.getBillingAddressId()))

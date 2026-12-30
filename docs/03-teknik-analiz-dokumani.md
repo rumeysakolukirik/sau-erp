@@ -613,6 +613,26 @@ Gerçek entegratör için `IntegratorClient` ve `EInvoiceRegistryClient` uygulam
 
 Testler: `InboxResponseIntegrationTest`, `TaxpayerStatusIntegrationTest`, `IntegratorSetupTest`, `InvoiceDeliveryIntegrationTest`.
 
+## Tanımlar ve eski belgeler (S36)
+
+Faturanın PDF'i ve UBL-TR XML'i saklanmaz, her istendiğinde yeniden üretilir. Bu yüzden belgede görünen her tanımın, belge kesildikten sonra değişmemesi gerekir.
+
+| Tanım | Belgede görünen | Nasıl korunur |
+|---|---|---|
+| Şirket bilgisi | Unvan, VKN, vergi dairesi, adres, telefon, e-posta | Değişiklik yeni sürümdür. `CompanyService.ofInvoice` ve `ofTransfer` belgenin kendi sürümünü verir |
+| Birim | Kod (PDF), UBL kodu (XML) | Kullanılmışsa ikisi de kilitlidir. Ad belgede görünmez, değişebilir |
+| KDV oranı | Yüzde | Fatura satırında kopyası durur. Kullanılmış oranın yüzdesi de kilitlidir, çünkü ürün kartları tanıma bağlıdır |
+
+**Ne zaman bağlanır:** `InvoiceApprovalService` onayda, `TransferService.ship` sevkte `companies.current()` sürümünü belgeye yazar. Taslak fatura, onaylandığı andaki bilgiyi alır. Cari ekstre ve e-posta metni belge değildir; güncel unvanla üretilir.
+
+**Aynı anda iki değişiklik:** Şirket isteği, formun açıldığı sürümün `id`'sini taşır. Geçerli sürüm artık o değilse `409 CONCURRENT_UPDATE` döner. İki istek denetimi birlikte geçerse tekil `replaces_id` ikincisini durdurur. Birim ve oranda aynı iş `version` ile yapılır. `FOR UPDATE` kilidi, "kullanılmış mı" denetimi ile kayıt arasında tanıma yeni ürün bağlanmasını önler.
+
+**Pasif tanım:** Yeni üründe ve serbest fatura satırında seçilemez. Pasif birimi zaten kullanan ürün o birimle kalır, çünkü stoğu o birimle tutulur. Pasif orandan yeni satır girilemez, ama o oranla kesilmiş faturanın iadesi eski oranla yapılır. UBL kodu `C62` olan son birim silinemez; gelen faturada birimi tanınmayan satır ona yazılır.
+
+**Bilinen sınır:** Müşterinin unvanı ve adresi sürümlü değildir. Müşteri kartı değişirse eski faturanın yeniden üretilen çıktısı da değişir.
+
+Testler: `DefinitionAdminIntegrationTest`, `DefinitionMigrationTest`, `TransferIntegrationTest`, `definitions.test.js`.
+
 ## İşletim paketi (S33)
 
 **Zamanlanmış görevler (ShedLock).** Kubernetes'te 2–5 kopya çalışır ve her kopyada aynı zamanlayıcılar vardır. ShedLock, görevi başlatan kopyaya `shedlock` tablosunda kilit verir; diğerleri o turu atlar.

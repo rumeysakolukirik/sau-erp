@@ -168,7 +168,7 @@ public class InboxDecisionService {
         boolean receiveStock = req == null || req.receiveStock() == null || req.receiveStock();
 
         Map<String, UnitOfMeasure> unitsByUbl = new HashMap<>();
-        unitRepository.findAll().forEach(u -> unitsByUbl.putIfAbsent(u.getUblCode(), u));
+        unitRepository.findAllByOrderByActiveDescIdAsc().forEach(u -> unitsByUbl.putIfAbsent(u.getUblCode(), u));
         UnitOfMeasure fallback = unitsByUbl.get("C62");
 
         Map<Long, Product> products = new HashMap<>();
