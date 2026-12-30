@@ -1,6 +1,8 @@
 package com.sau.erp.transfer;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.sau.erp.radar.RadarRunner;
 import com.sau.erp.radar.RadarScanService;
 import com.sau.erp.support.IntegrationTestBase;
@@ -135,6 +137,33 @@ class TransferIntegrationTest extends IntegrationTestBase {
     private BigDecimal stock(long warehouse) {
         return jdbc.queryForObject("select coalesce(sum(quantity), 0) from stock_movement where product_id = ? and warehouse_id = ?",
                 BigDecimal.class, yogurt, warehouse);
+    }
+
+    @Test
+    void sirket_unvani_degisse_de_sevk_edilmis_transferin_irsaliyesi_ayni_kalir() throws Exception {
+        long id = example().get("id").asLong();
+        step(id, "approve", bolge, Map.of()).andExpect(status().isOk());
+        data(step(id, "ship", subeA, Map.of()));
+        String before = despatchNote(id);
+        JsonNode company = data(mvc.perform(get("/api/v1/definitions/company").with(YONETICI)));
+        assertThat(before).contains(company.get("title").asText());
+        try {
+            renameCompany(company, "Yeni Unvanlı Market A.Ş.");
+            assertThat(despatchNote(id)).isEqualTo(before);
+        } finally {
+            renameCompany(data(mvc.perform(get("/api/v1/definitions/company").with(YONETICI))), company.get("title").asText());
+        }
+    }
+
+    private void renameCompany(JsonNode company, String title) throws Exception {
+        data(call(put("/api/v1/definitions/company"), YONETICI,
+                ((com.fasterxml.jackson.databind.node.ObjectNode) company.deepCopy()).put("title", title)));
+    }
+
+    private String despatchNote(long id) throws Exception {
+        byte[] pdf = mvc.perform(get("/api/v1/transfers/" + id + "/pdf").with(DEPO)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
     }
 
     private ResultActions step(long transfer, String action, RequestPostProcessor who, Object body) throws Exception {

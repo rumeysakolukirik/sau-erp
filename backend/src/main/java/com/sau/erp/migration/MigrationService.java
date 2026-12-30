@@ -401,7 +401,7 @@ public class MigrationService {
                 "select barcode from product where barcode is not null", String.class));
         Set<String> fileBarcodes = new HashSet<>();
         Map<String, Long> units = new HashMap<>();
-        jdbc.query("select id, code from unit", rs -> {
+        jdbc.query("select id, code from unit where is_active", rs -> {
             units.put(CsvValues.key(rs.getString("code")), rs.getLong("id"));
         });
         Map<BigDecimal, Long> vatRates = new HashMap<>();

@@ -353,10 +353,11 @@ public class InvoiceService {
         BigDecimal vat = r.vatRate() != null ? r.vatRate() : product != null ? product.getVatRate().getRate() : null;
         int before = errors.size();
         if (unitId == null || !units.containsKey(unitId)) errors.add(new FieldViolation(f + "unitId", "Birim seçilmelidir"));
+        else if (product == null && !units.get(unitId).isActive()) errors.add(new FieldViolation(f + "unitId", "Pasif birim seçilemez"));
         if (description == null) errors.add(new FieldViolation(f + "description", "Açıklama veya ürün zorunludur"));
         if (price == null) errors.add(new FieldViolation(f + "unitPrice", "Birim fiyat zorunludur"));
         if (vat == null || vatRates.stream().noneMatch(v -> v.compareTo(vat) == 0)) {
-            errors.add(new FieldViolation(f + "vatRate", "Tanımlı bir KDV oranı seçilmelidir"));
+            errors.add(new FieldViolation(f + "vatRate", "Tanımlı ve aktif bir KDV oranı seçilmelidir"));
         }
         String exemption = blankToNull(r.exemptionCode());
         String whCode = blankToNull(r.withholdingCode());

@@ -43,7 +43,7 @@ class UblInvoiceBuilderTest {
         InvoiceCalculator.calculate(inv);
         UUID ettn = UUID.randomUUID();
         inv.approve(DocumentKind.E_INVOICE, InvoiceProfile.TEMELFATURA, 1L, "ERP2027000000001", ettn,
-                LocalTime.of(10, 30), 1L);
+                LocalTime.of(10, 30), 1L, 1L);
 
         String xml = UblInvoiceBuilder.build(inv,
                 new UblInvoiceBuilder.Supplier("SAÜ ERP A.Ş.", "1111111114", "Sakarya", "Esentepe", "Serdivan", "Sakarya", null),

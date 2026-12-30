@@ -10,6 +10,7 @@ import com.sau.erp.common.security.Roles;
 import com.sau.erp.common.text.TrFormat;
 import com.sau.erp.common.workflow.ProcessStepDto;
 import com.sau.erp.cost.CostService;
+import com.sau.erp.definition.service.CompanyService;
 import com.sau.erp.stock.domain.MovementType;
 import com.sau.erp.stock.domain.Product;
 import com.sau.erp.stock.domain.StockLot;
@@ -78,6 +79,7 @@ public class TransferService {
     private final CostService costs;
     private final BranchScope scope;
     private final TransferWorkflow workflow;
+    private final CompanyService companies;
     private final ParameterService parameters;
     private final CurrentUserService currentUser;
     private final AuditService audit;
@@ -86,8 +88,8 @@ public class TransferService {
                            StockLotRepository lotRepository, StockMovementRepository movements, WarehouseService warehouses,
                            ProductService products,
                            ProductRepository productRepository, StockService stock, LotService lots, CostService costs, BranchScope scope,
-                           TransferWorkflow workflow, ParameterService parameters, CurrentUserService currentUser,
-                           AuditService audit) {
+                           TransferWorkflow workflow, CompanyService companies, ParameterService parameters,
+                           CurrentUserService currentUser, AuditService audit) {
         this.repository = repository;
         this.warehouseRepository = warehouseRepository;
         this.lotRepository = lotRepository;
@@ -100,6 +102,7 @@ public class TransferService {
         this.costs = costs;
         this.scope = scope;
         this.workflow = workflow;
+        this.companies = companies;
         this.parameters = parameters;
         this.currentUser = currentUser;
         this.audit = audit;
@@ -222,7 +225,7 @@ public class TransferService {
             }
         }
         workflow.complete(t, TransferWorkflow.SHIPMENT, Decision.SEVK, false);
-        t.ship(no, blankToNull(vehiclePlate), userId);
+        t.ship(no, blankToNull(vehiclePlate), companies.current().getId(), userId);
         audit.record("BRANCH_TRANSFER", id, "SHIP", null, Map.of("status", "SHIPPED", "transferNo", no), userId);
         log.info("Transfer sevk edildi: {} {} satır", no, t.getLines().size());
         repository.flush();

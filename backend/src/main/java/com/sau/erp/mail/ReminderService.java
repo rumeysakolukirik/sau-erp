@@ -27,7 +27,7 @@ public class ReminderService {
     private static final String OPEN_INVOICE = """
             select i.id, i.invoice_no, i.issue_date, i.due_date, i.currency_code, i.party_id, i.disputed_at, i.status,
                    coalesce(p.title, concat(p.first_name, ' ', p.last_name)) as party_name, p.email,
-                   (select c.title from company c order by c.id limit 1) as company,
+                   (select c.title from company c order by c.id desc limit 1) as company,
                    i.payable_amount
                      - coalesce((select sum(a.amount) from payment_allocation a where a.invoice_id = i.id), 0)
                      - coalesce((select sum(r.payable_amount) from invoice r where r.original_invoice_id = i.id

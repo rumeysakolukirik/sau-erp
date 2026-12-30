@@ -1,82 +1,44 @@
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import CompanyCard from './CompanyCard.jsx';
+import DefinitionCard from './DefinitionCard.jsx';
 
-function Table({ columns, rows, rowKey }) {
-  return (
-    <table>
-      <thead>
-        <tr>
-          {columns.map((c) => (
-            <th key={c.key}>{c.label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r[rowKey]}>
-            {columns.map((c) => (
-              <td key={c.key}>{c.render ? c.render(r) : r[c.key]}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+const UNIT_FIELDS = [
+  { key: 'code', label: 'Kod', max: 10, lockable: true },
+  { key: 'name', label: 'Ad', max: 50 },
+  { key: 'ublCode', label: 'UBL kodu', max: 5, lockable: true },
+];
+const VAT_FIELDS = [
+  { key: 'rate', label: 'Oran (%)', type: 'number', lockable: true, render: (r) => `%${Number(r.rate)}` },
+  { key: 'name', label: 'Ad', max: 50 },
+];
 
+/** Tanımlar (TAN-01..03): herkes görür, yalnızca yönetici değiştirir. */
 export default function DefinitionsPage() {
-  const units = useApi(() => api.get('/definitions/units'));
-  const vatRates = useApi(() => api.get('/definitions/vat-rates'));
+  const { hasRole } = useAuth();
+  const canEdit = hasRole('YONETICI');
   const currencies = useApi(() => api.get('/definitions/currencies'));
 
   return (
     <>
       <h1>Tanımlar</h1>
-      <div className="grid">
-        <section className="card">
-          <h2>Birimler</h2>
-          <DataState {...units}>
-            <Table
-              rowKey="id"
-              rows={units.data ?? []}
-              columns={[
-                { key: 'code', label: 'Kod' },
-                { key: 'name', label: 'Ad' },
-                { key: 'ublCode', label: 'UBL Kodu' },
-              ]}
-            />
-          </DataState>
-        </section>
-        <section className="card">
-          <h2>KDV Oranları</h2>
-          <DataState {...vatRates}>
-            <Table
-              rowKey="id"
-              rows={vatRates.data ?? []}
-              columns={[
-                { key: 'rate', label: 'Oran', render: (r) => `%${Number(r.rate)}` },
-                { key: 'name', label: 'Ad' },
-                { key: 'active', label: 'Durum', render: (r) => (r.active ? 'Aktif' : 'Pasif') },
-              ]}
-            />
-          </DataState>
-        </section>
-        <section className="card">
-          <h2>Para Birimleri</h2>
-          <DataState {...currencies}>
-            <Table
-              rowKey="code"
-              rows={currencies.data ?? []}
-              columns={[
-                { key: 'code', label: 'Kod' },
-                { key: 'name', label: 'Ad' },
-                { key: 'symbol', label: 'Sembol' },
-              ]}
-            />
-          </DataState>
-        </section>
-      </div>
+      {!canEdit && <div className="info">Tanımları yalnızca yönetici değiştirebilir.</div>}
+      <CompanyCard canEdit={canEdit} />
+      <DefinitionCard title="Birimler" path="/definitions/units" kind="unit" fields={UNIT_FIELDS} canEdit={canEdit} />
+      <DefinitionCard title="KDV Oranları" path="/definitions/vat-rates" kind="vat" fields={VAT_FIELDS} canEdit={canEdit} />
+      <section className="card">
+        <h2>Para Birimleri</h2>
+        <DataState {...currencies}>
+          <table>
+            <thead><tr><th>Kod</th><th>Ad</th><th>Sembol</th></tr></thead>
+            <tbody>
+              {currencies.data?.map((c) => <tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{c.symbol}</td></tr>)}
+            </tbody>
+          </table>
+        </DataState>
+      </section>
     </>
   );
 }

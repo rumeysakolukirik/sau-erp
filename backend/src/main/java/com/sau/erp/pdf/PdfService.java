@@ -3,11 +3,11 @@ package com.sau.erp.pdf;
 import com.lowagie.text.pdf.PdfPTable;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.text.TrFormat;
-import com.sau.erp.invoice.domain.Company;
+import com.sau.erp.definition.domain.Company;
 import com.sau.erp.invoice.domain.DocumentKind;
 import com.sau.erp.invoice.domain.InvoiceType;
 import com.sau.erp.invoice.dto.InvoiceDetailDto;
-import com.sau.erp.invoice.repository.CompanyRepository;
+import com.sau.erp.definition.service.CompanyService;
 import com.sau.erp.invoice.service.InvoiceService;
 import com.sau.erp.party.dto.PartyDetailDto;
 import com.sau.erp.party.dto.StatementDto;
@@ -44,10 +44,10 @@ public class PdfService {
 
     private final InvoiceService invoices;
     private final PartyService parties;
-    private final CompanyRepository companies;
+    private final CompanyService companies;
     private final TransferService transfers;
 
-    public PdfService(InvoiceService invoices, PartyService parties, CompanyRepository companies, TransferService transfers) {
+    public PdfService(InvoiceService invoices, PartyService parties, CompanyService companies, TransferService transfers) {
         this.invoices = invoices;
         this.parties = parties;
         this.companies = companies;
@@ -59,7 +59,7 @@ public class PdfService {
         if (inv.invoiceNo() == null) {
             throw new BusinessException("Taslak faturanın PDF'i oluşturulamaz; önce faturayı onaylayın");
         }
-        Company company = company();
+        Company company = companies.ofInvoice(id);
         PartyDetailDto party = parties.get(inv.partyId());
         String kind = inv.documentKind() == DocumentKind.E_ARCHIVE ? "e-Arşiv Fatura" : "e-Fatura";
         PdfSheet sheet = new PdfSheet(kind + " " + inv.invoiceNo(),
@@ -122,7 +122,7 @@ public class PdfService {
     /** Ekstre; satış rolünün tedarikçi ekstresi alamaması PartyService'te denetlenir. */
     public PdfFile statement(Long partyId, LocalDate from, LocalDate to) {
         StatementDto s = parties.statement(partyId, from, to);
-        Company company = company();
+        Company company = companies.current();
         PdfSheet sheet = new PdfSheet("Cari ekstre " + s.partyCode(), company.getTitle() + " · Tutarlar TL'dir.");
         sheet.text("Cari Hesap Ekstresi", TITLE, 8);
         PdfPTable top = PdfSheet.table(1, 1);
@@ -154,7 +154,7 @@ public class PdfService {
         if (t.transferNo() == null) {
             throw new BusinessException("Sevk irsaliyesi, mal sevk edilince numaralanır (TRF-03)");
         }
-        Company company = company();
+        Company company = companies.ofTransfer(transferId);
         PdfSheet sheet = new PdfSheet("Sevk irsaliyesi " + t.transferNo(), company.getTitle()
                 + " · Şirket içi sevktir, satış değildir.");
         sheet.text("Sevk İrsaliyesi", TITLE, 8);
@@ -210,10 +210,5 @@ public class PdfService {
 
     private static String join(String separator, String... parts) {
         return String.join(separator, java.util.Arrays.stream(parts).filter(s -> s != null && !s.isBlank()).toList());
-    }
-
-    private Company company() {
-        return companies.findFirstByOrderByIdAsc()
-                .orElseThrow(() -> new BusinessException("Şirket bilgileri tanımlı değil (company)"));
     }
 }

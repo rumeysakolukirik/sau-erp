@@ -3,6 +3,7 @@ package com.sau.erp.definition;
 import com.sau.erp.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,7 +20,9 @@ class DefinitionIntegrationTest extends IntegrationTestBase {
     void birimler_migration_baslangic_verisinden_gelir() throws Exception {
         mvc.perform(get("/api/v1/definitions/units").with(user("depo", "DEPO")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(7)));
+                .andExpect(jsonPath("$.data[*].code",
+                        // Veritabanı ortaktır; başka testlerin eklediği birimler de listede olabilir
+                        hasItems("ADET", "KG", "LT")));
     }
 
     @Test

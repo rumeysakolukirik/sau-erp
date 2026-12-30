@@ -38,7 +38,7 @@ class DefinitionControllerTest {
 
     @Test
     void basarili_yanit_standart_zarf_icinde_doner() throws Exception {
-        when(service.getUnit(1L)).thenReturn(new UnitDto(1L, "ADET", "Adet", "C62"));
+        when(service.getUnit(1L)).thenReturn(new UnitDto(1L, "ADET", "Adet", "C62", true, 0));
 
         mvc.perform(get("/api/v1/definitions/units/1").with(satisKullanicisi()))
                 .andExpect(status().isOk())
@@ -69,7 +69,7 @@ class DefinitionControllerTest {
 
     @Test
     void gecerli_X_Request_Id_basligi_aynen_geri_doner() throws Exception {
-        when(service.getUnit(1L)).thenReturn(new UnitDto(1L, "ADET", "Adet", "C62"));
+        when(service.getUnit(1L)).thenReturn(new UnitDto(1L, "ADET", "Adet", "C62", true, 0));
 
         mvc.perform(get("/api/v1/definitions/units/1").with(satisKullanicisi())
                         .header("X-Request-Id", "test-istek-12345"))
