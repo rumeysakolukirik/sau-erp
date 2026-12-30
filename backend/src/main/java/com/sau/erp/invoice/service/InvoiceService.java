@@ -54,7 +54,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Satış faturası taslakları ve sorgular (FKS-01, FKS-02, FKS-09, FKS-11). Onay ve sonrası: InvoiceLifecycleService. */
+/** Satış faturası taslakları ve sorgular (FKS-01, FKS-02, FKS-09, FKS-11). Onay: InvoiceApprovalService, iptal: InvoiceCancellationService. */
 @Service
 @Transactional(readOnly = true)
 public class InvoiceService {

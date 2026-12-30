@@ -24,8 +24,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -294,4 +296,12 @@ public class Invoice {
     public Integer getVersion() { return version; }
     public List<InvoiceLine> getLines() { return lines; }
     public Set<Long> getDespatchIds() { return despatchIds; }
+
+    /** İrsaliye satırı başına faturalanan miktar. sign: onayda +1, ters kayıtta -1. */
+    public Map<Long, BigDecimal> despatchDeltas(BigDecimal sign) {
+        Map<Long, BigDecimal> deltas = new LinkedHashMap<>();
+        lines.stream().filter(l -> l.getDespatchLineId() != null)
+                .forEach(l -> deltas.merge(l.getDespatchLineId(), l.getQuantity().multiply(sign), BigDecimal::add));
+        return deltas;
+    }
 }
