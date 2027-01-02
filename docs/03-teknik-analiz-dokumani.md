@@ -633,6 +633,25 @@ Faturanın PDF'i ve UBL-TR XML'i saklanmaz, her istendiğinde yeniden üretilir.
 
 Testler: `DefinitionAdminIntegrationTest`, `DefinitionMigrationTest`, `TransferIntegrationTest`, `definitions.test.js`.
 
+## Küçük sorunlar (S37)
+
+**Kasadan eşzamanlı çıkış.** Kasa bakiyesi hareketlerin toplamıdır. İki çıkış aynı anda bakiyeyi okursa ikisi de yeterli görür ve kasa eksiye düşer. `TreasuryService.post`, kasa çıkışında bakiyeyi okumadan önce `treasury_account` satırını kilitler. İkinci çıkış bekler, kalan bakiyeyi görür ve `422` alır. Masraf, virman, ödeme, tahsilat iptali ve çek işlemleri bu metottan geçer. Girişler ve banka hesapları kilitlenmez; banka eksiye düşebilir.
+
+**İadenin açık tutardan düşülmesi.** Satış iadesi ayrı bir faturadır ve `original_invoice_id` ile asıl faturaya bağlanır. Yaşlandırma (RAP-03), cari karttaki vadesi geçmiş tutar (CAR-06), Bugün Masası ve radar (KR-06) bunu `ReturnedAmountSql` parçasıyla düşer.
+
+| Durum | Sonuç |
+|---|---|
+| Taslak veya iptal edilmiş iade | Düşülmez |
+| Yaşlandırma tarihinden sonraki iade | O tarihli raporda düşülmez |
+| Parası müşteriye geri ödenmiş iade | Ödenen kısım düşülmez; cariden ödeme fişiyle zaten çıkmıştır |
+| Tahsil edilmiş faturanın iadesi | Açık tutar eksiye inmez; alacak cari bakiyede görünür |
+
+**Gelen iade faturası.** İade faturasını malı geri gönderen alıcı keser. Bize gelen `IADE` bu yüzden sattığımız malın dönüşüdür: cariye alacak yazılır, mal depoya girer.
+
+**Bağlantı kesilmesi.** Tarayıcı ağ hatasını kendi dilinde bir `TypeError` ile bildirir ("Failed to fetch", "Load failed"). `api/client.js` bunu `NETWORK_ERROR` kodlu Türkçe `ApiError`'a çevirir. İptal edilen istek (`AbortError`) hata sayılmaz.
+
+Testler: `TreasuryConcurrencyIntegrationTest`, `ReturnDeductionIntegrationTest`, `InboxIntegrationTest`, `client.test.js`.
+
 ## İşletim paketi (S33)
 
 **Zamanlanmış görevler (ShedLock).** Kubernetes'te 2–5 kopya çalışır ve her kopyada aynı zamanlayıcılar vardır. ShedLock, görevi başlatan kopyaya `shedlock` tablosunda kilit verir; diğerleri o turu atlar.

@@ -118,3 +118,4 @@ Bir iş kalemi şu durumda "bitti" sayılır:
 | S34 — Virman, elle cari hareket ve stok girişinin iki kez yazılmaması (`Idempotency-Key`) | ✅ |
 | S35 — `InvoiceLifecycleService`'in onay ve iptal servislerine ayrılması (davranış aynı) | ✅ |
 | S36 — Tanımlar ekranı: şirket bilgisi, birim ve KDV oranı ekrandan değişir, kesilmiş belgeler etkilenmez (TAN-01, TAN-02, TAN-03; V20) | ✅ |
+| S37 — Küçük sorunlar: kasadan eşzamanlı çıkış kilidi, iadenin yaşlandırma, cari kart, Bugün Masası ve radarda düşülmesi, bağlantı kesilince Türkçe mesaj ([docs/03](03-teknik-analiz-dokumani.md)) | ✅ |

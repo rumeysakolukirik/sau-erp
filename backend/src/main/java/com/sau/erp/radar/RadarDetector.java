@@ -1,5 +1,6 @@
 package com.sau.erp.radar;
 
+import com.sau.erp.common.ReturnedAmountSql;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.text.TrFormat;
 import com.sau.erp.cost.CostLedger;
@@ -193,12 +194,13 @@ class RadarDetector {
     private List<Detection> idleReceivables(LocalDate today) {
         int days = parameters.getInt(ParameterService.RADAR_IDLE_DAYS, 15);
         return jdbc.query("select * from (select i.id, i.invoice_no, i.due_date, i.party_id, " + PARTY + " as name, "
-                        + "(i.payable_amount - coalesce((select sum(a.amount) from payment_allocation a where a.invoice_id = i.id), 0)) "
-                        + "* i.exchange_rate as amount, greatest(i.due_date, "
+                        + "(i.payable_amount - coalesce((select sum(a.amount) from payment_allocation a where a.invoice_id = i.id), 0) "
+                        + "- coalesce(rt.returned, 0)) * i.exchange_rate as amount, greatest(i.due_date, "
                         + "(select max((a.allocated_at at time zone 'Europe/Istanbul')::date) from payment_allocation a where a.invoice_id = i.id), "
                         + "(select max((h.changed_at at time zone 'Europe/Istanbul')::date) from invoice_status_history h where h.invoice_id = i.id), "
                         + "(select max((m.sent_at at time zone 'Europe/Istanbul')::date) from email_message m where m.invoice_id = i.id)) as last_action "
-                        + "from invoice i join party p on p.id = i.party_id where i.direction = 'SALES' and i.invoice_type <> 'IADE' "
+                        + "from invoice i join party p on p.id = i.party_id" + ReturnedAmountSql.JOIN
+                        + "where i.direction = 'SALES' and i.invoice_type <> 'IADE' "
                         + "and i.status in " + OPEN_SALES + " and i.due_date < ?) t "
                         + "where t.amount > 0 and t.last_action <= ? order by t.id",
                 (rs, n) -> new Detection(RadarRule.KR_06, "KR-06:" + rs.getLong("id"), DocType.INVOICE, rs.getLong("id"),

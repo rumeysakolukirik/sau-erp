@@ -124,7 +124,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST / PUT | `/api/v1/treasury-accounts` · `/{id}` | gövde: `code`, `name`, `accountType` (`CASH`\|`BANK`), `currencyCode`, `bankName`, `branchName`, `iban` | Hesap; bankada IBAN (mod 97) doğrulanır ve tekildir |
 | POST | `/api/v1/treasury-accounts/{id}/deactivate` · `/activate` | — | Bakiyesi sıfır olmayan hesap pasife alınamaz |
 | GET | `/api/v1/treasury-accounts/{id}/statement` | `from`, `to` | Ekstre: devreden, hareketler, yürüyen bakiye (FIN-09) |
-| POST | `/api/v1/treasury-accounts/{id}/movements` | gövde: `movementType` (`EXPENSE`\|`INCOME`\|`OPENING`), `movementDate`, `amount`, `description` | Masraf / gelir / açılış. Kasa eksiye düşemez → `422` |
+| POST | `/api/v1/treasury-accounts/{id}/movements` | gövde: `movementType` (`EXPENSE`\|`INCOME`\|`OPENING`), `movementDate`, `amount`, `description` | Masraf / gelir / açılış. Kasa eksiye düşemez → `422`; aynı anda gelen çıkışlar sıraya girer |
 | POST | `/api/v1/treasury-accounts/transfers` | gövde: `fromAccountId`, `toAccountId`, `movementDate`, `amount`; başlık: `Idempotency-Key` (isteğe bağlı) | Virman (aynı para birimi) |
 | GET | `/api/v1/payments` | `direction`, `status`, `partyId`, `page`, `size` | Tahsilat ve ödeme fişleri |
 | GET | `/api/v1/payments/{id}` | — | Fiş, kapamalar, kapanmamış tutar |
@@ -133,7 +133,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | DELETE | `/api/v1/payments/{id}/allocations/{allocationId}` | — | Kapamayı kaldır |
 | POST | `/api/v1/payments/{id}/cancel` | `reason` | İptal: kapamalar kalkar, cari ve kasa/banka ters kaydı, çek/senet geri alınır |
 | GET | `/api/v1/parties/{id}/open-invoices` | `direction` (`COLLECTION`\|`PAYMENT`) | Kapanmamış faturalar, en eski vade önce (FIN-05) |
-| GET | `/api/v1/finance/aging` | `direction`, `asOf` | Yaşlandırma: vadesi gelmemiş, 1–30, 31–60, 61–90, 90+ (RAP-03) |
+| GET | `/api/v1/finance/aging` | `direction`, `asOf` | Yaşlandırma: vadesi gelmemiş, 1–30, 31–60, 61–90, 90+; onaylı satış iadesi faturasından düşülür (RAP-03) |
 | GET | `/api/v1/cheques` | `direction` (`RECEIVED`\|`ISSUED`), `status`, `dueBefore`, `partyId` | Portföy ve vade listesi |
 | POST | `/api/v1/cheques/{id}/deposit` · `/collect` · `/bounce` · `/return` · `/pay` | gövde: `accountId`, `date`, `note` | Bankaya ver · tahsil (kasa/banka girişi) · karşılıksız (cari yeniden borçlanır) · müşteriye iade · kendi çekimizi öde |
 | GET / POST | `/api/v1/parties/{id}/reconciliations` | gövde: `periodEnd` | Mutabakat listesi / dönem sonu bakiyesiyle gönder (CAR-09) |

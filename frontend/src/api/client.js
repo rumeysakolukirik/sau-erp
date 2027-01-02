@@ -35,6 +35,24 @@ export function configureAuth({ getToken = null, onUnauthorized = null } = {}) {
   auth = { getToken, onUnauthorized };
 }
 
+/**
+ * Bağlantı kesilince tarayıcının kendi dilindeki TypeError'ı ("Failed to fetch", "Load failed"…) Türkçe ApiError'a çevirir.
+ * İptal edilen istek (AbortError) hata değildir, olduğu gibi geçer.
+ */
+async function received(promise) {
+  try {
+    return await promise;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new ApiError({
+      code: 'NETWORK_ERROR',
+      message: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.',
+    });
+  }
+}
+
+const send = (url, options) => received(fetch(url, options));
+
 async function request(method, path, { params, body, signal, idempotencyKey } = {}) {
   const query = params ? `?${new URLSearchParams(params)}` : '';
   const headers = { Accept: 'application/json' };
@@ -44,7 +62,7 @@ async function request(method, path, { params, body, signal, idempotencyKey } = 
     headers.Authorization = `Bearer ${await auth.getToken()}`;
   }
 
-  const res = await fetch(`/api/v1${path}${query}`, {
+  const res = await send(`/api/v1${path}${query}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -68,7 +86,7 @@ async function request(method, path, { params, body, signal, idempotencyKey } = 
 async function requestText(path) {
   const headers = {};
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
-  const res = await fetch(`/api/v1${path}`, { headers });
+  const res = await send(`/api/v1${path}`, { headers });
   if (!res.ok) {
     let json = null;
     try {
@@ -78,7 +96,7 @@ async function requestText(path) {
     }
     unwrap(res.status, json);
   }
-  return res.text();
+  return received(res.text());
 }
 
 /** Dosya yükleme (multipart/form-data, alan adı "file"). */
@@ -88,7 +106,7 @@ async function upload(path, file, params) {
   const form = new FormData();
   form.append('file', file);
   const query = params ? `?${new URLSearchParams(params)}` : '';
-  const res = await fetch(`/api/v1${path}${query}`, { method: 'POST', headers, body: form });
+  const res = await send(`/api/v1${path}${query}`, { method: 'POST', headers, body: form });
   let json = null;
   try {
     json = await res.json();
@@ -102,9 +120,9 @@ async function upload(path, file, params) {
 async function openBlob(path) {
   const headers = {};
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
-  const res = await fetch(`/api/v1${path}`, { headers });
+  const res = await send(`/api/v1${path}`, { headers });
   if (!res.ok) unwrap(res.status, await res.json().catch(() => null));
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await received(res.blob()));
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
@@ -114,7 +132,7 @@ async function download(path, params, fallbackName = 'dosya') {
   const headers = {};
   if (auth.getToken) headers.Authorization = `Bearer ${await auth.getToken()}`;
   const query = params ? `?${new URLSearchParams(params)}` : '';
-  const res = await fetch(`/api/v1${path}${query}`, { headers });
+  const res = await send(`/api/v1${path}${query}`, { headers });
   if (!res.ok) {
     let json = null;
     try {
@@ -126,7 +144,7 @@ async function download(path, params, fallbackName = 'dosya') {
   }
   const disposition = res.headers.get('Content-Disposition') ?? '';
   const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition) ?? /filename="?([^";]+)"?/i.exec(disposition);
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await received(res.blob()));
   const a = document.createElement('a');
   a.href = url;
   a.download = match ? decodeURIComponent(match[1]) : fallbackName;

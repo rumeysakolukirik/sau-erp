@@ -92,4 +92,40 @@ describe('api istemcisi ve kimlik', () => {
     }));
     await expect(api.openBlob('/attachments/5')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Bu dosyayı açma yetkiniz yok' });
   });
+
+  describe('bağlantı kesilince', () => {
+    const MESSAGE = 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.';
+    const calls = {
+      get: () => api.get('/parties'),
+      post: () => api.post('/payments', { amount: 5 }),
+      getText: () => api.getText('/invoices/1/ubl'),
+      upload: () => api.upload('/inbox/files', new Blob(['x'])),
+      openBlob: () => api.openBlob('/attachments/5'),
+      download: () => api.download('/reports/sales/export'),
+    };
+
+    // Tarayıcıların kendi metinleri: Chrome, Safari, Firefox
+    it.each(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+      '"%s" yerine Türkçe mesaj verir', async (browserMessage) => {
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(browserMessage)));
+        await expect(api.get('/parties')).rejects.toMatchObject({ name: 'ApiError', code: 'NETWORK_ERROR', message: MESSAGE });
+      });
+
+    it.each(Object.keys(calls))('%s isteğinde de Türkçe mesaj verir', async (name) => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      await expect(calls[name]()).rejects.toMatchObject({ code: 'NETWORK_ERROR', message: MESSAGE });
+    });
+
+    it.each(['getText', 'openBlob', 'download'])('%s yanıtı inerken koparsa da Türkçe mesaj verir', async (name) => {
+      const broken = () => Promise.reject(new TypeError('network error'));
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), text: broken, blob: broken }));
+      await expect(calls[name]()).rejects.toMatchObject({ code: 'NETWORK_ERROR', message: MESSAGE });
+    });
+
+    it('sayfa değişince iptal edilen istek bağlantı hatası sayılmaz', async () => {
+      const abort = new DOMException('The operation was aborted.', 'AbortError');
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort));
+      await expect(api.get('/parties')).rejects.toBe(abort);
+    });
+  });
 });

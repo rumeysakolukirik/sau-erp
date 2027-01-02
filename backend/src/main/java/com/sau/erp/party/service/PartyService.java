@@ -1,6 +1,7 @@
 package com.sau.erp.party.service;
 
 import com.sau.erp.audit.AuditService;
+import com.sau.erp.common.ReturnedAmountSql;
 import com.sau.erp.common.api.ApiError.FieldViolation;
 import com.sau.erp.common.api.PageResponse;
 import com.sau.erp.common.exception.BusinessException;
@@ -436,16 +437,18 @@ public class PartyService {
         return new BalanceDto(balance, overdue, chequeRisk, riskLimit, available, exceeded);
     }
 
-    /** Vadesi geçmiş açık satış faturaları (TL; kapama düşülmüş). */
+    /** Vadesi geçmiş açık satış faturaları (TL; kapama ve iade düşülmüş). */
     private BigDecimal overdueTry(Long partyId) {
         BigDecimal v = jdbc.queryForObject("""
-                select coalesce(sum((i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate), 0)
+                select coalesce(sum(greatest(i.payable_amount - coalesce(a.allocated, 0)
+                           - coalesce(rt.returned, 0), 0) * i.exchange_rate), 0)
                 from invoice i
                 left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a
                        on a.invoice_id = i.id
+                """ + ReturnedAmountSql.JOIN_OF_PARTY + """
                 where i.party_id = ? and i.direction = 'SALES' and i.invoice_type <> 'IADE'
                   and i.status in ('APPROVED','SENT','DELIVERED','ACCEPTED','ERROR') and i.due_date < current_date
-                """, BigDecimal.class, partyId);
+                """, BigDecimal.class, partyId, partyId);
         return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
