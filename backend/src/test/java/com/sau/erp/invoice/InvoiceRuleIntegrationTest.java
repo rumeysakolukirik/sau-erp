@@ -165,6 +165,8 @@ class InvoiceRuleIntegrationTest extends IntegrationTestBase {
         long c = customer("RULE-BR08", "8460122745");
         Map<String, Object> usd = invoice(c, "2114-03-01");
         usd.put("currencyCode", "USD");
+        // Fiyat USD olarak yazılır; boş bırakılsaydı karttaki 100 TL kurla çevrilirdi
+        usd.put("lines", List.of(Map.of("productId", product, "quantity", 1, "unitPrice", 100)));
         send(post("/api/v1/invoices"), usd, SATIS)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.details[*].field", hasItem("exchangeRate")));
