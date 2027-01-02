@@ -75,7 +75,7 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d -
 
 | Adres | Ne |
 |---|---|
-| http://localhost:5601 | OpenSearch Dashboards — Discover (`erp-logs-*`, `erp-metrics-*`), Observability → Trace analytics |
+| http://localhost:5601 | OpenSearch Dashboards — Dashboards → **SAÜ ERP — İşletim panosu**, Discover (`erp-logs-*`, `erp-metrics-*`), Observability → Trace analytics |
 
 Her API yanıtındaki `X-Trace-Id` (arayüzde hata mesajındaki "İz no") ile Dashboards'ta o isteğin logları ve trace'i bulunur.
 

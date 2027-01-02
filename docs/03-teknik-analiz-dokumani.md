@@ -316,6 +316,8 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d -
 
 Dashboards: http://localhost:5601. İndeks desenleri (`erp-logs-*`, `erp-metrics-*`, `otel-v1-apm-span-*`) `opensearch-init` servisiyle otomatik oluşur.
 
+**Hazır pano:** Dashboards menüsünde *SAÜ ERP — İşletim panosu* (`infra/observability/opensearch/dashboards.ndjson`): HTTP durum koduna göre istekler, seviyeye göre log satırları, en yavaş uç noktalar (p95), en çok süre alan SQL sorguları, uyarı ve hatalar. Hata satırındaki `trace.id`, arayüzdeki "İz no"dur. CI, panonun kullandığı alanların indekslerde bulunduğunu denetler.
+
 **Doğrulama:** CI'daki *Gözlemlenebilirlik* işi tüm sistemi bu katmanla ayağa kaldırır, bilinen bir trace id ile API çağrısı yapar ve aynı trace id'nin hem log (Kafka yolu) hem span (OTel yolu) olarak OpenSearch'e ulaştığını, metriklerin yazıldığını doğrular (`infra/ci/verify-observability.sh`).
 
 ## 7. İş Akışı (jBPM, S14)

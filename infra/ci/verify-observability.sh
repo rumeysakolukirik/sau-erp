@@ -4,6 +4,7 @@
 #   2) Aynı trace id'li log satırı Kafka → Data Prepper üzerinden OpenSearch erp-logs-* indeksine ulaşmalı
 #   3) Aynı trace id'li span OTel Collector → Data Prepper üzerinden otel-v1-apm-span-* indeksine ulaşmalı
 #   4) Metrikler erp-metrics-* indeksine yazılmalı
+#   5) İşletim panosu yüklenmiş olmalı; grafiklerin ve aramaların kullandığı her alan indekste bulunmalı
 # Kullanım: docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
 #           infra/ci/verify-observability.sh
 set -euo pipefail
@@ -11,6 +12,7 @@ set -euo pipefail
 API=${API_URL:-http://localhost:8080}
 KC=${KC_URL:-http://localhost:8180}
 OS=${OPENSEARCH_URL:-http://localhost:9200}
+OSD=${DASHBOARDS_URL:-http://localhost:5601}
 
 wait_for() {  # url açıklama deneme
   for i in $(seq 1 "$3"); do
@@ -52,6 +54,41 @@ poll() {  # açıklama indeks sorgu
 poll "log satırı (Kafka → OpenSearch)" "erp-logs-*" "{\"query\":{\"term\":{\"trace.id\":\"$TRACE_ID\"}}}"
 poll "trace span (OTel → OpenSearch)" "otel-v1-apm-span-*" "{\"query\":{\"term\":{\"traceId\":\"$TRACE_ID\"}}}"
 poll "metrikler (OTel → OpenSearch)" "erp-metrics-*" '{"query":{"match_all":{}}}'
+
+wait_for "$OSD/api/saved_objects/dashboard/erp-isletim" "işletim panosu yüklendi" 60
+python3 - "$OSD" "$OS" <<'PY'
+import json, re, sys, urllib.parse, urllib.request
+osd, opensearch = sys.argv[1:]
+
+def get(url):
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return json.load(r)
+
+def saved(ref):
+    return get(f"{osd}/api/saved_objects/{ref['type']}/{ref['id']}")
+
+errors = []
+panels = saved({"type": "dashboard", "id": "erp-isletim"})["references"]
+if not panels:
+    errors.append("panoda hiç grafik yok")
+for ref in panels:
+    panel = saved(ref)
+    attributes = panel["attributes"]
+    index = saved(panel["references"][0])["attributes"]["title"]
+    query = json.loads(attributes["kibanaSavedObjectMeta"]["searchSourceJSON"])["query"]["query"]
+    fields = set(re.findall(r"([\w.@]+) :", query)) | set(attributes.get("columns", []))
+    for agg in json.loads(attributes.get("visState", "{}")).get("aggs", []):
+        fields |= {agg["params"]["field"]} if "field" in agg["params"] else set()
+    wanted = urllib.parse.quote(",".join(sorted(fields)))
+    known = get(f"{opensearch}/{index}/_field_caps?fields={wanted}")["fields"]
+    missing = sorted(fields - known.keys())
+    if missing:
+        errors.append(f"{attributes['title']}: {index} indeksinde alan yok: {', '.join(missing)}")
+    else:
+        print(f"OK  pano: {attributes['title']} ({index}: {', '.join(sorted(fields))})")
+if errors:
+    sys.exit("HATA pano: " + "; ".join(errors))
+PY
 
 echo
 echo "Örnek log kaydı:"
