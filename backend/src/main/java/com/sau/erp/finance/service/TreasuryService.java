@@ -174,12 +174,14 @@ public class TreasuryService {
 
     /**
      * Hareket yazar. Kasa eksiye düşemez (nakit fiziksel olarak yoksa çıkamaz); banka hesabında
-     * eksi bakiye (kredili mevduat) serbesttir.
+     * eksi bakiye (kredili mevduat) serbesttir. Kasa satırı bakiye okunmadan kilitlenir: aynı anda gelen ikinci çıkış
+     * bekler ve ilkinden kalan bakiyeyi görür. Girişler beklemez.
      */
     @Transactional
     public TreasuryMovement post(TreasuryAccount a, LocalDate date, TreasuryMovementType type, BigDecimal signedAmount,
                                  String description, Long paymentId, Long chequeId, UUID group) {
         if (signedAmount.signum() < 0 && a.getAccountType() == AccountType.CASH) {
+            accounts.lock(a.getId());
             BigDecimal balance = movements.balance(a.getId());
             if (balance.add(signedAmount).signum() < 0) {
                 throw new BusinessException("Kasada yeterli nakit yok: " + a.getCode() + " bakiye "

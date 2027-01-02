@@ -131,6 +131,27 @@ class InboxIntegrationTest extends IntegrationTestBase {
         receive(again).andExpect(jsonPath("$.data.checks[?(@.code == 'DUPLICATE')].result").value("FAIL"));
     }
 
+    /**
+     * İade faturasını malı geri gönderen alıcı keser: bize gelen IADE, sattığımız malın dönüşüdür. Cariye alacak yazılır
+     * (bize olan borcu azalır) ve mal depoya girer.
+     */
+    @Test
+    void gelen_iade_faturasi_cariye_alacak_ve_stoga_giris_yazar() throws Exception {
+        long party = id(post("/api/v1/parties", Map.of("code", "IB-I" + n, "partyRole", "BOTH", "legalType", "CORPORATE",
+                "title", "İade Eden Ltd.", "taxId", "3710080067"), MUHASEBE).andExpect(status().isCreated()));
+        String xml = UblTestDocuments.incoming("3710080067", "İade Eden Ltd.", "IAD2027000000001",
+                InvoiceProfile.TEMELFATURA, productCode, "2", "100")
+                .replace(">SATIS</cbc:InvoiceTypeCode>", ">IADE</cbc:InvoiceTypeCode>");
+        long doc = id(receive(xml).andExpect(status().isCreated()).andExpect(jsonPath("$.data.invoiceType").value("IADE")));
+        post("/api/v1/inbox/" + doc + "/accept", null, MUHASEBE).andExpect(status().isOk());
+        post("/api/v1/inbox/" + doc + "/register", Map.of("warehouseId", warehouse), MUHASEBE)
+                .andExpect(jsonPath("$.data.status").value("REGISTERED"));
+
+        mvc.perform(get("/api/v1/parties/" + party).with(MUHASEBE))
+                .andExpect(jsonPath("$.data.balance.balance").value(-240.0));
+        assertThat(stock()).isEqualTo(2.0);
+    }
+
     @Test
     void bilinmeyen_gonderen_kabul_edilemez_tedarikci_eslestirilince_kabul_edilir() throws Exception {
         String xml = UblTestDocuments.incoming("1618033985", "Yeni Tedarikçi Ltd.", "YNT2027000000001",

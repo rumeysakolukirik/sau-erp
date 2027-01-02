@@ -1,6 +1,7 @@
 package com.sau.erp.finance.service;
 
 import com.sau.erp.audit.AuditService;
+import com.sau.erp.common.ReturnedAmountSql;
 import com.sau.erp.common.api.PageResponse;
 import com.sau.erp.common.exception.BusinessException;
 import com.sau.erp.common.exception.NotFoundException;
@@ -114,7 +115,7 @@ public class PaymentService {
 
     /**
      * Alacak (COLLECTION) veya borç (PAYMENT) yaşlandırması, TL, cari bazında (RAP-03). Geçmiş bir tarih
-     * itibarıyla istendiğinde yalnızca o tarihe kadar yapılmış tahsilat/ödemelerin kapamaları düşülür.
+     * itibarıyla istendiğinde yalnızca o tarihe kadar yapılmış tahsilat/ödemelerin kapamaları ve iadeler düşülür.
      */
     public List<AgingRowDto> aging(PaymentDirection direction, LocalDate asOf) {
         LocalDate day = asOf != null ? asOf : LocalDate.now();
@@ -124,15 +125,15 @@ public class PaymentService {
         Map<Long, BigDecimal[]> rows = new LinkedHashMap<>();
         jdbc.query("""
                 select i.party_id, coalesce(i.due_date, i.issue_date) as due,
-                       (i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate as open_try
+                       (i.payable_amount - coalesce(a.allocated, 0) - coalesce(rt.returned, 0)) * i.exchange_rate as open_try
                 from invoice i
                 left join (select pa.invoice_id, sum(pa.amount) allocated
                            from payment_allocation pa join payment p on p.id = pa.payment_id
                            where p.payment_date <= ?
                            group by pa.invoice_id) a
                        on a.invoice_id = i.id
-                where i.status in """ + PaymentAllocationService.POSTED_STATUSES + " and " + filter + " " + """
-                  and i.payable_amount > coalesce(a.allocated, 0) and i.issue_date <= ?
+                """ + ReturnedAmountSql.JOIN_AS_OF + "where i.status in " + PaymentAllocationService.POSTED_STATUSES + " and " + filter + " " + """
+                  and i.payable_amount > coalesce(a.allocated, 0) + coalesce(rt.returned, 0) and i.issue_date <= ?
                 order by i.party_id
                 """, rs -> {
             BigDecimal[] b = rows.computeIfAbsent(rs.getLong("party_id"), k -> new BigDecimal[]{
@@ -140,7 +141,7 @@ public class PaymentService {
             long days = ChronoUnit.DAYS.between(rs.getObject("due", LocalDate.class), day);
             int bucket = days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4;
             b[bucket] = b[bucket].add(rs.getBigDecimal("open_try"));
-        }, day, day);
+        }, day, day, day, day);
         Map<Long, Party> parties = partyService.findByIds(rows.keySet());
         List<AgingRowDto> result = new ArrayList<>();
         rows.forEach((partyId, b) -> {

@@ -1,5 +1,6 @@
 package com.sau.erp.desk;
 
+import com.sau.erp.common.ReturnedAmountSql;
 import com.sau.erp.common.parameter.ParameterService;
 import com.sau.erp.common.security.Roles;
 import com.sau.erp.common.text.TrFormat;
@@ -250,11 +251,12 @@ public class WorkItemService {
     /** Vadesi geçen alacaklar cari bazında toplanır: tahsilatçı fatura değil müşteri arar. */
     private List<WorkItem> overdueReceivables(LocalDate today) {
         return jdbc.query("select p.id, concat(" + PARTY_NAME + ", ' · ', count(*), ' fatura') as name, "
-                        + "sum((i.payable_amount - coalesce(a.allocated, 0)) * i.exchange_rate) as amount, min(i.due_date) as since "
-                        + "from invoice i join party p on p.id = i.party_id "
-                        + "left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a on a.invoice_id = i.id "
+                        + "sum((i.payable_amount - coalesce(a.allocated, 0) - coalesce(rt.returned, 0)) * i.exchange_rate) as amount, "
+                        + "min(i.due_date) as since from invoice i join party p on p.id = i.party_id "
+                        + "left join (select invoice_id, sum(amount) allocated from payment_allocation group by invoice_id) a on a.invoice_id = i.id"
+                        + ReturnedAmountSql.JOIN
                         + "where i.direction = 'SALES' and i.invoice_type <> 'IADE' and i.status in ('APPROVED','SENT','DELIVERED','ACCEPTED') "
-                        + "and i.due_date < ? and i.payable_amount > coalesce(a.allocated, 0) and i.disputed_at is null "
+                        + "and i.due_date < ? and i.payable_amount > coalesce(a.allocated, 0) + coalesce(rt.returned, 0) and i.disputed_at is null "
                         + "group by p.id, p.title, p.first_name, p.last_name order by amount desc limit " + PER_TYPE,
                 item("OVERDUE", "Vadesi geçmiş alacak", "/cari/", today), today);
     }
