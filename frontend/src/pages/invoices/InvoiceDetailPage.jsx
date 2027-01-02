@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import EmailHistory from '../../components/EmailHistory.jsx';
@@ -11,6 +11,7 @@ import {
   formatUnit,
   DOCUMENT_KINDS, formatDate, formatMoney, formatQty, INVOICE_STATUSES, INVOICE_TYPES, PROFILES,
 } from '../../utils/format.js';
+import { backToList } from '../../utils/listUrl.js';
 import { buildReturnLines, fullReturnQuantities, localIsoDate, returnPreview } from '../../utils/returnDraft.js';
 import { toast } from '../../utils/toast.js';
 
@@ -169,6 +170,7 @@ const DONE = { approve: 'Fatura onaylandı', cancel: 'Fatura iptal edildi', disp
 
 export default function InvoiceDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const [reload, setReload] = useState(0);
@@ -215,7 +217,7 @@ export default function InvoiceDetailPage() {
     try {
       await api.delete(`/invoices/${id}`);
       toast('Fatura taslağı silindi');
-      navigate('/faturalar');
+      navigate(backToList('/faturalar', location));
     } catch (err) {
       setMessage(err.message);
     }
@@ -263,7 +265,7 @@ export default function InvoiceDetailPage() {
               <span className={`badge inv-${inv.status.toLowerCase()}`}>{INVOICE_STATUSES[inv.status]}</span>
             </h1>
             <div className="actions">
-              <Link className="button" to="/faturalar">
+              <Link className="button" to={backToList('/faturalar', location)}>
                 ‹ Liste
               </Link>
               {inv.status === 'DRAFT' && drafter && inv.invoiceType !== 'IADE' && (

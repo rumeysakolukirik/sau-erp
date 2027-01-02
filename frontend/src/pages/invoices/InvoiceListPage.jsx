@@ -1,25 +1,19 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useListFilters } from '../../hooks/useListFilters.js';
 import { formatAmount, DOCUMENT_KINDS, formatDate, INVOICE_STATUSES, INVOICE_TYPES } from '../../utils/format.js';
 import { dateRangeError, EMPTY_INVOICE_FILTERS, invoiceListParams, presetRange } from '../../utils/invoiceFilters.js';
 
 export default function InvoiceListPage() {
   const { hasRole } = useAuth();
-  const [filters, setFilters] = useState(EMPTY_INVOICE_FILTERS);
-  const [query, setQuery] = useState(filters);
-  const [page, setPage] = useState(0);
+  const { filters, setFilters, query, page, url, apply, setPage, linkState } = useListFilters(EMPTY_INVOICE_FILTERS);
   const params = invoiceListParams(query, page);
-  const result = useApi((signal) => api.get('/invoices', params, { signal }), [page, query.q, query.status, query.from, query.to]);
+  const result = useApi((signal) => api.get('/invoices', params, { signal }), [url]);
   const rangeError = dateRangeError(filters.from, filters.to);
-  const apply = (next) => {
-    setPage(0);
-    setQuery(next);
-  };
 
   return (
     <>
@@ -131,7 +125,7 @@ export default function InvoiceListPage() {
               {result.data?.items.map((i) => (
                 <tr key={i.id} className={i.status === 'CANCELLED' || i.status === 'REJECTED' ? 'inactive' : ''}>
                   <td>
-                    <Link to={`/faturalar/${i.id}`}>{i.invoiceNo ?? 'Taslak'}</Link>
+                    <Link to={`/faturalar/${i.id}`} state={linkState}>{i.invoiceNo ?? 'Taslak'}</Link>
                   </td>
                   <td>{formatDate(i.issueDate)}</td>
                   <td>{formatDate(i.dueDate)}</td>

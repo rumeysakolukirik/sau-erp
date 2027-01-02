@@ -1,28 +1,27 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useListFilters } from '../../hooks/useListFilters.js';
 import { LEGAL_TYPES, PARTY_ROLES } from '../../utils/format.js';
+
+const DEFAULTS = { q: '', role: '', active: 'true' };
 
 export default function PartyListPage() {
   const { hasRole } = useAuth();
-  const [filters, setFilters] = useState({ q: '', role: '', active: 'true' });
-  const [query, setQuery] = useState(filters);
-  const [page, setPage] = useState(0);
+  const { filters, setFilters, query, page, url, apply, setPage, linkState } = useListFilters(DEFAULTS);
 
   const params = { page, size: 20 };
   if (query.q) params.q = query.q;
   if (query.role) params.role = query.role;
   if (query.active) params.active = query.active;
-  const result = useApi((signal) => api.get('/parties', params, { signal }), [page, query.q, query.role, query.active]);
+  const result = useApi((signal) => api.get('/parties', params, { signal }), [url]);
 
   const submit = (e) => {
     e.preventDefault();
-    setPage(0);
-    setQuery(filters);
+    apply(filters);
   };
   const canCreate = hasRole('YONETICI') || hasRole('MUHASEBE') || hasRole('SATIS');
 
@@ -76,7 +75,7 @@ export default function PartyListPage() {
                 {result.data?.items.map((p) => (
                   <tr key={p.id} className={p.active ? '' : 'inactive'}>
                     <td>
-                      <Link to={`/cari/${p.id}`}>{p.code}</Link>
+                      <Link to={`/cari/${p.id}`} state={linkState}>{p.code}</Link>
                     </td>
                     <td>{p.displayName}</td>
                     <td>{PARTY_ROLES[p.partyRole]}</td>

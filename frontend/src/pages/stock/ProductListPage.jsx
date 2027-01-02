@@ -1,22 +1,22 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useListFilters } from '../../hooks/useListFilters.js';
 import { formatAmount, formatUnit, PRODUCT_TYPES } from '../../utils/format.js';
+
+const DEFAULTS = { q: '', type: '', active: 'true' };
 
 export default function ProductListPage() {
   const { hasRole } = useAuth();
-  const [filters, setFilters] = useState({ q: '', type: '', active: 'true' });
-  const [query, setQuery] = useState(filters);
-  const [page, setPage] = useState(0);
+  const { filters, setFilters, query, page, url, apply, setPage, linkState } = useListFilters(DEFAULTS);
   const params = { page, size: 20 };
   if (query.q) params.q = query.q;
   if (query.type) params.type = query.type;
   if (query.active) params.active = query.active;
-  const result = useApi((signal) => api.get('/products', params, { signal }), [page, query.q, query.type, query.active]);
+  const result = useApi((signal) => api.get('/products', params, { signal }), [url]);
 
   return (
     <>
@@ -32,8 +32,7 @@ export default function ProductListPage() {
         className="filters card"
         onSubmit={(e) => {
           e.preventDefault();
-          setPage(0);
-          setQuery(filters);
+          apply(filters);
         }}
       >
         <input placeholder="Kod, ad veya barkod" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
@@ -67,7 +66,7 @@ export default function ProductListPage() {
               {result.data?.items.map((p) => (
                 <tr key={p.id} className={p.active ? '' : 'inactive'}>
                   <td>
-                    <Link to={`/stok/urunler/${p.id}`}>{p.code}</Link>
+                    <Link to={`/stok/urunler/${p.id}`} state={linkState}>{p.code}</Link>
                   </td>
                   <td>{p.name}</td>
                   <td>{PRODUCT_TYPES[p.productType]}</td>
