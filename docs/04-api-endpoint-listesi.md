@@ -233,7 +233,7 @@ Yetki: kayıt **MUHASEBE**; okuma MUHASEBE ve YONETICI; tahsilat/ödeme listesi 
 | POST | `/api/v1/invoices` | gövde: `InvoiceRequest` | Taslak → `201`. Ürün seçilirse birim/fiyat/KDV karttan gelir | MUHASEBE, SATIS |
 | PUT | `/api/v1/invoices/{id}` | gövde: `InvoiceRequest` + `version` | Yalnızca taslak | MUHASEBE, SATIS |
 | DELETE | `/api/v1/invoices/{id}` | — | Taslağı siler | MUHASEBE, SATIS |
-| POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate` | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
+| POST | `/api/v1/invoices/from-despatches` | gövde: `despatchIds[]`, `issueDate`, `exchangeRate` (yalnızca dövizli cari; boşsa TCMB önerisi) | Onaylı satış irsaliyelerinin faturalanmamış kalemlerinden taslak → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/returns` | gövde: `issueDate`, `warehouseId`, `lines[{originalLineId, quantity}]` | Bu faturaya bağlı iade taslağı; iade miktarı satılanı aşamaz → `201` | MUHASEBE, SATIS |
 | POST | `/api/v1/invoices/{id}/approve` | — | Onay: e-Fatura/e-Arşiv seçimi, numara + ETTN, stok çıkışı, cari borç, irsaliye faturalanan miktarı. Mükellefiyet sorgulanamazsa `422`, fatura taslak kalır (ENT-04) | MUHASEBE, YONETICI |
 | POST | `/api/v1/invoices/{id}/send` | — | Entegratöre gönder / yeniden gönder (`SENT` veya `ERROR`). Yanıt gelmezse son gönderim `PENDING` kalır, fatura durumu değişmez; sonuç belli olana kadar yeniden gönderim ve iptal `422` döner (ENT-02) | MUHASEBE, YONETICI |

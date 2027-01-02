@@ -4,7 +4,9 @@ import com.jayway.jsonpath.JsonPath;
 import com.sau.erp.support.IntegrationTestBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -23,13 +25,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Daha önce testi olmayan fatura kuralları (BR-02, BR-03, BR-05, BR-08, BR-15). Fatura yılları 2111-2115. */
+/** Daha önce testi olmayan fatura kuralları (BR-02, BR-03, BR-05, BR-08, BR-15) ve dövizli fiyat. Fatura yılları 2111-2115, 2118-2120. */
 class InvoiceRuleIntegrationTest extends IntegrationTestBase {
 
     private static final RequestPostProcessor SATIS = user("rule-satis", "SATIS");
     private static final RequestPostProcessor MUHASEBE = user("rule-muhasebe", "MUHASEBE");
     private static final RequestPostProcessor DEPO = user("rule-depo", "DEPO");
     private static final AtomicInteger SEQ = new AtomicInteger();
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private long warehouse;
     private long product;
@@ -68,8 +73,12 @@ class InvoiceRuleIntegrationTest extends IntegrationTestBase {
     }
 
     private long customer(String code, String vkn) throws Exception {
+        return customer(code, vkn, "TRY");
+    }
+
+    private long customer(String code, String vkn, String currency) throws Exception {
         return id(send(post("/api/v1/parties"), Map.of("code", code, "partyRole", "CUSTOMER", "legalType", "CORPORATE",
-                "title", code + " A.Ş.", "taxId", vkn, "taxOffice", "Sakarya",
+                "title", code + " A.Ş.", "taxId", vkn, "taxOffice", "Sakarya", "currencyCode", currency,
                 "addresses", List.of(Map.of("addressType", "BILLING", "addressLine", "Çark Caddesi 1",
                         "city", "Sakarya", "isDefault", true))), MUHASEBE));
     }
@@ -166,6 +175,72 @@ class InvoiceRuleIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.payableAmount").value(120.0));
         mvc.perform(get("/api/v1/parties/" + c).with(MUHASEBE))
                 .andExpect(jsonPath("$.data.balance.balance").value(3600.0));
+    }
+
+    private long despatchOf(long partyId, String date) throws Exception {
+        long despatch = id(send(post("/api/v1/despatches"), Map.of("direction", "OUT", "partyId", partyId,
+                "warehouseId", warehouse, "despatchDate", date,
+                "lines", List.of(Map.of("productId", product, "quantity", 1))), DEPO));
+        mvc.perform(post("/api/v1/despatches/" + despatch + "/approve").with(DEPO)).andExpect(status().isOk());
+        return despatch;
+    }
+
+    private void usdRate(String date, String rate) {
+        jdbc.update("insert into exchange_rate (currency_code, rate_date, buying_rate, selling_rate) "
+                + "values ('USD', ?::date, ?::numeric, ?::numeric)", date, rate, rate);
+    }
+
+    /** Hata avı 2027-01-02: istekte kur alanı olmadığı için dövizli carinin irsaliyesi hiç faturalanamıyordu. */
+    @Test
+    void dovizli_carinin_irsaliyesi_onerilen_veya_yazilan_kurla_faturalanir() throws Exception {
+        long c = customer("RULE-USD1", "8460123006", "USD");
+        long despatch = despatchOf(c, "2118-03-02");
+        send(post("/api/v1/invoices/from-despatches"), Map.of("despatchIds", List.of(despatch), "issueDate", "2118-03-03"), SATIS)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("exchangeRate")));
+
+        // Karttaki 100 TL, 1 USD = 40 TL kurundan 2,5 USD olur
+        send(post("/api/v1/invoices/from-despatches"), Map.of("despatchIds", List.of(despatch), "issueDate", "2118-03-03",
+                "exchangeRate", 40), SATIS)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.currencyCode").value("USD"))
+                .andExpect(jsonPath("$.data.lines[0].unitPrice").value(2.5));
+
+        usdRate("2118-03-02", "50");
+        send(post("/api/v1/invoices/from-despatches"), Map.of("despatchIds", List.of(despatch), "issueDate", "2118-03-03"), SATIS)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.exchangeRate").value(50.0))
+                .andExpect(jsonPath("$.data.lines[0].unitPrice").value(2.0));
+    }
+
+    /** Hata avı 2027-01-02: kartta 100 USD olan ürün, TL faturaya 100 TL olarak yazılıyordu. */
+    @Test
+    void karttaki_doviz_fiyati_fatura_para_birimine_cevrilir() throws Exception {
+        long c = customer("RULE-USD2", "8460123014");
+        jdbc.update("update product set currency_code = 'USD' where id = ?", product);
+        send(post("/api/v1/invoices"), invoice(c, "2119-03-03"), SATIS)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("lines[0].unitPrice")))
+                .andExpect(jsonPath("$.error.details[0].message", containsString("USD")));
+
+        usdRate("2119-03-02", "42.5");
+        send(post("/api/v1/invoices"), invoice(c, "2119-03-03"), SATIS)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.currencyCode").value("TRY"))
+                .andExpect(jsonPath("$.data.lines[0].unitPrice").value(4250.0));
+    }
+
+    /** Hata avı 2027-01-02: %33,333 iskonto 33,33 olarak saklanıyor ama tutar 33,333 ile hesaplanıyordu. */
+    @Test
+    void iki_haneden_uzun_oran_kabul_edilmez() throws Exception {
+        long c = customer("RULE-HANE", "8460123022");
+        Map<String, Object> body = invoice(c, "2120-03-01");
+        body.put("lines", List.of(Map.of("productId", product, "quantity", 1, "discountRate", 33.333)));
+        send(post("/api/v1/invoices"), body, SATIS)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("lines[0].discountRate")));
+        body.put("lines", List.of(Map.of("productId", product, "quantity", 1, "discountRate", 33.33)));
+        send(post("/api/v1/invoices"), body, SATIS).andExpect(status().isCreated());
     }
 
     @Test

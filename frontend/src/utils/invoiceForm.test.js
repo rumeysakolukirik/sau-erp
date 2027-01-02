@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { invoiceReducer, isDirty, newInvoice } from './invoiceForm.js';
+import { convertedPrice, invoiceReducer, isDirty, newInvoice } from './invoiceForm.js';
 
 const run = (state, ...actions) => actions.reduce(invoiceReducer, state);
 const kagit = { id: 7, name: 'Kağıt', unitId: 1, salesPrice: 129.9, vatRate: '10' };
@@ -25,6 +25,27 @@ describe('invoiceReducer', () => {
     const { form } = run(newInvoice('2026-12-26'), { type: 'field', name: 'currencyCode', value: 'USD' },
       { type: 'field', name: 'exchangeRate', value: '42.10' }, { type: 'field', name: 'currencyCode', value: 'EUR' });
     expect(form).toMatchObject({ currencyCode: 'EUR', exchangeRate: '' });
+  });
+
+  it('karttaki fiyat başka para birimindeyse kutuya yazılmaz', () => {
+    const usd = { ...kagit, salesPrice: 100, currencyCode: 'USD' };
+    const picked = run(newInvoice('2026-12-26'), { type: 'product', index: 0, product: usd });
+    expect(picked.lines[0].unitPrice).toBe('');
+    expect(convertedPrice(picked.lines[0], 'TRY')).toEqual({ amount: 100, currencyCode: 'USD' });
+
+    const inUsd = run(picked, { type: 'field', name: 'currencyCode', value: 'USD' });
+    expect(inUsd.lines[0].unitPrice).toBe(100);
+    expect(convertedPrice(inUsd.lines[0], 'USD')).toBeNull();
+    expect(run(inUsd, { type: 'field', name: 'currencyCode', value: 'TRY' }).lines[0].unitPrice).toBe('');
+  });
+
+  it('para birimi değişince elle yazılan ve kayıttan gelen fiyat korunur', () => {
+    const tl = { ...kagit, currencyCode: 'TRY' };
+    const toUsd = { type: 'field', name: 'currencyCode', value: 'USD' };
+    const typed = run(newInvoice('2026-12-26'), { type: 'product', index: 0, product: tl },
+      { type: 'line', index: 0, patch: { unitPrice: '3.10' } }, toUsd);
+    expect(typed.lines[0].unitPrice).toBe('3.10');
+    expect(run(newInvoice('2026-12-26'), { type: 'load', invoice }, toUsd).lines[0].unitPrice).toBe(10);
   });
 
   it('bilinmeyen işlem sessizce geçilmez', () => {

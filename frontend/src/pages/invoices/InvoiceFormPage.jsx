@@ -10,7 +10,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, fieldErrors, formatMoney } from '../../utils/format.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
 import { visibleTaxFields } from '../../utils/invoiceLine.js';
-import { invoiceReducer, isDirty, newInvoice } from '../../utils/invoiceForm.js';
+import { convertedPrice, invoiceReducer, isDirty, newInvoice } from '../../utils/invoiceForm.js';
 import { calculateLine, calculateTotals } from '../../utils/invoiceMath.js';
 import { passiveSuffix, selectable } from '../../utils/definitions.js';
 import { afterLineEnter, withoutBlankTail } from '../../utils/keyboard.js';
@@ -212,6 +212,7 @@ export default function InvoiceFormPage() {
           {lines.map((l, i) => {
             const c = calculateLine(l);
             const e = (k) => errors[`lines[${i}].${k}`];
+            const card = convertedPrice(l, form.currencyCode);
             return (
               <div key={i} className="form-grid sub" onKeyDown={onLineKeyDown(i)}>
                 <Field label={`Ürün ${i + 1} (boş: serbest satır)`} wide error={e('productId')}>
@@ -238,6 +239,11 @@ export default function InvoiceFormPage() {
                 )}
                 <Field label="Birim fiyat" error={e('unitPrice')}>
                   <input type="number" step="0.0001" min="0" value={l.unitPrice} onChange={(ev) => setLine(i, { unitPrice: ev.target.value })} />
+                  {card && (
+                    <small className="muted">
+                      Karttaki {formatAmount(card.amount, card.currencyCode)}, kaydedince günün kuruyla çevrilir.
+                    </small>
+                  )}
                 </Field>
                 <Field label="İskonto %" error={e('discountRate')}>
                   <input type="number" step="0.01" min="0" max="100" value={l.discountRate} onChange={(ev) => setLine(i, { discountRate: ev.target.value })} />

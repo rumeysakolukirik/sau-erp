@@ -233,7 +233,7 @@ public final class UblInvoiceBuilder {
                 }
                 w.writeEndElement();
                 start(w, NS_CAC, "Price");
-                amount(w, "PriceAmount", l.getUnitPrice(), cur);
+                unitPrice(w, l.getUnitPrice(), cur);
                 w.writeEndElement();
                 w.writeEndElement();
             }
@@ -261,6 +261,15 @@ public final class UblInvoiceBuilder {
         w.writeStartElement(NS_CBC, name);
         w.writeAttribute("currencyID", currency);
         w.writeCharacters(value.setScale(2, RoundingMode.HALF_UP).toPlainString());
+        w.writeEndElement();
+    }
+
+    /** Birim fiyat 4 haneye kadar tutulur; 2 haneye yuvarlanırsa belgede miktar × fiyat satır tutarını vermez. */
+    private static void unitPrice(XMLStreamWriter w, BigDecimal value, String currency) throws XMLStreamException {
+        BigDecimal exact = value.stripTrailingZeros();
+        w.writeStartElement(NS_CBC, "PriceAmount");
+        w.writeAttribute("currencyID", currency);
+        w.writeCharacters((exact.scale() < 2 ? exact.setScale(2) : exact).toPlainString());
         w.writeEndElement();
     }
 
