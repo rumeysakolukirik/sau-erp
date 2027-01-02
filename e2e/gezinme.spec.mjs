@@ -84,6 +84,37 @@ test('koyu tema seçimi sayfa yenilenince korunur', async ({ page }) => {
   await expect(html).not.toHaveAttribute('data-theme', 'dark');
 });
 
+test('liste filtresi kayda girip dönünce, geri tuşunda ve yenilemede korunur', async ({ page }) => {
+  const q = page.getByPlaceholder('Kod, unvan, ad soyad veya VKN/TCKN');
+  const filtered = /\/cari\?q=B-101&active=$/;
+  const row = page.getByRole('link', { name: 'B-101', exact: true });
+  await page.goto('/cari');
+  await q.fill('B-101');
+  await page.locator('form.filters select').nth(1).selectOption('');
+  await page.getByRole('button', { name: 'Ara', exact: true }).click();
+  await expect(page).toHaveURL(filtered);
+
+  await row.click();
+  await expect(page).toHaveURL(/\/cari\/\d+$/);
+  await page.locator('.page-head a[href^="/cari?"]').click();
+  await expect(page).toHaveURL(filtered);
+  await expect(q).toHaveValue('B-101');
+
+  await row.click();
+  await expect(page).toHaveURL(/\/cari\/\d+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(filtered);
+  await page.reload();
+  await expect(q).toHaveValue('B-101');
+  await expect(page.locator('form.filters select').nth(1)).toHaveValue('');
+  await expect(row).toBeVisible();
+
+  // Menüden açılan liste filtresizdir, kutular da boşalır
+  await page.getByRole('link', { name: 'Cari Hesaplar' }).click();
+  await expect(page).toHaveURL(/\/cari$/);
+  await expect(q).toHaveValue('');
+});
+
 test('kaydedilmemiş faturadan çıkarken sorulur', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Kaydedilmemiş değişiklikler var' });
   const leave = () => page.getByRole('link', { name: 'Cari Hesaplar' }).click();

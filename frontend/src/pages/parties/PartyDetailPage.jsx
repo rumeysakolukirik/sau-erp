@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import EmailHistory from '../../components/EmailHistory.jsx';
@@ -12,6 +12,7 @@ import { useIdempotentSubmit } from '../../hooks/useIdempotentSubmit.js';
 import PartyFinancePanel from '../finance/PartyFinancePanel.jsx';
 import { useVirtualRows } from '../../hooks/useVirtualRows.jsx';
 import { formatDate, formatMoney, LEGAL_TYPES, PARTY_ROLES, TXN_SOURCES } from '../../utils/format.js';
+import { backToList } from '../../utils/listUrl.js';
 import { localIsoDate } from '../../utils/returnDraft.js';
 
 const yearStart = () => `${new Date().getFullYear()}-01-01`;
@@ -171,6 +172,7 @@ function ManualTransactionForm({ partyId, onSaved }) {
 
 export default function PartyDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const { hasRole } = useAuth();
   const [reloadKey, setReloadKey] = useState(0);
   const [mailKey, setMailKey] = useState(0);
@@ -203,7 +205,7 @@ export default function PartyDetailPage() {
               {p.code} · {p.displayName} {!p.active && <span className="badge muted-badge">Pasif</span>}
             </h1>
             <div className="actions">
-              <Link className="button" to="/cari">
+              <Link className="button" to={backToList('/cari', location)}>
                 ‹ Liste
               </Link>
               {editor && (

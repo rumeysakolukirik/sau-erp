@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import Pager from '../../components/Pager.jsx';
@@ -7,9 +7,11 @@ import WhyLink from '../../components/WhyLink.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { formatAmount, formatUnit, formatDate, formatMoney, formatQty, MOVEMENT_TYPES, PRODUCT_TYPES } from '../../utils/format.js';
+import { backToList } from '../../utils/listUrl.js';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const { hasRole } = useAuth();
   const canEdit = hasRole('DEPO') || hasRole('YONETICI');
   const [reload, setReload] = useState(0);
@@ -40,7 +42,7 @@ export default function ProductDetailPage() {
               {p.code} · {p.name} {!p.active && <span className="badge muted-badge">Pasif</span>}
             </h1>
             <div className="actions">
-              <Link className="button" to="/stok/urunler">
+              <Link className="button" to={backToList('/stok/urunler', location)}>
                 ‹ Liste
               </Link>
               {canEdit && (
