@@ -187,6 +187,34 @@ class InvoiceIntegrationTest extends IntegrationTestBase {
         assertThat(balance(c)).isEqualTo(0.0);
     }
 
+    /** Hata avı 2027-01-02: iadesi olan ticari faturayı alıcı reddedince stok ve cari ikinci kez geri alınıyordu. */
+    @Test
+    void iadesi_olan_ticari_fatura_reddedilince_stok_ve_cari_iki_kez_geri_alinmaz() throws Exception {
+        long c = customer("INV-TF2", "8460123030");
+        long inv = draft(c, "2121-03-01", 3, "TICARIFATURA");
+        long lineId = ((Number) JsonPath.read(body(action(inv, "approve")), "$.data.lines[0].id")).longValue();
+        action(inv, "send");
+        action(inv, "refresh-status").andExpect(jsonPath("$.data.status").value("DELIVERED"));
+        long ret = id(post("/api/v1/invoices/" + inv + "/returns", Map.of("issueDate", "2121-03-05",
+                "lines", List.of(Map.of("originalLineId", lineId, "quantity", 3))), SATIS).andExpect(status().isCreated()));
+        action(ret, "approve").andExpect(jsonPath("$.data.status").value("APPROVED"));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+
+        Map<String, Object> reject = Map.of("accepted", false, "reason", "Mal iade edildi");
+        post("/api/v1/invoices/" + inv + "/receiver-response", reject, MUHASEBE)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.message", containsString("iade")));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+
+        action(ret, "cancel").andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        post("/api/v1/invoices/" + inv + "/receiver-response", reject, MUHASEBE)
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+        assertThat(stock()).isEqualTo(50.0);
+        assertThat(balance(c)).isEqualTo(0.0);
+    }
+
     @Test
     void gonderim_hatasi_error_durumuna_duser_ve_yeniden_gonderilebilir() throws Exception {
         long c = customer("INV-ERR", "1357924685");   // mock entegratör bu alıcıda hata verir

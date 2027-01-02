@@ -2,6 +2,7 @@ package com.sau.erp.invoice.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -17,6 +18,6 @@ public record ReturnRequest(
         @Size(max = 2000) String notes,
         @NotEmpty @Valid List<Line> lines) {
 
-    public record Line(@NotNull Long originalLineId, @NotNull @DecimalMin("0.0001") BigDecimal quantity) {
+    public record Line(@NotNull Long originalLineId, @NotNull @DecimalMin("0.0001") @Digits(integer = 14, fraction = 4) BigDecimal quantity) {
     }
 }

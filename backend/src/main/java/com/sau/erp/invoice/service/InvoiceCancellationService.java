@@ -89,15 +89,7 @@ public class InvoiceCancellationService {
                 if (inv.getDocumentKind() == DocumentKind.E_INVOICE && E_INVOICE_DELIVERED.contains(from)) {
                     throw new BusinessException("Alıcıya iletilmiş e-Fatura iptal edilemez; iade faturası düzenleyin");
                 }
-                // İade edilen kısım zaten geri alındı; asıl fatura da ters kaydedilirse stok ve cari iki kez düzelir
                 requireArchiveCancelWindow(inv);
-                Integer activeReturns = jdbc.queryForObject("""
-                        select count(*) from invoice
-                        where original_invoice_id = ? and status not in ('CANCELLED', 'REJECTED')
-                        """, Integer.class, inv.getId());
-                if (activeReturns != null && activeReturns > 0) {
-                    throw new BusinessException("Faturaya bağlı iade faturası var; önce iadeyi iptal edin veya taslağı silin");
-                }
                 reverse(inv, "İptal: " + inv.getInvoiceNo(), userId);
             }
         }
@@ -109,8 +101,19 @@ public class InvoiceCancellationService {
         return invoiceService.toDetail(inv);
     }
 
-    /** Onaylı faturanın stok, cari ve irsaliye etkisini ters kayıtla geri alır; kapaması olan fatura geri alınamaz. */
+    /**
+     * Onaylı faturanın stok, cari ve irsaliye etkisini ters kayıtla geri alır; iadesi veya kapaması olan fatura geri
+     * alınamaz. Denetim burada durur ki iptal ve alıcının reddi aynı kurala uysun. Çağıran, faturayı kilitlemiş olmalıdır.
+     */
     public void reverse(Invoice inv, String description, Long userId) {
+        // İade edilen kısım zaten geri alındı; asıl fatura da ters kaydedilirse stok ve cari iki kez düzelir
+        Integer activeReturns = jdbc.queryForObject("""
+                select count(*) from invoice
+                where original_invoice_id = ? and status not in ('CANCELLED', 'REJECTED')
+                """, Integer.class, inv.getId());
+        if (activeReturns != null && activeReturns > 0) {
+            throw new BusinessException("Faturaya bağlı iade faturası var; önce iadeyi iptal edin veya taslağı silin");
+        }
         Integer allocations = jdbc.queryForObject("select count(*) from payment_allocation where invoice_id = ?",
                 Integer.class, inv.getId());
         if (allocations != null && allocations > 0) {

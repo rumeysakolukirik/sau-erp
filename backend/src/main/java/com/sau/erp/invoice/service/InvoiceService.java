@@ -8,9 +8,11 @@ import com.sau.erp.common.exception.NotFoundException;
 import com.sau.erp.common.exception.ValidationFailedException;
 import com.sau.erp.definition.domain.UnitOfMeasure;
 import com.sau.erp.definition.domain.VatRate;
+import com.sau.erp.definition.dto.ExchangeRateDto;
 import com.sau.erp.definition.repository.CurrencyRepository;
 import com.sau.erp.definition.repository.UnitOfMeasureRepository;
 import com.sau.erp.definition.repository.VatRateRepository;
+import com.sau.erp.definition.service.ExchangeRateService;
 import com.sau.erp.invoice.domain.EInvoiceSubmission;
 import com.sau.erp.invoice.domain.Invoice;
 import com.sau.erp.invoice.domain.InvoiceDirection;
@@ -44,6 +46,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -74,6 +77,7 @@ public class InvoiceService {
     private final UnitOfMeasureRepository unitRepository;
     private final VatRateRepository vatRateRepository;
     private final CurrencyRepository currencyRepository;
+    private final ExchangeRateService exchangeRates;
     private final CurrentUserService currentUser;
 
     public InvoiceService(InvoiceRepository repository, InvoiceLineRepository lineRepository,
@@ -82,7 +86,7 @@ public class InvoiceService {
                           ProductService productService, WarehouseService warehouseService,
                           DespatchService despatchService, UnitOfMeasureRepository unitRepository,
                           VatRateRepository vatRateRepository, CurrencyRepository currencyRepository,
-                          CurrentUserService currentUser) {
+                          ExchangeRateService exchangeRates, CurrentUserService currentUser) {
         this.repository = repository;
         this.lineRepository = lineRepository;
         this.historyRepository = historyRepository;
@@ -94,6 +98,7 @@ public class InvoiceService {
         this.unitRepository = unitRepository;
         this.vatRateRepository = vatRateRepository;
         this.currencyRepository = currencyRepository;
+        this.exchangeRates = exchangeRates;
         this.currentUser = currentUser;
     }
 
@@ -212,9 +217,12 @@ public class InvoiceService {
                 r.remaining(), null, null, null, null, null, null, null, r.despatchLineId())).toList();
         String notes = "İrsaliye: " + rows.stream().map(DespatchLineForInvoice::despatchNo).distinct()
                 .collect(Collectors.joining(", "));
-        InvoiceRequest draft = new InvoiceRequest(partyId, InvoiceType.SATIS, null,
-                req.issueDate() == null ? LocalDate.now() : req.issueDate(), null, null, null, null, null,
-                notes, lines, null);
+        LocalDate issueDate = req.issueDate() == null ? LocalDate.now() : req.issueDate();
+        String currency = partyService.findByIds(List.of(partyId)).get(partyId).getCurrencyCode();
+        BigDecimal rate = req.exchangeRate() != null ? req.exchangeRate()
+                : exchangeRates.suggest(currency, issueDate).map(ExchangeRateDto::rate).orElse(null);
+        InvoiceRequest draft = new InvoiceRequest(partyId, InvoiceType.SATIS, null, issueDate, null, null, null,
+                currency, rate, notes, lines, null);
 
         Invoice inv = new Invoice(InvoiceDirection.SALES, InvoiceType.SATIS, currentUser.currentUserId());
         applyRequest(inv, draft, InvoiceType.SATIS, rows.stream()
@@ -228,7 +236,8 @@ public class InvoiceService {
     /** Satış faturasına bağlı iade taslağı (FKS-09). Fiyat, iskonto ve vergiler orijinal satırdan alınır. */
     @Transactional
     public InvoiceDetailDto createReturn(Long originalId, ReturnRequest req) {
-        Invoice original = find(originalId);
+        // Kilit: iade hazırlanırken asıl fatura iptal veya reddedilemez, aynı miktar iki kez iade edilemez
+        Invoice original = findForUpdate(originalId);
         if (original.getInvoiceType() == InvoiceType.IADE) {
             throw new BusinessException("İade faturasının iadesi yapılamaz");
         }
@@ -323,8 +332,9 @@ public class InvoiceService {
                 .map(VatRate::getRate).toList();
         List<InvoiceLine> lines = new ArrayList<>();
         List<FieldViolation> errors = new ArrayList<>();
+        Function<Product, BigDecimal> cardPrice = p -> cardPrice(p, currency, rate, req.issueDate());
         for (int i = 0; i < req.lines().size(); i++) {
-            InvoiceLine line = buildLine(req.lines().get(i), "lines[" + i + "].", type, units, vatRates,
+            InvoiceLine line = buildLine(req.lines().get(i), "lines[" + i + "].", type, units, vatRates, cardPrice,
                     allowedDespatchLines, errors);
             if (line != null) {
                 lines.add(line);
@@ -339,9 +349,19 @@ public class InvoiceService {
         InvoiceCalculator.calculate(inv);
     }
 
+    /** Ürün kartındaki satış fiyatı, faturanın para biriminde. Kartta fiyat yoksa veya kur bilinmiyorsa null. */
+    private BigDecimal cardPrice(Product p, String currency, BigDecimal rate, LocalDate issueDate) {
+        if (p.getSalesPrice() == null || p.getCurrencyCode().equals(currency)) {
+            return p.getSalesPrice();
+        }
+        BigDecimal cardRate = "TRY".equals(p.getCurrencyCode()) ? BigDecimal.ONE
+                : exchangeRates.suggest(p.getCurrencyCode(), issueDate).map(ExchangeRateDto::rate).orElse(null);
+        return cardRate == null ? null : p.getSalesPrice().multiply(cardRate).divide(rate, 4, RoundingMode.HALF_UP);
+    }
+
     private InvoiceLine buildLine(InvoiceLineRequest r, String f, InvoiceType type, Map<Long, UnitOfMeasure> units,
-                                  List<BigDecimal> vatRates, Map<Long, DespatchLineForInvoice> allowedDespatch,
-                                  List<FieldViolation> errors) {
+                                  List<BigDecimal> vatRates, Function<Product, BigDecimal> cardPrice,
+                                  Map<Long, DespatchLineForInvoice> allowedDespatch, List<FieldViolation> errors) {
         Product product = null;
         if (r.productId() != null) {
             product = productService.requireActive(r.productId());
@@ -349,13 +369,17 @@ public class InvoiceService {
         Long unitId = product != null ? product.getUnit().getId() : r.unitId();
         String description = r.description() != null && !r.description().isBlank() ? r.description().trim()
                 : product != null ? product.getName() : null;
-        BigDecimal price = r.unitPrice() != null ? r.unitPrice() : product != null ? product.getSalesPrice() : null;
+        BigDecimal price = r.unitPrice() != null ? r.unitPrice() : product != null ? cardPrice.apply(product) : null;
         BigDecimal vat = r.vatRate() != null ? r.vatRate() : product != null ? product.getVatRate().getRate() : null;
         int before = errors.size();
         if (unitId == null || !units.containsKey(unitId)) errors.add(new FieldViolation(f + "unitId", "Birim seçilmelidir"));
         else if (product == null && !units.get(unitId).isActive()) errors.add(new FieldViolation(f + "unitId", "Pasif birim seçilemez"));
         if (description == null) errors.add(new FieldViolation(f + "description", "Açıklama veya ürün zorunludur"));
-        if (price == null) errors.add(new FieldViolation(f + "unitPrice", "Birim fiyat zorunludur"));
+        if (price == null) {
+            errors.add(new FieldViolation(f + "unitPrice", product == null || product.getSalesPrice() == null
+                    ? "Birim fiyat zorunludur"
+                    : "Karttaki fiyat " + product.getCurrencyCode() + "; bu tarih için kur bulunamadı, birim fiyatı elle yazın"));
+        }
         if (vat == null || vatRates.stream().noneMatch(v -> v.compareTo(vat) == 0)) {
             errors.add(new FieldViolation(f + "vatRate", "Tanımlı ve aktif bir KDV oranı seçilmelidir"));
         }

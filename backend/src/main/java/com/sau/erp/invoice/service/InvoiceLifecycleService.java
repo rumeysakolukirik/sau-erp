@@ -88,7 +88,7 @@ public class InvoiceLifecycleService {
 
     /** Ticari faturaya alıcı yanıtı (FKS-10). Ret: stok ve cari hareketleri ters kayıtla geri alınır. */
     public InvoiceDetailDto receiverResponse(Long id, ReceiverResponseRequest req) {
-        Invoice inv = invoiceService.find(id);
+        Invoice inv = invoiceService.findForUpdate(id);
         if (inv.getProfile() != InvoiceProfile.TICARIFATURA || inv.getStatus() != InvoiceStatus.DELIVERED) {
             throw new BusinessException("Kabul/ret yanıtı yalnızca alıcıya ulaşmış ticari faturaya verilir");
         }

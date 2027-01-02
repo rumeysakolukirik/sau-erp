@@ -234,7 +234,7 @@ public class RadarFindingService {
         List<Long> drafts = jdbc.queryForList("select i.id from invoice i join invoice_despatch x on x.invoice_id = i.id "
                 + "where x.despatch_id = ? and i.status = 'DRAFT' order by i.id limit 1", Long.class, f.docId());
         Long invoiceId = drafts.isEmpty() ? invoices.fromDespatches(new FromDespatchRequest(List.of(f.docId()),
-                LocalDate.now(ZoneId.of("Europe/Istanbul")))).id() : drafts.get(0);
+                LocalDate.now(ZoneId.of("Europe/Istanbul")), null)).id() : drafts.get(0);
         Long userId = currentUser.currentUserId();
         jdbc.update("update radar_finding set status = 'IN_REVIEW', assigned_to = ? where id = ?", userId, id);
         audit.record("RADAR", id, "INVOICE_DRAFT", null, Map.of("invoiceId", invoiceId), userId);

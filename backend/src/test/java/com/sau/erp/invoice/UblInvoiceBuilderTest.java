@@ -38,7 +38,7 @@ class UblInvoiceBuilderTest {
         inv.replaceLines(List.of(
                 new InvoiceLine(7L, "M6 vida", new BigDecimal("2"), 1L, new BigDecimal("100"), new BigDecimal("10"),
                         new BigDecimal("20"), null, null, null, null, null),
-                new InvoiceLine(null, "İhracat danışmanlığı", new BigDecimal("1"), 1L, new BigDecimal("50"), null,
+                new InvoiceLine(null, "İhracat danışmanlığı", new BigDecimal("400"), 1L, new BigDecimal("0.1250"), null,
                         new BigDecimal("0"), null, null, "351", null, null)));
         InvoiceCalculator.calculate(inv);
         UUID ettn = UUID.randomUUID();
@@ -92,5 +92,8 @@ class UblInvoiceBuilderTest {
         assertThat(x.evaluate("/inv:Invoice/cac:InvoiceLine[1]/cbc:InvoicedQuantity/@unitCode", doc)).isEqualTo("C62");
         assertThat(x.evaluate("/inv:Invoice/cac:InvoiceLine[1]/cac:AllowanceCharge/cbc:Amount", doc)).isEqualTo("20.00");
         assertThat(x.evaluate("/inv:Invoice/cbc:LineCountNumeric", doc)).isEqualTo("2");
+        // Birim fiyat yuvarlanmaz: 400 × 0,125 = 50 (0,13 yazılsaydı 52 ederdi)
+        assertThat(x.evaluate("/inv:Invoice/cac:InvoiceLine[1]/cac:Price/cbc:PriceAmount", doc)).isEqualTo("100.00");
+        assertThat(x.evaluate("/inv:Invoice/cac:InvoiceLine[2]/cac:Price/cbc:PriceAmount", doc)).isEqualTo("0.125");
     }
 }

@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import DataState from '../../components/DataState.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { formatUnit, DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, formatDate, formatQty } from '../../utils/format.js';
+import { formatUnit, DESPATCH_DIRECTIONS, DESPATCH_PURPOSES, DESPATCH_STATUSES, fieldErrors, formatDate, formatQty } from '../../utils/format.js';
 import { toast } from '../../utils/toast.js';
 
 export default function DespatchDetailPage() {
@@ -18,13 +18,19 @@ export default function DespatchDetailPage() {
   const navigate = useNavigate();
   const canInvoice = d && d.direction === 'OUT' && d.status === 'APPROVED' && (hasRole('SATIS') || hasRole('MUHASEBE'));
 
-  const toInvoice = async () => {
+  const toInvoice = async (exchangeRate) => {
     setMessage(null);
     try {
-      const inv = await api.post('/invoices/from-despatches', { despatchIds: [Number(id)] });
+      const inv = await api.post('/invoices/from-despatches', { despatchIds: [Number(id)], exchangeRate });
       toast('İrsaliyeden fatura taslağı açıldı');
       navigate(`/faturalar/${inv.id}`);
     } catch (err) {
+      // Dövizli cari ve TCMB kuru yok: kur sorulur, yazılan kurla bir kez daha denenir
+      if (exchangeRate === undefined && fieldErrors(err).exchangeRate) {
+        const typed = window.prompt('Bu cari dövizle çalışıyor ve bugün için TCMB kuru yok. Kuru yazın (1 birim kaç TL):');
+        const rate = Number((typed ?? '').replace(',', '.'));
+        if (rate > 0) return toInvoice(rate);
+      }
       setMessage(err.message);
     }
   };
@@ -61,7 +67,7 @@ export default function DespatchDetailPage() {
                 </Link>
               )}
               {canInvoice && (
-                <button type="button" className="primary" onClick={toInvoice}>
+                <button type="button" className="primary" onClick={() => toInvoice()}>
                   Faturaya aktar
                 </button>
               )}

@@ -43,6 +43,24 @@ const fromInvoice = (inv) => start(
   })),
 );
 
+/**
+ * Karttaki fiyat yalnızca faturayla aynı para birimindeyse kutuya yazılır. Farklıysa kutu boş kalır ve sunucu, fatura
+ * tarihindeki kurla çevirir; 100 USD'lik ürün 100 TL'ye satılmaz.
+ */
+const cardPrice = (product, currency) => (
+  product.currencyCode && product.currencyCode !== currency ? '' : product.salesPrice ?? '');
+
+/** Para birimi değişince, kullanıcının değiştirmediği kart fiyatları yeni birime göre yeniden yazılır. */
+const repriced = (lines, from, to) => lines.map((l) => (
+  l.product && l.product.salesPrice != null && l.unitPrice === cardPrice(l.product, from)
+    ? { ...l, unitPrice: cardPrice(l.product, to) } : l));
+
+/** Karttaki fiyat başka para biriminde olduğu için kutu boşsa sunucunun çevireceği fiyat; değilse null. */
+export const convertedPrice = (line, currency) => (
+  line.product?.salesPrice != null && line.unitPrice === '' && line.product.currencyCode
+    && line.product.currencyCode !== currency
+    ? { amount: line.product.salesPrice, currencyCode: line.product.currencyCode } : null);
+
 const patchLine = (state, index, patch) => ({
   ...state, lines: state.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)),
 });
@@ -52,17 +70,20 @@ export function invoiceReducer(state, action) {
     case 'load':
       return fromInvoice(action.invoice);
     case 'field':
-      return { ...state, form: {
-        ...state.form,
-        [action.name]: action.value,
-        ...(action.name === 'currencyCode' ? { exchangeRate: '' } : {}), // Eski birimin kuru yeni birimde kalmaz
-      } };
+      if (action.name === 'currencyCode') {
+        return {
+          ...state,
+          form: { ...state.form, currencyCode: action.value, exchangeRate: '' }, // Eski birimin kuru yeni birimde kalmaz
+          lines: repriced(state.lines, state.form.currencyCode, action.value),
+        };
+      }
+      return { ...state, form: { ...state.form, [action.name]: action.value } };
     case 'line':
       return patchLine(state, action.index, action.patch);
     case 'product': {
       const p = action.product;
       return patchLine(state, action.index, p
-        ? { product: p, description: p.name, unitId: p.unitId, unitPrice: p.salesPrice ?? '', vatRate: Number(p.vatRate) }
+        ? { product: p, description: p.name, unitId: p.unitId, unitPrice: cardPrice(p, state.form.currencyCode), vatRate: Number(p.vatRate) }
         : { product: null });
     }
     case 'addLine':
